@@ -944,16 +944,17 @@ export const App: React.FC = () => {
 
       if (mapping.kind === 'pad') {
         if (selectedFrame.role === 'sampler') {
+          const sliceCount = Math.max(1, Math.round(selectedFrame.sampler?.sliceCount ?? 16));
+          if (mapping.padIndex >= Math.min(16, sliceCount)) return;
           emitPerformHit('pad', mapping.padIndex, code);
           void auditionFrame(selectedFrame, {
             sliceIndex: mapping.padIndex,
-            sliceCount: 16,
+            sliceCount,
             velocity: mapping.velocity,
           });
-          const snd = selectedFrame.source.sound || selectedFrame.params.sound || 'break';
           recordPerformHit(
             {
-              notes: [mapping.padIndex > 0 ? `${snd}:${mapping.padIndex}` : snd],
+              notes: [String(mapping.padIndex)],
               velocity: mapping.velocity,
             },
             code,
@@ -1078,16 +1079,17 @@ export const App: React.FC = () => {
         });
 
         if (selectedFrame.role === 'sampler') {
+          const sliceCount = Math.max(1, Math.round(selectedFrame.sampler?.sliceCount ?? 16));
+          if (padIdx >= Math.min(16, sliceCount)) return;
           emitPerformHit('pad', padIdx);
           void auditionFrame(selectedFrame, {
             sliceIndex: padIdx,
-            sliceCount: 16,
+            sliceCount,
             velocity: event.velocity,
           });
-          const snd = selectedFrame.source.sound || selectedFrame.params.sound || 'break';
           recordPerformHit(
             {
-              notes: [padIdx > 0 ? `${snd}:${padIdx}` : snd],
+              notes: [String(padIdx)],
               velocity: event.velocity,
             },
             holdKey,
@@ -1622,6 +1624,7 @@ export const App: React.FC = () => {
             padMode={padMode}
             open={panels.stepEditorOpen}
             projectKey={project.key}
+            grid={project.grid}
             onChangePadMode={setPadMode}
             onToggleOpen={toggleStepEditor}
             onPadPress={(val) => {
@@ -1630,6 +1633,7 @@ export const App: React.FC = () => {
             }}
             onRemoveLastCell={handleRemoveLastCell}
             onUpdateSelectedCell={handleUpdateSelectedCell}
+            onUpdateSelectedFrame={handleUpdateSelectedFrame}
             onDeleteSelectedCell={handleDeleteSelectedCell}
           />
 
@@ -1717,10 +1721,11 @@ export const App: React.FC = () => {
             onCancelTrial={handleCancelTrial}
             onTriggerPad={(padIndex, velocity, lane, sound) => {
               if (selectedFrame.role === 'sampler') {
-                void auditionFrame(selectedFrame, { sliceIndex: padIndex, sliceCount: 16, velocity });
-                const snd = selectedFrame.source.sound || selectedFrame.params.sound || 'break';
+                const sliceCount = Math.max(1, Math.round(selectedFrame.sampler?.sliceCount ?? 16));
+                if (padIndex >= Math.min(16, sliceCount)) return;
+                void auditionFrame(selectedFrame, { sliceIndex: padIndex, sliceCount, velocity });
                 recordPerformHit({
-                  notes: [padIndex > 0 ? `${snd}:${padIndex}` : snd],
+                  notes: [String(padIndex)],
                   velocity,
                 });
                 return;

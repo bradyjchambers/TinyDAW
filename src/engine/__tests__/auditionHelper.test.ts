@@ -121,13 +121,17 @@ describe('auditionHelper', () => {
     expect(payload.speed).toBeCloseTo(1.25, 5);
   });
 
-  it('computes begin/end slice bounds for sampler slices', () => {
+  it('computes begin/end slice bounds for sampler slices and falls back to frame.sampler.sliceCount', () => {
     const frame = buildStarterFrame('sampler', 0);
-    const payload = buildAuditionParams(frame, { sliceIndex: 3, sliceCount: 16 });
+    const explicit = buildAuditionParams(frame, { sliceIndex: 3, sliceCount: 16 });
 
-    expect(payload.s).toBe('amen');
-    expect(payload.begin).toBeCloseTo(3 / 16, 5);
-    expect(payload.end).toBeCloseTo(4 / 16, 5);
+    expect(explicit.s).toBe('amen');
+    expect(explicit.begin).toBeCloseTo(3 / 16, 5);
+    expect(explicit.end).toBeCloseTo(4 / 16, 5);
+
+    const inferred = buildAuditionParams(frame, { sliceIndex: 3 });
+    expect(inferred.begin).toBeCloseTo(3 / 8, 5);
+    expect(inferred.end).toBeCloseTo(4 / 8, 5);
   });
 
   it('triggers each chord note via strudelRuntime.audition cleanly', async () => {

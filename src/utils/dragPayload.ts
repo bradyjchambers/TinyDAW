@@ -8,6 +8,7 @@ export type StudioDragPayload =
       kind: 'token';
       value: string;
       variant?: number;
+      length?: number;
       role?: Role;
     }
   | {

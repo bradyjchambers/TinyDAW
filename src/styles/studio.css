@@ -1195,6 +1195,19 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.role-status-pill {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--frame-color, var(--accent-secondary));
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .track-selects-row {
   display: flex;
   flex-wrap: wrap;
@@ -1883,6 +1896,18 @@ button {
   color: var(--text-muted);
 }
 
+.pad-bank-divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px var(--space-1);
+  background: var(--border);
+}
+
+.perf-pad.span-pad {
+  background: var(--surface);
+  border-style: dashed;
+}
+
 .step-inspector {
   width: 310px;
   flex-shrink: 0;
@@ -2119,6 +2144,83 @@ button {
   align-items: flex-start;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+.sd-source-wrap,
+.sd-pattern-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sd-role-engine-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 6px var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.sd-role-engine-box.is-compact {
+  padding: 5px var(--space-2);
+}
+
+.sd-role-engine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.sd-role-meta-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-dim);
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  border: 1px solid var(--border);
+}
+
+.sd-role-engine-body {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.sd-role-engine-controls {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.sd-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px;
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  border: 1px solid var(--border);
+}
+
+.sd-stepper-val {
+  min-width: 22px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .sd-envelope-row,
@@ -4008,9 +4110,14 @@ kbd {
   border-color: var(--frame-color, var(--accent));
 }
 
-.perform-pad.is-empty {
+.perform-pad.is-empty,
+.perform-pad:disabled {
   opacity: 0.48;
   border-style: dashed;
+}
+
+.perform-pad:disabled {
+  cursor: default;
 }
 
 .perform-pad.is-drop-over {

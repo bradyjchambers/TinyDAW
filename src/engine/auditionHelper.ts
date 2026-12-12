@@ -74,10 +74,16 @@ export function buildAuditionParams(
   }
 
   if (typeof opts.sliceIndex === 'number' && Number.isFinite(opts.sliceIndex)) {
+    const fallbackCount =
+      typeof frame.sampler?.sliceCount === 'number' &&
+      Number.isFinite(frame.sampler.sliceCount) &&
+      frame.sampler.sliceCount >= 1
+        ? Math.round(frame.sampler.sliceCount)
+        : 16;
     const count =
       typeof opts.sliceCount === 'number' && Number.isFinite(opts.sliceCount) && opts.sliceCount >= 1
         ? Math.round(opts.sliceCount)
-        : 16;
+        : fallbackCount;
     const idx = Math.max(0, Math.min(count - 1, Math.round(opts.sliceIndex)));
     payload.begin = idx / count;
     payload.end = (idx + 1) / count;
