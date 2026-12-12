@@ -285,6 +285,27 @@ describe('applyPresetToFrame & changeFrameRole', () => {
     expect(chordsToPad.cells).toBe(chords.cells);
     expect(chordsToPad.presetId).toBe('pad-warm');
 
+    // Incompatible pitchInput:'none' roles (sampler <-> texture) seed fresh starter cells on apply-defaults
+    const samplerStarter = buildStarterFrame('sampler', 0, 1, '1/16', { root: 'C', scale: 'minor' });
+    const samplerToTexture = changeFrameRole(samplerStarter, 'texture', 'apply-defaults', 1, '1/16', {
+      root: 'C',
+      scale: 'minor',
+    });
+    expect(samplerToTexture.role).toBe('texture');
+    expect(samplerToTexture.cells![0].notes).toEqual(['pink']);
+    expect(samplerToTexture.cells![0].length).toBe(16);
+
+    const textureToSampler = changeFrameRole(samplerToTexture, 'sampler', 'apply-defaults', 1, '1/16', {
+      root: 'C',
+      scale: 'minor',
+    });
+    expect(textureToSampler.role).toBe('sampler');
+    expect(textureToSampler.cells![0].notes).toEqual(['0']);
+    expect(textureToSampler.cells![0].length).toBe(2);
+    expect(compileFrameMiniNotation(textureToSampler)).toBe(
+      '0@2 1@2 2@2 3@2 4@2 5@2 6@2 7@2',
+    );
+
     // keep-sound preserves source/params and clears presetId, safely converting cells -> lanes
     const bass = buildStarterFrame('bass', 0);
     const acid = applyPresetToFrame(bass, 'bass-acid-303');

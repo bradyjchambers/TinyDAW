@@ -928,7 +928,10 @@ export function compileFrame(
     }
 
     const velocityMini = compileVelocityMini(frame.cells ?? [], opts);
-    const omitSpeed = sampler.mode === 'splice' || sampler.fit || Boolean(sampler.loopAt);
+    const omitSpeed =
+      sampler.mode === 'splice' ||
+      (sampler.mode === 'slice' && sampler.fit) ||
+      Boolean(sampler.loopAt);
     appendParamsAndTransforms(chains, frame, project, {
       velocityMini,
       omitLoopSlow: true,

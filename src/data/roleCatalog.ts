@@ -969,7 +969,11 @@ export function changeFrameRole(
       nextCells = frame.cells;
       resolvedPitchInput = frame.pitchInput;
       resolvedKey = { ...frame.key };
-    } else if (frame.pitchInput === resolvedPitchInput) {
+    } else if (
+      frame.pitchInput === resolvedPitchInput &&
+      (frame.role === 'sampler') === (nextRole === 'sampler') &&
+      (resolvedPitchInput !== 'none' || frame.role === nextRole)
+    ) {
       nextCells = frame.cells;
     } else {
       nextCells = starter.cells;

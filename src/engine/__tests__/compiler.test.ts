@@ -585,6 +585,15 @@ describe('compiler', () => {
     expect(chop2).toContain('.slow(2)');
     expect(chop2).toContain('.speed(1.25)');
 
+    const chopFit = compileFrame(
+      { ...chopFrame, sampler: { mode: 'chop', sliceCount: 16, loopAt: null, fit: true } },
+      proj2,
+    )!;
+    expect(chopFit).toContain('.chop(16)');
+    expect(chopFit).toContain('.slow(2)');
+    expect(chopFit).toContain('.speed(1.25)');
+    expect(chopFit).not.toContain('.fit()');
+
     const chopLoopAt = compileFrame(
       { ...chopFrame, sampler: { mode: 'chop', sliceCount: 16, loopAt: 4, fit: false } },
       proj2,
