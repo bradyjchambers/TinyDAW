@@ -1,7 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, Delete, Eraser, Trash2 } from 'lucide-react';
 import { DIRT_SAMPLES, DRUM_HITS } from '../data/soundCatalog';
-import { isLaneRole, resolveEffectiveKey } from '../engine/frameHelpers';
+import { auditionFrame } from '../engine/auditionHelper';
+import {
+  getEffectiveStepsPerBar,
+  isLaneRole,
+  makeCell,
+  makeEmptyCell,
+  resolveEffectiveKey,
+} from '../engine/frameHelpers';
 import {
   expandChordSymbol,
   getDiatonicChords,
@@ -12,6 +19,7 @@ import { strudelRuntime } from '../engine/strudelRuntime';
 import type {
   Cell,
   Frame,
+  GridResolution,
   Lane,
   PadInteractionMode,
   ProjectKey,
@@ -26,15 +34,24 @@ interface PerformancePadStripProps {
   padMode: PadInteractionMode;
   open: boolean;
   projectKey: ProjectKey;
+  grid?: GridResolution;
   onChangePadMode: (m: PadInteractionMode) => void;
   onToggleOpen: () => void;
   onPadPress: (value: string) => void;
   onRemoveLastCell: () => void;
   onUpdateSelectedCell: (updater: (c: Cell) => Cell) => void;
+  onUpdateSelectedFrame?: (updater: (f: Frame) => Frame) => void;
   onDeleteSelectedCell: () => void;
 }
 
 const CHROMATIC_NOTES = ['c', 'db', 'd', 'eb', 'e', 'f', 'gb', 'g', 'ab', 'a', 'bb', 'b'];
+
+const TEXTURE_SOURCE_PADS: ReadonlyArray<{ id: string; label: string; sub: string }> = [
+  { id: 'pink', label: 'Pink', sub: 'Warm noise' },
+  { id: 'white', label: 'White', sub: 'Bright noise' },
+  { id: 'brown', label: 'Brown', sub: 'Deep noise' },
+  { id: 'crackle', label: 'Crackle', sub: 'Vinyl dust' },
+];
 
 export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.memo(({
   frame,
@@ -44,11 +61,13 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
   padMode,
   open,
   projectKey,
+  grid = '1/16',
   onChangePadMode,
   onToggleOpen,
   onPadPress,
   onRemoveLastCell,
   onUpdateSelectedCell,
+  onUpdateSelectedFrame,
   onDeleteSelectedCell,
 }) => {
   const selectedNotesKey = selectedCell ? selectedCell.notes.join(',') : '';
@@ -90,6 +109,19 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
       laneMode && selectedLane?.bank !== undefined
         ? selectedLane.bank
         : (frame.source.bank ?? frame.params.bank);
+
+    if (frame.role === 'sampler') {
+      const sliceCount = Math.max(1, Math.round(frame.sampler?.sliceCount ?? 8));
+      const parsed = /^\d+$/.test(val.trim()) ? parseInt(val.trim(), 10) : 0;
+      const sliceIndex = ((parsed % sliceCount) + sliceCount) % sliceCount;
+      void auditionFrame(frame, { sliceIndex, sliceCount });
+      return;
+    }
+
+    if (frame.role === 'texture') {
+      void auditionFrame(frame, { sound: val });
+      return;
+    }
 
     if (laneMode || frame.pitchInput === 'none') {
       void strudelRuntime.audition(
@@ -147,6 +179,50 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
     if (padMode !== 'audition') {
       onPadPress(val);
     }
+  };
+
+  const handleTextureSpanStamp = (span: number) => {
+    const sound = frame.source.sound || frame.params.sound || 'pink';
+    const stepsPerBar = getEffectiveStepsPerBar(frame, grid);
+    void auditionFrame(frame, { sound }, span >= stepsPerBar ? 0.75 : 0.45);
+    if (padMode === 'audition') return;
+    if (!onUpdateSelectedFrame) {
+      onPadPress(sound);
+      return;
+    }
+    onUpdateSelectedFrame((f) => {
+      const curCells = f.cells ?? [];
+      if (curCells.length === 0) {
+        return { ...f, useRawMini: false, cells: [makeCell([sound], { length: span })] };
+      }
+      const isCellEmpty = (c: Cell) => !c.active && c.notes.length === 0;
+      let targetIdx = 0;
+      if (padMode === 'replace' && selectedCellIndex >= 0 && selectedCellIndex < curCells.length) {
+        targetIdx = selectedCellIndex;
+      } else if (selectedCell && isCellEmpty(selectedCell) && selectedCellIndex >= 0) {
+        targetIdx = selectedCellIndex;
+      } else {
+        const boundary = curCells.findIndex((c, idx) => idx % span === 0 && isCellEmpty(c));
+        const anyEmpty = curCells.findIndex(isCellEmpty);
+        targetIdx = boundary >= 0 ? boundary : anyEmpty >= 0 ? anyEmpty : 0;
+      }
+      const actualSpan = Math.max(1, Math.min(span, curCells.length - targetIdx));
+      const nextCells = curCells.map((c, idx) => {
+        if (idx === targetIdx) {
+          return {
+            ...c,
+            notes: [sound],
+            length: actualSpan,
+            active: true,
+          };
+        }
+        if (idx > targetIdx && idx < targetIdx + actualSpan) {
+          return makeEmptyCell(c.id);
+        }
+        return c;
+      });
+      return { ...f, useRawMini: false, cells: nextCells };
+    });
   };
 
   const diatonicChords = getDiatonicChords(effectiveKey.root, effectiveKey.scale);
@@ -239,8 +315,102 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
               </button>
             ))}
 
+          {frame.role === 'sampler' && (() => {
+            const sliceCount = Math.max(1, Math.round(frame.sampler?.sliceCount ?? 8));
+            const padCount = Math.min(16, sliceCount);
+            const sampleName = frame.source.sound || frame.params.sound || 'amen';
+            return Array.from({ length: padCount }, (_, idx) => {
+              const token = String(idx);
+              return (
+                <button
+                  key={token}
+                  type="button"
+                  draggable
+                  onDragStart={(e) =>
+                    setStudioDragData(e, { kind: 'token', value: token, role: frame.role })
+                  }
+                  className="perf-pad draggable-pad"
+                  style={{ '--pad-accent': frame.color } as React.CSSProperties}
+                  onClick={() => handlePadClick(token)}
+                  title={`Click to ${padMode} or drag Slice ${idx} (${sampleName}) onto any step`}
+                >
+                  <span className="perf-pad-main">SL {idx}</span>
+                  <span className="perf-pad-sub">{sampleName} · {idx + 1}/{sliceCount}</span>
+                </button>
+              );
+            });
+          })()}
+
+          {frame.role === 'texture' && (() => {
+            const stepsPerBar = getEffectiveStepsPerBar(frame, grid);
+            const halfBar = Math.max(1, Math.floor(stepsPerBar / 2));
+            const currentTextureSound = frame.source.sound || frame.params.sound || 'pink';
+            return (
+              <>
+                {TEXTURE_SOURCE_PADS.map((src) => (
+                  <button
+                    key={src.id}
+                    type="button"
+                    draggable
+                    onDragStart={(e) =>
+                      setStudioDragData(e, { kind: 'token', value: src.id, role: frame.role })
+                    }
+                    className="perf-pad draggable-pad"
+                    style={{ '--pad-accent': frame.color } as React.CSSProperties}
+                    onClick={() => handlePadClick(src.id)}
+                    title={`Click to ${padMode} or drag ${src.label} (${src.id}) onto any step`}
+                  >
+                    <span className="perf-pad-main">{src.label}</span>
+                    <span className="perf-pad-sub">{src.sub}</span>
+                  </button>
+                ))}
+                <span className="pad-bank-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  draggable
+                  onDragStart={(e) =>
+                    setStudioDragData(e, {
+                      kind: 'token',
+                      value: currentTextureSound,
+                      length: stepsPerBar,
+                      role: frame.role,
+                    })
+                  }
+                  className="perf-pad span-pad draggable-pad"
+                  style={{ '--pad-accent': frame.color } as React.CSSProperties}
+                  onClick={() => handleTextureSpanStamp(stepsPerBar)}
+                  title={`Stamp Whole Bar (${stepsPerBar} steps) of ${currentTextureSound}`}
+                >
+                  <span className="perf-pad-main">Whole Bar</span>
+                  <span className="perf-pad-sub">{stepsPerBar} steps</span>
+                </button>
+                <button
+                  type="button"
+                  draggable
+                  onDragStart={(e) =>
+                    setStudioDragData(e, {
+                      kind: 'token',
+                      value: currentTextureSound,
+                      length: halfBar,
+                      role: frame.role,
+                    })
+                  }
+                  className="perf-pad span-pad draggable-pad"
+                  style={{ '--pad-accent': frame.color } as React.CSSProperties}
+                  onClick={() => handleTextureSpanStamp(halfBar)}
+                  title={`Stamp Half Bar (${halfBar} steps) of ${currentTextureSound}`}
+                >
+                  <span className="perf-pad-main">Half Bar</span>
+                  <span className="perf-pad-sub">{halfBar} steps</span>
+                </button>
+              </>
+            );
+          })()}
+
           {!laneMode &&
             frame.role !== 'custom' &&
+            frame.role !== 'sampler' &&
+            frame.role !== 'texture' &&
             frame.pitchInput === 'none' &&
             DIRT_SAMPLES.slice(0, 14).map((smp) => (
               <button
@@ -349,13 +519,17 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
                   onUpdateSelectedCell((c) => {
                     const fallbackNote = laneMode
                       ? [selectedLane?.sound || 'bd']
-                      : frame.pitchInput === 'chords'
-                        ? ['Cm7']
-                        : frame.pitchInput === 'degrees'
-                          ? ['0']
-                          : frame.pitchInput === 'notes'
-                            ? [`c${octave}`]
-                            : [frame.source.sound || 'bd'];
+                      : frame.role === 'sampler'
+                        ? ['0']
+                        : frame.role === 'texture'
+                          ? [frame.source.sound || frame.params.sound || 'pink']
+                          : frame.pitchInput === 'chords'
+                            ? ['Cm7']
+                            : frame.pitchInput === 'degrees'
+                              ? ['0']
+                              : frame.pitchInput === 'notes'
+                                ? [`c${octave}`]
+                                : [frame.source.sound || 'bd'];
                     return {
                       ...c,
                       notes: c.notes.length === 0 ? fallbackNote : c.notes,

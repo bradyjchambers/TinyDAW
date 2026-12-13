@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { ROLE_CATALOG, getPresetById, getPresetsForRole, getRoleMeta } from '../data/roleCatalog';
 import { DIRT_SAMPLES, DRUM_BANKS, DRUM_HITS, SYNTH_VOICES } from '../data/soundCatalog';
+import { auditionFrame } from '../engine/auditionHelper';
 import { compileFrameMiniNotation } from '../engine/compiler';
 import {
   isLaneRole,
@@ -37,6 +38,7 @@ import {
 } from '../engine/trialEngine';
 import {
   MAX_STEPS_PER_FRAME,
+  type ArpMode,
   type Cell,
   type Frame,
   type FrameKeyMode,
@@ -86,6 +88,45 @@ interface FrameRowProps {
 }
 
 const PITCHED_KEY_ROLES: ReadonlySet<Role> = new Set(['bass', 'lead', 'chords', 'pad', 'arp']);
+
+const ARP_MODE_SHORT: Record<ArpMode, string> = {
+  up: 'UP',
+  down: 'DN',
+  updown: 'UP-DN',
+  downup: 'DN-UP',
+  converge: 'CONV',
+  diverge: 'DIV',
+  random: 'RAND',
+};
+
+function parseSamplerCellSlice(
+  raw: string,
+  variant: number | undefined,
+  sliceCount: number,
+  defaultSound: string,
+): { sliceIdx: number; sampleSub?: string } {
+  const clean = raw.trim();
+  let parsed: number;
+  let sampleSub: string | undefined;
+
+  if (/^\d+$/.test(clean)) {
+    parsed = parseInt(clean, 10);
+    sampleSub = defaultSound || undefined;
+  } else {
+    const colonMatch = /:(\d+)$/.exec(clean);
+    if (colonMatch) {
+      parsed = parseInt(colonMatch[1], 10);
+      sampleSub = clean.slice(0, colonMatch.index) || defaultSound || undefined;
+    } else {
+      parsed = typeof variant === 'number' && Number.isFinite(variant) ? Math.round(variant) : 0;
+      sampleSub = clean || defaultSound || undefined;
+    }
+  }
+
+  const safeCount = Math.max(1, Math.round(sliceCount));
+  const sliceIdx = ((parsed % safeCount) + safeCount) % safeCount;
+  return { sliceIdx, sampleSub };
+}
 
 interface RolePopoverPosition {
   left: number;
@@ -275,6 +316,16 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
     const bankId = laneBank !== undefined ? laneBank : (frame.source.bank ?? frame.params.bank);
     const oct = frame.octave ?? frame.params.noteOctave;
 
+    if (frame.role === 'sampler') {
+      const sliceCount = Math.max(1, Math.round(frame.sampler?.sliceCount ?? 8));
+      const { sliceIdx } = parseSamplerCellSlice(primary, variant, sliceCount, soundId);
+      void auditionFrame(frame, {
+        sliceIndex: sliceIdx,
+        sliceCount,
+      });
+      return;
+    }
+
     if (laneMode || frame.pitchInput === 'none') {
       void strudelRuntime.audition(
         {
@@ -333,6 +384,24 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
   const formatCellDisplay = (cell: Cell): { main: string; sub?: string } => {
     if (cell.notes.length === 0) {
       return { main: '+', sub: 'empty' };
+    }
+    if (frame.role === 'sampler') {
+      const sliceCount = Math.max(1, Math.round(frame.sampler?.sliceCount ?? 8));
+      const defaultSound = frame.source.sound || frame.params.sound || '';
+      if (cell.notes.length === 1) {
+        const { sliceIdx, sampleSub } = parseSamplerCellSlice(
+          cell.notes[0],
+          cell.variant,
+          sliceCount,
+          defaultSound,
+        );
+        return { main: `SL ${sliceIdx}`, sub: sampleSub };
+      }
+      return {
+        main: cell.notes
+          .map((n) => `SL ${parseSamplerCellSlice(n, cell.variant, sliceCount, defaultSound).sliceIdx}`)
+          .join('+'),
+      };
     }
     const main = cell.notes.join('+');
     if (frame.pitchInput === 'degrees' && cell.notes.length === 1) {
@@ -501,7 +570,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
 
     onSelectFrame();
 
-    const stampTokenIntoCell = (val: string, variant = 0) => {
+    const stampTokenIntoCell = (val: string, variant = 0, length?: number) => {
       const targetLane = targetLaneId
         ? frame.lanes?.find((l) => l.id === targetLaneId)
         : undefined;
@@ -512,6 +581,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
         notes: val === '~' ? [] : [val],
         active: val !== '~',
         variant: variant > 0 ? variant : undefined,
+        ...(typeof length === 'number' && length >= 1 ? { length: Math.round(length) } : {}),
       });
 
       onUpdateFrame((f) => {
@@ -543,7 +613,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
     };
 
     if (payload.kind === 'token') {
-      stampTokenIntoCell(payload.value, payload.variant ?? 0);
+      stampTokenIntoCell(payload.value, payload.variant ?? 0, payload.length);
       return;
     }
 
@@ -999,6 +1069,31 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 off-role
               </span>
             )}
+            {frame.role === 'arp' && (() => {
+              const arp = frame.arp ?? { enabled: true, mode: 'up', rate: 1, octaves: 1, gate: 1 };
+              const statusText = arp.enabled
+                ? `ARP · ${ARP_MODE_SHORT[arp.mode] ?? arp.mode.toUpperCase()} · ${arp.rate}×`
+                : 'ARP · OFF';
+              return (
+                <span
+                  className="role-status-pill"
+                  title={`Arpeggiator: ${arp.enabled ? `${arp.mode}, ${arp.rate}×, ${arp.octaves} oct` : 'Bypassed'}`}
+                >
+                  {statusText}
+                </span>
+              );
+            })()}
+            {frame.role === 'sampler' && (() => {
+              const sampler = frame.sampler ?? { mode: 'slice', sliceCount: 8, loopAt: null, fit: false };
+              return (
+                <span
+                  className="role-status-pill"
+                  title={`Sampler: ${sampler.mode}, ${sampler.sliceCount} slices`}
+                >
+                  {sampler.mode.toUpperCase()} · {sampler.sliceCount}
+                </span>
+              );
+            })()}
             <span className="orbit-badge" title={`FX Bus Orbit ${frame.params.orbit}`}>
               ORB {frame.params.orbit}
             </span>

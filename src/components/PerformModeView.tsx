@@ -438,6 +438,9 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
   };
 
   const handleSliceDown = (padIndex: number) => {
+    const sliceCount = Math.max(1, Math.round(frame.sampler?.sliceCount ?? 16));
+    const activePadCount = Math.min(16, sliceCount);
+    if (padIndex >= activePadCount) return;
     const hitKey = `pad:${padIndex}`;
     addPointerHold(hitKey);
     triggerGlow(hitKey);
@@ -446,7 +449,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
     } else {
       void auditionFrame(frame, {
         sliceIndex: padIndex,
-        sliceCount: 16,
+        sliceCount,
         velocity: COMPUTER_KEYBOARD_VELOCITY,
       });
     }
@@ -601,26 +604,35 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
 
     if (frame.role === 'sampler') {
       const sampleName = frame.source.sound || frame.params.sound || 'amen';
+      const sliceCount = Math.max(1, Math.round(frame.sampler?.sliceCount ?? 16));
+      const activePadCount = Math.min(16, sliceCount);
       return (
         <div className="perform-pad-grid" role="group" aria-label="4x4 Sampler Slice Pads">
           {PAD_ROWS.map((row) => (
             <div key={row.join('-')} className="perform-pad-row">
               {row.map((padIndex) => {
+                const isPadActive = padIndex < activePadCount;
                 const hitKey = `pad:${padIndex}`;
                 const code = PAD_INDEX_TO_CODE[padIndex];
                 const isHeld =
-                  heldPointerIds.has(hitKey) ||
-                  activeCodes.has(hitKey) ||
-                  (code ? activeCodes.has(code) : false);
-                const isGlowing = glowingIds.has(hitKey);
+                  isPadActive &&
+                  (heldPointerIds.has(hitKey) ||
+                    activeCodes.has(hitKey) ||
+                    (code ? activeCodes.has(code) : false));
+                const isGlowing = isPadActive && glowingIds.has(hitKey);
                 return (
                   <button
                     key={padIndex}
                     type="button"
-                    className={`perform-pad ${isHeld ? 'is-held' : ''} ${isGlowing ? 'is-hit' : ''}`}
-                    aria-label={`Slice ${padIndex + 1} (${PAD_KEY_LABELS[padIndex]})`}
+                    disabled={!isPadActive}
+                    className={`perform-pad ${isPadActive ? '' : 'is-empty'} ${isHeld ? 'is-held' : ''} ${isGlowing ? 'is-hit' : ''}`}
+                    aria-label={
+                      isPadActive
+                        ? `Slice ${padIndex} (${PAD_KEY_LABELS[padIndex]})`
+                        : `Inactive Slice Pad ${padIndex + 1} (${PAD_KEY_LABELS[padIndex]})`
+                    }
                     onPointerDown={(e) => {
-                      if (e.button !== 0) return;
+                      if (e.button !== 0 || !isPadActive) return;
                       handleSliceDown(padIndex);
                     }}
                     onPointerUp={() => releasePointerHold(hitKey)}
@@ -628,8 +640,12 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
                     onPointerCancel={() => releasePointerHold(hitKey)}
                   >
                     <span className="perform-pad-keycap">{PAD_KEY_LABELS[padIndex]}</span>
-                    <span className="perform-pad-label">Slice {padIndex + 1}</span>
-                    <span className="perform-pad-sub">{sampleName}</span>
+                    <span className="perform-pad-label">
+                      {isPadActive ? `SL ${padIndex}` : '—'}
+                    </span>
+                    <span className="perform-pad-sub">
+                      {isPadActive ? `${sampleName} · ${padIndex + 1}/${sliceCount}` : 'Unused'}
+                    </span>
                   </button>
                 );
               })}
@@ -1090,7 +1106,9 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
                       isTrial && trialState
                         ? trialState.candidate.label
                         : isActive
-                          ? cell.notes.join('+')
+                          ? frame.role === 'sampler'
+                            ? cell.notes.map((n) => (/^\d+$/.test(n.trim()) ? `SL ${n.trim()}` : n)).join('+')
+                            : cell.notes.join('+')
                           : '·';
 
                     return (

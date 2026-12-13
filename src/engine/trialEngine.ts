@@ -49,6 +49,7 @@ export interface TrialCandidate {
     notes?: string[];
     variant?: number;
     sliceIndex?: number;
+    sliceCount?: number;
   };
 }
 
@@ -397,20 +398,23 @@ function resolveTrialCandidate(
 
   if (axisKind === 'sampler') {
     const samples = getSamplerCandidateSounds(frame, soundIndex);
-    const sliceIdx = wrapIndex(primaryIndex, SAMPLER_SLICE_COUNT);
+    const sliceCount = Math.max(
+      1,
+      Math.round(frame.sampler?.sliceCount ?? SAMPLER_SLICE_COUNT),
+    );
+    const sliceIdx = wrapIndex(primaryIndex, sliceCount);
     const sampleIdx = wrapIndex(secondaryIndex, samples.length);
     const sound = samples[sampleIdx];
     return {
       primaryIndex: sliceIdx,
       secondaryIndex: sampleIdx,
       candidate: {
-        notes: [sound],
-        ...(sliceIdx > 0 ? { variant: sliceIdx } : {}),
-        label: sliceIdx > 0 ? `${sound}:${sliceIdx}` : sound,
-        subLabel: `Slice ${sliceIdx + 1}/${SAMPLER_SLICE_COUNT}`,
+        notes: [String(sliceIdx)],
+        label: `SL ${sliceIdx}`,
+        subLabel: `${sound} · Slice ${sliceIdx + 1}/${sliceCount}`,
         primaryAxisLabel: 'Slice',
         secondaryAxisLabel: 'Sample',
-        audition: { sound, sliceIndex: sliceIdx },
+        audition: { sound, sliceIndex: sliceIdx, sliceCount },
       },
     };
   }
@@ -700,7 +704,12 @@ export function buildTrialAuditionOptions(
     ...(aud.notes !== undefined ? { notes: aud.notes } : {}),
     ...(aud.variant !== undefined ? { variant: aud.variant } : {}),
     ...(aud.sliceIndex !== undefined
-      ? { sliceIndex: aud.sliceIndex, sliceCount: SAMPLER_SLICE_COUNT }
+      ? {
+          sliceIndex: aud.sliceIndex,
+          sliceCount:
+            aud.sliceCount ??
+            Math.max(1, Math.round(frame.sampler?.sliceCount ?? SAMPLER_SLICE_COUNT)),
+        }
       : {}),
   };
 }

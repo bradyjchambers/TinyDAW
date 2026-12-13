@@ -281,7 +281,7 @@ describe('trialEngine', () => {
   });
 
   describe('sampler axes', () => {
-    it('cycles slice index 0..15 on left/right and source sample from soundIndex on up/down', () => {
+    it('cycles slice index 0..sliceCount-1 on left/right, emits String(sliceIndex), and steps source sample on up/down', () => {
       const soundIndex = buildSoundIndex({ sampleStatus: 'idle' });
       const sampler = buildStarterFrame('sampler', 0, 1, '1/16', { root: 'C', scale: 'minor' });
       const emptyCell = sampler.cells!.find((c) => !c.active && c.notes.length === 0)!;
@@ -291,19 +291,22 @@ describe('trialEngine', () => {
         { cellId: emptyCell.id },
       )!;
       expect(trial.axisKind).toBe('sampler');
-      expect(trial.candidate.notes).toEqual(['amen']);
+      expect(trial.candidate.notes).toEqual(['0']);
       expect(trial.candidate.variant).toBeUndefined();
+      expect(trial.candidate.label).toBe('SL 0');
       expect(trial.candidate.audition.sliceIndex).toBe(0);
+      expect(trial.candidate.audition.sliceCount).toBe(8);
 
-      // Right steps slice 0 -> 1 -> ... -> 15 -> 0
+      // Right steps slice 0 -> 1 -> ... -> 7 -> 0
       trial = stepTrialCandidate(trial, 'right', {
         frame: sampler,
         projectKey: { root: 'C', scale: 'minor' },
         soundIndex,
       });
-      expect(trial.candidate.variant).toBe(1);
+      expect(trial.candidate.notes).toEqual(['1']);
+      expect(trial.candidate.variant).toBeUndefined();
       expect(trial.candidate.audition.sliceIndex).toBe(1);
-      expect(trial.candidate.label).toBe('amen:1');
+      expect(trial.candidate.label).toBe('SL 1');
 
       trial = stepTrialCandidate(trial, 'left', {
         frame: sampler,
@@ -315,18 +318,37 @@ describe('trialEngine', () => {
         projectKey: { root: 'C', scale: 'minor' },
         soundIndex,
       });
-      expect(trial.candidate.variant).toBe(15);
+      expect(trial.candidate.notes).toEqual(['7']);
+      expect(trial.candidate.audition.sliceIndex).toBe(7);
 
-      // Up changes source sample from soundIndex
-      const firstSample = trial.candidate.notes[0];
+      // Up changes source sample from soundIndex while preserving sliceIndex and sliceCount
+      const firstSample = trial.candidate.audition.sound;
       trial = stepTrialCandidate(trial, 'up', {
         frame: sampler,
         projectKey: { root: 'C', scale: 'minor' },
         soundIndex,
       });
-      expect(trial.candidate.notes[0]).not.toBe(firstSample);
+      expect(trial.candidate.audition.sound).not.toBe(firstSample);
+      expect(trial.candidate.notes).toEqual(['7']);
       expect(buildTrialAuditionOptions(sampler, trial)).toMatchObject({
-        sound: trial.candidate.notes[0],
+        sound: trial.candidate.audition.sound,
+        sliceIndex: 7,
+        sliceCount: 8,
+      });
+
+      // Defaults to 16 slices when frame.sampler is undefined
+      const defaultSampler = { ...sampler, sampler: undefined };
+      let defaultTrial = createTrialState(
+        { frame: defaultSampler, projectKey: { root: 'C', scale: 'minor' }, soundIndex },
+        { cellId: emptyCell.id },
+      )!;
+      defaultTrial = stepTrialCandidate(defaultTrial, 'left', {
+        frame: defaultSampler,
+        projectKey: { root: 'C', scale: 'minor' },
+        soundIndex,
+      });
+      expect(defaultTrial.candidate.notes).toEqual(['15']);
+      expect(buildTrialAuditionOptions(defaultSampler, defaultTrial)).toMatchObject({
         sliceIndex: 15,
         sliceCount: 16,
       });

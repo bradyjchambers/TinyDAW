@@ -14,11 +14,16 @@ import {
   getEffectiveStepsPerBar,
   getTargetCellCount,
   isLaneRole,
+  makeCell,
+  makeEmptyCell,
   resizeCellsToCount,
   stepsPerBarForGrid,
 } from '../engine/frameHelpers';
 import { SCALE_ROOTS, SCALE_TYPES } from '../engine/musicTheory';
 import type {
+  ArpConfig,
+  ArpMode,
+  Cell,
   EveryAction,
   Frame,
   FrameKeyMode,
@@ -30,7 +35,11 @@ import type {
   ModWave,
   ProjectKey,
   Role,
+  SamplerConfig,
+  SamplerMode,
   SometimesAction,
+  TextureConfig,
+  TextureFilterMode,
   TransformConfig,
 } from '../types/studio';
 import { RoleIcon } from './ui/RoleIcon';
@@ -93,6 +102,134 @@ const PITCHED_ROLES: ReadonlySet<Role> = new Set([
 ]);
 
 const STEPS_PER_BAR_OPTIONS = [4, 6, 8, 12, 16, 24, 32] as const;
+
+const DEFAULT_ARP_CONFIG: ArpConfig = {
+  enabled: true,
+  mode: 'up',
+  rate: 1,
+  octaves: 1,
+  gate: 1,
+};
+
+const ARP_MODE_OPTIONS: ReadonlyArray<{ id: ArpMode; label: string }> = [
+  { id: 'up', label: 'Up' },
+  { id: 'down', label: 'Down' },
+  { id: 'updown', label: 'Up-Down' },
+  { id: 'downup', label: 'Down-Up' },
+  { id: 'converge', label: 'Converge' },
+  { id: 'diverge', label: 'Diverge' },
+  { id: 'random', label: 'Random' },
+];
+
+const ARP_RATE_OPTIONS = [0.5, 1, 2, 4] as const;
+const ARP_OCTAVE_OPTIONS = [1, 2, 3] as const;
+
+const DEFAULT_SAMPLER_CONFIG: SamplerConfig = {
+  mode: 'slice',
+  sliceCount: 8,
+  loopAt: null,
+  fit: false,
+};
+
+const SAMPLER_MODE_OPTIONS: ReadonlyArray<{ id: SamplerMode; label: string }> = [
+  { id: 'slice', label: 'Slice' },
+  { id: 'splice', label: 'Splice' },
+  { id: 'chop', label: 'Chop' },
+];
+
+const SAMPLER_SLICE_PRESETS = [4, 8, 16, 32] as const;
+
+const SAMPLER_LOOP_FIT_OPTIONS: ReadonlyArray<{
+  id: string;
+  label: string;
+  loopAt: LoopBars | null;
+  fit: boolean;
+}> = [
+  { id: 'off', label: 'Off', loopAt: null, fit: false },
+  { id: 'fit', label: 'Fit', loopAt: null, fit: true },
+  { id: '1b', label: '1B', loopAt: 1, fit: false },
+  { id: '2b', label: '2B', loopAt: 2, fit: false },
+  { id: '4b', label: '4B', loopAt: 4, fit: false },
+];
+
+type SamplerPatternKind = 'forward' | 'reverse' | 'stutter' | 'shuffle';
+
+const SAMPLER_PATTERN_GENERATORS: ReadonlyArray<{
+  id: SamplerPatternKind;
+  label: string;
+  title: string;
+}> = [
+  { id: 'forward', label: '1→N', title: 'Generate sequential forward slice pattern' },
+  { id: 'reverse', label: 'N→1', title: 'Generate reverse slice pattern' },
+  { id: 'stutter', label: 'Stutter', title: 'Generate rhythmic stutter break pattern' },
+  { id: 'shuffle', label: 'Shuffle', title: 'Generate shuffled slice order pattern' },
+];
+
+const DEFAULT_TEXTURE_CONFIG: TextureConfig = {
+  filterMode: 'lpf',
+  movementCycles: 4,
+};
+
+const TEXTURE_SOURCE_OPTIONS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: 'pink', label: 'Pink' },
+  { id: 'white', label: 'White' },
+  { id: 'brown', label: 'Brown' },
+  { id: 'crackle', label: 'Crackle' },
+];
+
+const TEXTURE_SWEEP_TARGETS: ReadonlyArray<{ id: TextureFilterMode; label: string }> = [
+  { id: 'lpf', label: 'LPF Wash' },
+  { id: 'hpf', label: 'HPF Riser' },
+  { id: 'bpf', label: 'BPF Band' },
+];
+
+const TEXTURE_SWEEP_PERIODS = [1, 2, 4, 8, 16] as const;
+const TEXTURE_TOKENS = new Set(['pink', 'white', 'brown', 'crackle', 'wind']);
+
+function generateSamplerSliceCells(
+  kind: SamplerPatternKind,
+  sliceCount: number,
+  stepCount: number,
+): Cell[] {
+  const safeSlices = Math.max(2, Math.min(32, Math.round(sliceCount)));
+  const safeSteps = Math.max(1, Math.round(stepCount));
+
+  if (kind === 'stutter') {
+    return Array.from({ length: safeSteps }, (_, i) => {
+      const group = Math.floor(i / 4);
+      const pos = i % 4;
+      const a = (group * 2) % safeSlices;
+      const b = (group * 2 + 1) % safeSlices;
+      const slice = pos === 2 ? b : a;
+      return makeCell([String(slice)]);
+    });
+  }
+
+  const order = Array.from({ length: safeSlices }, (_, idx) => idx);
+  if (kind === 'reverse') {
+    order.reverse();
+  } else if (kind === 'shuffle') {
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = order[i];
+      order[i] = order[j];
+      order[j] = tmp;
+    }
+  }
+
+  if (safeSlices <= safeSteps && safeSteps % safeSlices === 0) {
+    const stride = safeSteps / safeSlices;
+    return Array.from({ length: safeSteps }, (_, idx) =>
+      idx % stride === 0
+        ? makeCell([String(order[idx / stride])], { length: stride })
+        : makeEmptyCell(),
+    );
+  }
+
+  return Array.from({ length: safeSteps }, (_, idx) =>
+    makeCell([String(order[idx % order.length])]),
+  );
+}
 
 const MOD_WAVES: Array<{ id: ModWave; label: string }> = [
   { id: 'sine', label: 'Sine' },
@@ -222,6 +359,237 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
     : 0;
   const isMelodicNonLane = frame ? !isLaneRole(frame.role) && frame.role !== 'custom' : false;
   const isPitchedRole = frame ? PITCHED_ROLES.has(frame.role) : false;
+
+  const updateArp = (patch: Partial<ArpConfig>) => {
+    onUpdateFrame((f) => ({
+      ...f,
+      arp: {
+        ...DEFAULT_ARP_CONFIG,
+        ...(f.arp ?? {}),
+        ...patch,
+      },
+    }));
+  };
+
+  const updateSampler = (patch: Partial<SamplerConfig>) => {
+    onUpdateFrame((f) => ({
+      ...f,
+      sampler: {
+        ...DEFAULT_SAMPLER_CONFIG,
+        ...(f.sampler ?? {}),
+        ...patch,
+      },
+    }));
+  };
+
+  const applySamplerPattern = (kind: SamplerPatternKind) => {
+    onUpdateFrame((f) => {
+      const stepCount =
+        f.cells && f.cells.length > 0 ? f.cells.length : getTargetCellCount(f, loopBars, grid);
+      const sliceCount = f.sampler?.sliceCount ?? DEFAULT_SAMPLER_CONFIG.sliceCount;
+      return {
+        ...f,
+        useRawMini: false,
+        cells: generateSamplerSliceCells(kind, sliceCount, stepCount),
+      };
+    });
+  };
+
+  const setTextureSource = (soundId: string) => {
+    onUpdateFrame((f) => {
+      const prevSound = (f.source.sound || f.params.sound || '').toLowerCase();
+      const { presetId: _discarded, ...rest } = f;
+      const curCells = f.cells ?? [];
+      const hasActive = curCells.some((c) => c.active && c.notes.length > 0);
+      const nextCells = hasActive
+        ? curCells.map((cell) => {
+            if (!cell.active || cell.notes.length === 0) return cell;
+            const updated = cell.notes.map((tok) => {
+              const lower = tok.toLowerCase();
+              return lower === prevSound || TEXTURE_TOKENS.has(lower) ? soundId : tok;
+            });
+            return updated.some((n, idx) => n !== cell.notes[idx])
+              ? { ...cell, notes: updated }
+              : cell;
+          })
+        : curCells.map((_, idx) =>
+            idx === 0
+              ? makeCell([soundId], { length: Math.max(1, curCells.length) })
+              : makeEmptyCell(),
+          );
+      return {
+        ...rest,
+        source: { ...f.source, sound: soundId },
+        params: { ...f.params, sound: soundId },
+        cells: nextCells,
+      };
+    });
+  };
+
+  const updateTextureSweep = (nextFilterMode?: TextureFilterMode, nextCycles?: number) => {
+    onUpdateFrame((f) => {
+      const curTex: TextureConfig = {
+        ...DEFAULT_TEXTURE_CONFIG,
+        ...(f.texture ?? {}),
+      };
+      const filterMode = nextFilterMode ?? curTex.filterMode;
+      const movementCycles = nextCycles ?? curTex.movementCycles;
+      const nextMods = { ...f.params.mods };
+      let nextBpf = f.params.bpf;
+
+      const prevMod = nextMods.lpf ?? nextMods.hpf;
+      const wasFilterModActive = Boolean(nextMods.lpf?.enabled || nextMods.hpf?.enabled);
+
+      if (filterMode === 'hpf') {
+        nextBpf = null;
+        const prevHpf = nextMods.hpf;
+        delete nextMods.lpf;
+        if (prevHpf || nextFilterMode !== undefined || wasFilterModActive) {
+          nextMods.hpf = {
+            enabled: true,
+            wave: prevHpf?.wave ?? 'saw',
+            min: prevHpf?.min ?? 200,
+            max: prevHpf?.max ?? 4500,
+            cycles: movementCycles,
+          };
+        }
+      } else if (filterMode === 'lpf') {
+        nextBpf = null;
+        const prevLpf = nextMods.lpf;
+        delete nextMods.hpf;
+        if (prevLpf || nextFilterMode !== undefined || wasFilterModActive) {
+          const center = Math.max(80, Math.min(12000, f.params.lpf));
+          nextMods.lpf = {
+            enabled: true,
+            wave: prevLpf?.wave ?? 'sine',
+            min: prevLpf?.min ?? Math.max(80, Math.round(center * 0.25)),
+            max: prevLpf?.max ?? Math.min(12000, Math.round(center * 2)),
+            cycles: movementCycles,
+          };
+        }
+      } else {
+        delete nextMods.hpf;
+        nextBpf =
+          f.params.bpf !== null && f.params.bpf > 20
+            ? f.params.bpf
+            : Math.max(120, Math.min(4000, Math.round(f.params.lpf < 19500 ? f.params.lpf : 900)));
+        if (nextMods.lpf) {
+          nextMods.lpf = { ...nextMods.lpf, cycles: movementCycles };
+        } else if (prevMod) {
+          const center = Math.max(120, Math.min(4000, nextBpf));
+          nextMods.lpf = {
+            enabled: true,
+            wave: prevMod.wave ?? 'sine',
+            min: Math.max(80, Math.round(center * 0.4)),
+            max: Math.min(12000, Math.round(center * 2.2)),
+            cycles: movementCycles,
+          };
+        }
+      }
+
+      return {
+        ...f,
+        texture: { filterMode, movementCycles },
+        params: {
+          ...f.params,
+          bpf: nextBpf,
+          mods: nextMods,
+        },
+      };
+    });
+  };
+
+  const renderArpControls = (compact = false) => {
+    if (!frame || frame.role !== 'arp') return null;
+    const arpCfg: ArpConfig = { ...DEFAULT_ARP_CONFIG, ...(frame.arp ?? {}) };
+    return (
+      <div
+        className={`sd-role-engine-box ${compact ? 'is-compact' : ''}`}
+        aria-label={compact ? 'Quick Arp Controls' : 'Arpeggiator Engine'}
+      >
+        <div className="sd-role-engine-head">
+          <span className="sd-control-label">{compact ? 'QUICK ARP' : 'ARP ENGINE'}</span>
+          <button
+            type="button"
+            className={`mini-pill ${arpCfg.enabled ? 'active' : ''}`}
+            aria-pressed={arpCfg.enabled}
+            onClick={() => updateArp({ enabled: !arpCfg.enabled })}
+            title="Enable or bypass arpeggiator (.arp)"
+          >
+            {arpCfg.enabled ? 'ARP ON' : 'ARP OFF'}
+          </button>
+        </div>
+
+        <div className="sd-role-engine-body">
+          <div className="sd-role-engine-controls">
+            <div className="sd-inline-control">
+              <span className="sd-control-label">DIRECTION</span>
+              <div className="sd-seg-group" role="group" aria-label="Arp direction">
+                {ARP_MODE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`mini-pill ${arpCfg.mode === opt.id ? 'active' : ''}`}
+                    aria-pressed={arpCfg.mode === opt.id}
+                    onClick={() => updateArp({ mode: opt.id })}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="sd-inline-control">
+              <span className="sd-control-label">RATE</span>
+              <div className="sd-seg-group" role="group" aria-label="Arp rate">
+                {ARP_RATE_OPTIONS.map((rate) => (
+                  <button
+                    key={rate}
+                    type="button"
+                    className={`mini-pill ${Math.abs(arpCfg.rate - rate) < 0.01 ? 'active' : ''}`}
+                    aria-pressed={Math.abs(arpCfg.rate - rate) < 0.01}
+                    onClick={() => updateArp({ rate })}
+                  >
+                    {rate}×
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="sd-inline-control">
+              <span className="sd-control-label">OCTAVES</span>
+              <div className="sd-seg-group" role="group" aria-label="Arp octaves">
+                {ARP_OCTAVE_OPTIONS.map((oct) => (
+                  <button
+                    key={oct}
+                    type="button"
+                    className={`mini-pill ${arpCfg.octaves === oct ? 'active' : ''}`}
+                    aria-pressed={arpCfg.octaves === oct}
+                    onClick={() => updateArp({ octaves: oct })}
+                  >
+                    {oct} Oct
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <RotaryKnob
+            label="GATE"
+            strudelMethod=".clip()"
+            value={arpCfg.gate}
+            min={0.15}
+            max={1}
+            step={0.05}
+            defaultValue={1}
+            accentColor={roleMeta?.colorToken ?? 'var(--accent)'}
+            format={(v) => `${Math.round(v * 100)}%`}
+            onChange={(gate) => updateArp({ gate })}
+          />
+        </div>
+      </div>
+    );
+  };
 
   // Live SVG ADSR curve preview
   const adsrPath = p
@@ -362,89 +730,311 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
               aria-labelledby={`sd-tab-${activeTab}`}
             >
               {activeTab === 'source' && (
-                <div className="sd-tab-knobs">
-                  {isMelodicNonLane && (
+                <div className="sd-source-wrap">
+                  <div className="sd-tab-knobs">
+                    {isMelodicNonLane && (
+                      <RotaryKnob
+                        label="OCTAVE"
+                        strudelMethod="noteOctave"
+                        value={frame.octave ?? p.noteOctave}
+                        min={1}
+                        max={6}
+                        step={1}
+                        defaultValue={3}
+                        format={(v) => `C${Math.round(v)}`}
+                        onChange={(v) =>
+                          onUpdateFrame((f) => ({
+                            ...f,
+                            octave: v,
+                            params: { ...f.params, noteOctave: v },
+                          }))
+                        }
+                      />
+                    )}
+                    {(frame.source.sound || p.sound) === 'supersaw' && (
+                      <RotaryKnob
+                        label="DETUNE"
+                        strudelMethod=".detune()"
+                        value={p.detune}
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        defaultValue={0.15}
+                        modConfig={p.mods.detune}
+                        onModChange={(cfg) => setMod('detune', cfg)}
+                        onChange={(v) => setParam('detune', v)}
+                      />
+                    )}
                     <RotaryKnob
-                      label="OCTAVE"
-                      strudelMethod="noteOctave"
-                      value={frame.octave ?? p.noteOctave}
-                      min={1}
-                      max={6}
-                      step={1}
-                      defaultValue={3}
-                      format={(v) => `C${Math.round(v)}`}
-                      onChange={(v) =>
-                        onUpdateFrame((f) => ({
-                          ...f,
-                          octave: v,
-                          params: { ...f.params, noteOctave: v },
-                        }))
-                      }
-                    />
-                  )}
-                  {(frame.source.sound || p.sound) === 'supersaw' && (
-                    <RotaryKnob
-                      label="DETUNE"
-                      strudelMethod=".detune()"
-                      value={p.detune}
+                      label="FM DEPTH"
+                      strudelMethod=".fm()"
+                      value={p.fm}
                       min={0}
-                      max={1}
-                      step={0.01}
-                      defaultValue={0.15}
-                      modConfig={p.mods.detune}
-                      onModChange={(cfg) => setMod('detune', cfg)}
-                      onChange={(v) => setParam('detune', v)}
+                      max={12}
+                      step={0.1}
+                      defaultValue={0}
+                      format={(v) => v.toFixed(1)}
+                      modConfig={p.mods.fm}
+                      onModChange={(cfg) => setMod('fm', cfg)}
+                      onChange={(v) => setParam('fm', v)}
                     />
-                  )}
-                  <RotaryKnob
-                    label="FM DEPTH"
-                    strudelMethod=".fm()"
-                    value={p.fm}
-                    min={0}
-                    max={12}
-                    step={0.1}
-                    defaultValue={0}
-                    format={(v) => v.toFixed(1)}
-                    modConfig={p.mods.fm}
-                    onModChange={(cfg) => setMod('fm', cfg)}
-                    onChange={(v) => setParam('fm', v)}
-                  />
-                  <RotaryKnob
-                    label="FM RATIO"
-                    strudelMethod=".fmh()"
-                    value={p.fmh}
-                    min={0.5}
-                    max={8}
-                    step={0.5}
-                    defaultValue={2}
-                    format={(v) => `${v}x`}
-                    onChange={(v) => setParam('fmh', v)}
-                  />
-                  <RotaryKnob
-                    label="SPEED"
-                    strudelMethod=".speed()"
-                    value={p.speed}
-                    min={-2}
-                    max={2}
-                    step={0.05}
-                    defaultValue={1}
-                    bipolar
-                    format={(v) => `${v.toFixed(2)}x`}
-                    modConfig={p.mods.speed}
-                    onModChange={(cfg) => setMod('speed', cfg)}
-                    onChange={(v) => setParam('speed', v)}
-                  />
-                  <RotaryKnob
-                    label="CLIP"
-                    strudelMethod=".clip()"
-                    value={p.clip}
-                    min={0.1}
-                    max={2}
-                    step={0.05}
-                    defaultValue={1}
-                    format={(v) => `${Math.round(v * 100)}%`}
-                    onChange={(v) => setParam('clip', v)}
-                  />
+                    <RotaryKnob
+                      label="FM RATIO"
+                      strudelMethod=".fmh()"
+                      value={p.fmh}
+                      min={0.5}
+                      max={8}
+                      step={0.5}
+                      defaultValue={2}
+                      format={(v) => `${v}x`}
+                      onChange={(v) => setParam('fmh', v)}
+                    />
+                    <RotaryKnob
+                      label="SPEED"
+                      strudelMethod=".speed()"
+                      value={p.speed}
+                      min={-2}
+                      max={2}
+                      step={0.05}
+                      defaultValue={1}
+                      bipolar
+                      format={(v) => `${v.toFixed(2)}x`}
+                      modConfig={p.mods.speed}
+                      onModChange={(cfg) => setMod('speed', cfg)}
+                      onChange={(v) => setParam('speed', v)}
+                    />
+                    <RotaryKnob
+                      label="CLIP"
+                      strudelMethod=".clip()"
+                      value={p.clip}
+                      min={0.1}
+                      max={2}
+                      step={0.05}
+                      defaultValue={1}
+                      format={(v) => `${Math.round(v * 100)}%`}
+                      onChange={(v) => setParam('clip', v)}
+                    />
+                  </div>
+
+                  {frame.role === 'arp' && renderArpControls(false)}
+
+                  {frame.role === 'sampler' && (() => {
+                    const samplerCfg: SamplerConfig = {
+                      ...DEFAULT_SAMPLER_CONFIG,
+                      ...(frame.sampler ?? {}),
+                    };
+                    return (
+                      <div className="sd-role-engine-box" aria-label="Sampler and Breaks Engine">
+                        <div className="sd-role-engine-head">
+                          <span className="sd-control-label">SAMPLER / BREAKS</span>
+                          <span className="sd-role-meta-pill">
+                            {samplerCfg.mode.toUpperCase()} · {samplerCfg.sliceCount} SL
+                          </span>
+                        </div>
+
+                        <div className="sd-role-engine-body">
+                          <div className="sd-role-engine-controls">
+                            <div className="sd-inline-control">
+                              <span className="sd-control-label">MODE</span>
+                              <div className="sd-seg-group" role="group" aria-label="Sampler mode">
+                                {SAMPLER_MODE_OPTIONS.map((opt) => (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    className={`mini-pill ${samplerCfg.mode === opt.id ? 'active' : ''}`}
+                                    aria-pressed={samplerCfg.mode === opt.id}
+                                    onClick={() => updateSampler({ mode: opt.id })}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="sd-inline-control">
+                              <span className="sd-control-label">SLICES</span>
+                              <div className="sd-seg-group" role="group" aria-label="Slice count">
+                                {SAMPLER_SLICE_PRESETS.map((count) => (
+                                  <button
+                                    key={count}
+                                    type="button"
+                                    className={`mini-pill ${samplerCfg.sliceCount === count ? 'active' : ''}`}
+                                    aria-pressed={samplerCfg.sliceCount === count}
+                                    onClick={() => updateSampler({ sliceCount: count })}
+                                  >
+                                    {count}
+                                  </button>
+                                ))}
+                                <div className="sd-stepper" aria-label="Fine slice count">
+                                  <button
+                                    type="button"
+                                    className="mini-btn"
+                                    onClick={() =>
+                                      updateSampler({
+                                        sliceCount: Math.max(2, samplerCfg.sliceCount - 1),
+                                      })
+                                    }
+                                    aria-label="Decrease slice count"
+                                  >
+                                    −
+                                  </button>
+                                  <span className="sd-stepper-val">{samplerCfg.sliceCount}</span>
+                                  <button
+                                    type="button"
+                                    className="mini-btn"
+                                    onClick={() =>
+                                      updateSampler({
+                                        sliceCount: Math.min(32, samplerCfg.sliceCount + 1),
+                                      })
+                                    }
+                                    aria-label="Increase slice count"
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="sd-inline-control">
+                              <span className="sd-control-label">LOOP FIT</span>
+                              <div className="sd-seg-group" role="group" aria-label="Sampler loop fit">
+                                {SAMPLER_LOOP_FIT_OPTIONS.map((opt) => {
+                                  const isActive =
+                                    opt.loopAt !== null
+                                      ? samplerCfg.loopAt === opt.loopAt
+                                      : opt.fit
+                                        ? samplerCfg.fit && samplerCfg.loopAt === null
+                                        : !samplerCfg.fit && samplerCfg.loopAt === null;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      className={`mini-pill ${isActive ? 'active' : ''}`}
+                                      aria-pressed={isActive}
+                                      onClick={() =>
+                                        updateSampler({ loopAt: opt.loopAt, fit: opt.fit })
+                                      }
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div className="sd-inline-control">
+                              <span className="sd-control-label">PATTERN GENERATORS</span>
+                              <div className="sd-seg-group" role="group" aria-label="Slice pattern generators">
+                                {SAMPLER_PATTERN_GENERATORS.map((gen) => (
+                                  <button
+                                    key={gen.id}
+                                    type="button"
+                                    className="mini-btn"
+                                    title={gen.title}
+                                    onClick={() => applySamplerPattern(gen.id)}
+                                  >
+                                    {gen.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+
+                          <RotaryKnob
+                            label="SLICES"
+                            strudelMethod=".slice()"
+                            value={samplerCfg.sliceCount}
+                            min={2}
+                            max={32}
+                            step={1}
+                            defaultValue={8}
+                            accentColor={roleMeta?.colorToken ?? 'var(--accent)'}
+                            format={(v) => `${Math.round(v)} sl`}
+                            onChange={(v) =>
+                              updateSampler({ sliceCount: Math.max(2, Math.min(32, Math.round(v))) })
+                            }
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {frame.role === 'texture' && (() => {
+                    const textureCfg: TextureConfig = {
+                      ...DEFAULT_TEXTURE_CONFIG,
+                      ...(frame.texture ?? {}),
+                    };
+                    const currentSound = (frame.source.sound || p.sound || '').toLowerCase();
+                    return (
+                      <div className="sd-role-engine-box" aria-label="Texture and FX Engine">
+                        <div className="sd-role-engine-head">
+                          <span className="sd-control-label">TEXTURE / FX</span>
+                          <button
+                            type="button"
+                            className={`mini-pill ${p.juxRev ? 'active' : ''}`}
+                            aria-pressed={p.juxRev}
+                            onClick={() => setParam('juxRev', !p.juxRev)}
+                            title=".jux(rev) — wide reversed stereo field"
+                          >
+                            Wide Stereo · .jux(rev)
+                          </button>
+                        </div>
+
+                        <div className="sd-role-engine-controls">
+                          <div className="sd-inline-control">
+                            <span className="sd-control-label">NOISE / SOURCE</span>
+                            <div className="sd-seg-group" role="group" aria-label="Texture source">
+                              {TEXTURE_SOURCE_OPTIONS.map((src) => (
+                                <button
+                                  key={src.id}
+                                  type="button"
+                                  className={`mini-pill ${currentSound === src.id ? 'active' : ''}`}
+                                  aria-pressed={currentSound === src.id}
+                                  onClick={() => setTextureSource(src.id)}
+                                >
+                                  {src.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="sd-inline-control">
+                            <span className="sd-control-label">SWEEP TARGET</span>
+                            <div className="sd-seg-group" role="group" aria-label="Texture sweep target">
+                              {TEXTURE_SWEEP_TARGETS.map((tgt) => (
+                                <button
+                                  key={tgt.id}
+                                  type="button"
+                                  className={`mini-pill ${textureCfg.filterMode === tgt.id ? 'active' : ''}`}
+                                  aria-pressed={textureCfg.filterMode === tgt.id}
+                                  onClick={() => updateTextureSweep(tgt.id, undefined)}
+                                >
+                                  {tgt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="sd-inline-control">
+                            <span className="sd-control-label">SWEEP PERIOD</span>
+                            <div className="sd-seg-group" role="group" aria-label="Texture sweep period">
+                              {TEXTURE_SWEEP_PERIODS.map((cycles) => (
+                                <button
+                                  key={cycles}
+                                  type="button"
+                                  className={`mini-pill ${textureCfg.movementCycles === cycles ? 'active' : ''}`}
+                                  aria-pressed={textureCfg.movementCycles === cycles}
+                                  onClick={() => updateTextureSweep(undefined, cycles)}
+                                >
+                                  {cycles}B
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -894,7 +1484,9 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
               )}
 
               {activeTab === 'pattern' && (
-                <div className="algo-grid sd-pattern-grid">
+                <div className="sd-pattern-wrap">
+                  {frame.role === 'arp' && renderArpControls(true)}
+                  <div className="algo-grid sd-pattern-grid">
                   <div className="algo-knobs">
                     <RotaryKnob
                       label="FAST"
@@ -1114,6 +1706,7 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       </div>
                     )}
                   </div>
+                </div>
                 </div>
               )}
 
