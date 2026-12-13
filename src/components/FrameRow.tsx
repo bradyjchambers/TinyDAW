@@ -19,6 +19,7 @@ import {
   makeEmptyCell,
   nextCellId,
   resizeCellsToCount,
+  resolveArpRateDivision,
   resolveEffectiveKey,
   roleColorToken,
 } from '../engine/frameHelpers';
@@ -1099,14 +1100,15 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
               </span>
             )}
             {frame.role === 'arp' && (() => {
-              const arp = frame.arp ?? { enabled: true, mode: 'up', rate: 1, octaves: 1, gate: 1 };
+              const arp = frame.arp ?? { enabled: true, mode: 'up', rate: 1, rateDivision: '1/16', octaves: 1, gate: 1 };
+              const div = resolveArpRateDivision(arp);
               const statusText = arp.enabled
-                ? `ARP · ${ARP_MODE_SHORT[arp.mode] ?? arp.mode.toUpperCase()} · ${arp.rate}×`
+                ? `ARP · ${ARP_MODE_SHORT[arp.mode] ?? arp.mode.toUpperCase()} · ${div}`
                 : 'ARP · OFF';
               return (
                 <span
                   className="role-status-pill"
-                  title={`Arpeggiator: ${arp.enabled ? `${arp.mode}, ${arp.rate}×, ${arp.octaves} oct` : 'Bypassed'}`}
+                  title={`Arpeggiator: ${arp.enabled ? `${arp.mode}, ${div}, ${arp.octaves} oct` : 'Bypassed'}`}
                 >
                   {statusText}
                 </span>

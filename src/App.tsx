@@ -99,6 +99,9 @@ export const App: React.FC = () => {
   performModeOpenRef.current = performModeOpen;
   const [metronomeEnabled, setMetronomeEnabled] = useState(false);
   const [performOctave, setPerformOctave] = useState(3);
+  const [performSliceBank, setPerformSliceBank] = useState<0 | 1>(0);
+  const performSliceBankRef = useRef<0 | 1>(0);
+  performSliceBankRef.current = performSliceBank;
   const [activePerformCodes, setActivePerformCodes] = useState<Set<string>>(() => new Set());
   const [lastPerformHit, setLastPerformHit] = useState<PerformHitSignal | null>(null);
   const hitNonceRef = useRef(0);
@@ -446,13 +449,16 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('blur', onBlur);
   }, [performModeOpen, clearHeldAndSustainedNotes]);
 
-  // Keep Perform octave synced when switching frames
+  // Keep Perform octave & slice bank synced when switching frames
   useEffect(() => {
     if (!selectedFrame) return;
     setPerformOctave(
       Math.max(1, Math.min(6, selectedFrame.octave ?? selectedFrame.params.noteOctave ?? 3)),
     );
-  }, [selectedFrame?.id]);
+    if ((selectedFrame.sampler?.sliceCount ?? 16) <= 16) {
+      setPerformSliceBank(0);
+    }
+  }, [selectedFrame?.id, selectedFrame?.sampler?.sliceCount]);
 
   const soundIndex = useMemo(
     () =>
@@ -1003,16 +1009,18 @@ export const App: React.FC = () => {
       if (mapping.kind === 'pad') {
         if (selectedFrame.role === 'sampler') {
           const sliceCount = Math.max(1, Math.round(selectedFrame.sampler?.sliceCount ?? 16));
-          if (mapping.padIndex >= Math.min(16, sliceCount)) return;
+          const bankOffset = sliceCount > 16 ? performSliceBankRef.current * 16 : 0;
+          const sliceIdx = bankOffset + mapping.padIndex;
+          if (sliceIdx >= sliceCount) return;
           emitPerformHit('pad', mapping.padIndex, code);
           void auditionFrame(selectedFrame, {
-            sliceIndex: mapping.padIndex,
+            sliceIndex: sliceIdx,
             sliceCount,
             velocity: mapping.velocity,
           });
           recordPerformHit(
             {
-              notes: [String(mapping.padIndex)],
+              notes: [String(sliceIdx)],
               velocity: mapping.velocity,
             },
             code,
@@ -1138,16 +1146,18 @@ export const App: React.FC = () => {
 
         if (selectedFrame.role === 'sampler') {
           const sliceCount = Math.max(1, Math.round(selectedFrame.sampler?.sliceCount ?? 16));
-          if (padIdx >= Math.min(16, sliceCount)) return;
+          const bankOffset = sliceCount > 16 ? performSliceBankRef.current * 16 : 0;
+          const sliceIdx = bankOffset + padIdx;
+          if (sliceIdx >= sliceCount) return;
           emitPerformHit('pad', padIdx);
           void auditionFrame(selectedFrame, {
-            sliceIndex: padIdx,
+            sliceIndex: sliceIdx,
             sliceCount,
             velocity: event.velocity,
           });
           recordPerformHit(
             {
-              notes: [String(padIdx)],
+              notes: [String(sliceIdx)],
               velocity: event.velocity,
             },
             holdKey,
@@ -1768,6 +1778,8 @@ export const App: React.FC = () => {
             trialState={trialState}
             takes={takes}
             midiDeviceName={midiState.status === 'connected' ? midiState.activeDeviceName : null}
+            sliceBank={performSliceBank}
+            onSliceBankChange={setPerformSliceBank}
             onExit={handleExitPerform}
             onOctaveChange={setPerformOctave}
             onSelectLane={(laneId) => {
@@ -1793,10 +1805,12 @@ export const App: React.FC = () => {
             onTriggerPad={(padIndex, velocity, lane, sound) => {
               if (selectedFrame.role === 'sampler') {
                 const sliceCount = Math.max(1, Math.round(selectedFrame.sampler?.sliceCount ?? 16));
-                if (padIndex >= Math.min(16, sliceCount)) return;
-                void auditionFrame(selectedFrame, { sliceIndex: padIndex, sliceCount, velocity });
+                const bankOffset = sliceCount > 16 ? performSliceBank * 16 : 0;
+                const sliceIdx = bankOffset + padIndex;
+                if (sliceIdx >= sliceCount) return;
+                void auditionFrame(selectedFrame, { sliceIndex: sliceIdx, sliceCount, velocity });
                 recordPerformHit({
-                  notes: [String(padIndex)],
+                  notes: [String(sliceIdx)],
                   velocity,
                 });
                 return;

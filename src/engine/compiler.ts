@@ -14,7 +14,12 @@ import type {
   StudioProject,
   TransformConfig,
 } from '../types/studio';
-import { getEffectiveStepsPerBar, isLaneRole, resolveEffectiveKey } from './frameHelpers';
+import {
+  hitsPerBarForArpDivision,
+  isLaneRole,
+  resolveArpRateDivision,
+  resolveEffectiveKey,
+} from './frameHelpers';
 import { expandChordSymbol } from './musicTheory';
 
 export interface CompileOptions {
@@ -25,6 +30,7 @@ const DEFAULT_ARP: ArpConfig = {
   enabled: true,
   mode: 'up',
   rate: 1,
+  rateDivision: '1/16',
   octaves: 1,
   gate: 1,
 };
@@ -702,8 +708,13 @@ function appendParamsAndTransforms(
   if (hpfExpr) chains.push(`.hpf(${hpfExpr})`);
   if (p.hpq > 1.2) chains.push(`.hpq(${fmt(p.hpq, 1)})`);
 
-  if (p.bpf !== null && p.bpf > 20) {
-    chains.push(`.bpf(${Math.round(p.bpf)})`);
+  const bpfExpr = getParamOrMod(
+    'bpf',
+    p.bpf !== null && p.bpf > 20 ? String(Math.round(p.bpf)) : null,
+    p.mods,
+  );
+  if (bpfExpr) {
+    chains.push(`.bpf(${bpfExpr})`);
   }
 
   if (Math.abs(p.lpenv) > 0.05) {
@@ -978,7 +989,7 @@ export function compileFrame(
       chains.push('// Multi-bar loop scaling (.slow(loopBars)) runs before .arp() and user transforms');
       chains.push(`.slow(${project.loopBars})`);
     }
-    const hitsPerBar = Math.max(1, Math.round(getEffectiveStepsPerBar(frame, project.grid) * arp.rate));
+    const hitsPerBar = hitsPerBarForArpDivision(resolveArpRateDivision(arp));
     const stackLen = inferArpStackLength(mini, arp.octaves);
     const arpPattern = buildArpIndexPattern(arp.mode, stackLen, hitsPerBar);
     chains.push(`.arp("${arpPattern}")`);

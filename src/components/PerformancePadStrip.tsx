@@ -72,10 +72,17 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
 }) => {
   const selectedNotesKey = selectedCell ? selectedCell.notes.join(',') : '';
   const [notesDraft, setNotesDraft] = useState(selectedNotesKey);
+  const [sliceBank, setSliceBank] = useState<0 | 1>(0);
 
   useEffect(() => {
     setNotesDraft(selectedNotesKey);
   }, [selectedCell?.id, selectedNotesKey]);
+
+  useEffect(() => {
+    if ((frame?.sampler?.sliceCount ?? 8) <= 16) {
+      setSliceBank(0);
+    }
+  }, [frame?.id, frame?.sampler?.sliceCount]);
 
   if (!open) {
     return (
@@ -334,29 +341,57 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
 
           {frame.role === 'sampler' && (() => {
             const sliceCount = Math.max(1, Math.round(frame.sampler?.sliceCount ?? 8));
-            const padCount = Math.min(16, sliceCount);
+            const hasBankB = sliceCount > 16;
+            const activeBank: 0 | 1 = hasBankB ? sliceBank : 0;
+            const bankOffset = activeBank * 16;
+            const visibleCount = Math.max(0, Math.min(16, sliceCount - bankOffset));
             const sampleName = frame.source.sound || frame.params.sound || 'amen';
-            return Array.from({ length: padCount }, (_, idx) => {
-              const token = String(idx);
-              return (
-                <button
-                  key={token}
-                  type="button"
-                  draggable
-                  onDragStart={(e) =>
-                    setStudioDragData(e, { kind: 'token', value: token, role: frame.role })
-                  }
-                  className="perf-pad draggable-pad"
-                  style={{ '--pad-accent': frame.color } as React.CSSProperties}
-                  onClick={() => handlePadClick(token)}
-                  aria-label={`SL ${idx}, ${sampleName} slice ${idx + 1} of ${sliceCount}`}
-                  title={`Click to ${padMode} or drag Slice ${idx} (${sampleName}) onto any step`}
-                >
-                  <span className="perf-pad-main">SL {idx}</span>
-                  <span className="perf-pad-sub">{sampleName} · {idx + 1}/{sliceCount}</span>
-                </button>
-              );
-            });
+            return (
+              <>
+                {hasBankB && (
+                  <div className="slice-bank-switch" role="group" aria-label="Sampler slice bank">
+                    <button
+                      type="button"
+                      className={`mini-pill ${activeBank === 0 ? 'active' : ''}`}
+                      aria-pressed={activeBank === 0}
+                      onClick={() => setSliceBank(0)}
+                    >
+                      Bank A · 0–15
+                    </button>
+                    <button
+                      type="button"
+                      className={`mini-pill ${activeBank === 1 ? 'active' : ''}`}
+                      aria-pressed={activeBank === 1}
+                      onClick={() => setSliceBank(1)}
+                    >
+                      Bank B · 16–{sliceCount - 1}
+                    </button>
+                  </div>
+                )}
+                {Array.from({ length: visibleCount }, (_, idx) => {
+                  const sliceIdx = bankOffset + idx;
+                  const token = String(sliceIdx);
+                  return (
+                    <button
+                      key={token}
+                      type="button"
+                      draggable
+                      onDragStart={(e) =>
+                        setStudioDragData(e, { kind: 'token', value: token, role: frame.role })
+                      }
+                      className="perf-pad draggable-pad"
+                      style={{ '--pad-accent': frame.color } as React.CSSProperties}
+                      onClick={() => handlePadClick(token)}
+                      aria-label={`SL ${sliceIdx}, ${sampleName} slice ${sliceIdx + 1} of ${sliceCount}`}
+                      title={`Click to ${padMode} or drag Slice ${sliceIdx} (${sampleName}) onto any step`}
+                    >
+                      <span className="perf-pad-main">SL {sliceIdx}</span>
+                      <span className="perf-pad-sub">{sampleName} · {sliceIdx + 1}/{sliceCount}</span>
+                    </button>
+                  );
+                })}
+              </>
+            );
           })()}
 
           {frame.role === 'texture' && (() => {

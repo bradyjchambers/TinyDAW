@@ -4911,3 +4911,32 @@ dialog.studio-dialog.settings-dialog {
 .toast-dismiss-btn {
   flex-shrink: 0;
 }
+
+.knob-auto-overridden {
+  opacity: 0.45;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+
+.sd-role-engine-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sd-auto-note {
+  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-yellow-35);
+  background: var(--tint-yellow-12);
+  color: var(--status-warn);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.slice-bank-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 4px;
+}

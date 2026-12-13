@@ -202,6 +202,7 @@ describe('buildStarterFrame (§6.2)', () => {
       enabled: true,
       mode: 'up',
       rate: 1,
+      rateDivision: '1/16',
       octaves: 1,
       gate: 1,
     });
@@ -534,13 +535,15 @@ describe('ROLE_MACROS (§6.5)', () => {
       }
     }
 
-    // Arp Rate macro drives frame.arp.rate
+    // Arp Rate macro drives frame.arp.rateDivision & legacy rate
     const arp = buildStarterFrame('arp', 0);
     const arpRateMacro = getMacrosForRole('arp')[0];
     expect(arpRateMacro.strudelMethod).toBe('.arp()');
-    const fastArp = arpRateMacro.setValue(arp, 2);
+    const fastArp = arpRateMacro.setValue(arp, 5);
+    expect(fastArp.arp?.rateDivision).toBe('1/32');
     expect(fastArp.arp?.rate).toBe(2);
-    expect(arpRateMacro.getValue(fastArp)).toBe(2);
+    expect(arpRateMacro.getValue(fastArp)).toBe(5);
+    expect(arpRateMacro.format(5)).toBe('1/32');
 
     // Sampler Chop macro drives frame.sampler.sliceCount
     const sampler = buildStarterFrame('sampler', 0);
@@ -587,6 +590,18 @@ describe('ROLE_MACROS (§6.5)', () => {
     expect(riserModulated.params.mods.hpf?.wave).toBe('saw');
     expect(riserModulated.params.mods.hpf?.cycles).toBe(8);
     expect(movementMacro.getValue(riserModulated)).toBeCloseTo(0.5, 1);
+
+    // Texture Movement respects BPF filterMode and writes directly to params.mods.bpf
+    const bpfTexture = {
+      ...texture,
+      params: { ...texture.params, bpf: 900, mods: {} },
+      texture: { filterMode: 'bpf' as const, movementCycles: 4 },
+    };
+    const bpfModulated = movementMacro.setValue(bpfTexture, 0.5);
+    expect(bpfModulated.params.mods.bpf?.enabled).toBe(true);
+    expect(bpfModulated.params.mods.bpf?.wave).toBe('sine');
+    expect(bpfModulated.params.mods.lpf).toBeUndefined();
+    expect(movementMacro.getValue(bpfModulated)).toBeCloseTo(0.5, 1);
   });
 });
 

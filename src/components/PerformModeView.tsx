@@ -82,6 +82,8 @@ export interface PerformModeViewProps {
   takes?: PerformTakeSummary[];
   inputBadgeLabel?: string;
   midiDeviceName?: string | null;
+  sliceBank?: 0 | 1;
+  onSliceBankChange?: (bank: 0 | 1) => void;
   onExit: () => void;
   onOctaveChange: (octave: number) => void;
   onSelectLane: (laneId: string) => void;
@@ -244,6 +246,8 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
   onStepTrial,
   onCommitTrial,
   onCancelTrial,
+  sliceBank = 0,
+  onSliceBankChange,
 }) => {
   const [sceneMixOpen, setSceneMixOpen] = useState(false);
   const [showAuditionNote, setShowAuditionNote] = useState(false);
@@ -605,52 +609,79 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
     if (frame.role === 'sampler') {
       const sampleName = frame.source.sound || frame.params.sound || 'amen';
       const sliceCount = Math.max(1, Math.round(frame.sampler?.sliceCount ?? 16));
-      const activePadCount = Math.min(16, sliceCount);
+      const hasBankB = sliceCount > 16;
+      const activeBank: 0 | 1 = hasBankB ? sliceBank : 0;
+      const bankOffset = activeBank * 16;
       return (
-        <div className="perform-pad-grid" role="group" aria-label="4x4 Sampler Slice Pads">
-          {PAD_ROWS.map((row) => (
-            <div key={row.join('-')} className="perform-pad-row">
-              {row.map((padIndex) => {
-                const isPadActive = padIndex < activePadCount;
-                const hitKey = `pad:${padIndex}`;
-                const code = PAD_INDEX_TO_CODE[padIndex];
-                const isHeld =
-                  isPadActive &&
-                  (heldPointerIds.has(hitKey) ||
-                    activeCodes.has(hitKey) ||
-                    (code ? activeCodes.has(code) : false));
-                const isGlowing = isPadActive && glowingIds.has(hitKey);
-                return (
-                  <button
-                    key={padIndex}
-                    type="button"
-                    disabled={!isPadActive}
-                    className={`perform-pad ${isPadActive ? '' : 'is-empty'} ${isHeld ? 'is-held' : ''} ${isGlowing ? 'is-hit' : ''}`}
-                    aria-label={
-                      isPadActive
-                        ? `Slice ${padIndex} (${PAD_KEY_LABELS[padIndex]})`
-                        : `Inactive Slice Pad ${padIndex + 1} (${PAD_KEY_LABELS[padIndex]})`
-                    }
-                    onPointerDown={(e) => {
-                      if (e.button !== 0 || !isPadActive) return;
-                      handleSliceDown(padIndex);
-                    }}
-                    onPointerUp={() => releasePointerHold(hitKey)}
-                    onPointerLeave={() => releasePointerHold(hitKey)}
-                    onPointerCancel={() => releasePointerHold(hitKey)}
-                  >
-                    <span className="perform-pad-keycap">{PAD_KEY_LABELS[padIndex]}</span>
-                    <span className="perform-pad-label">
-                      {isPadActive ? `SL ${padIndex}` : '—'}
-                    </span>
-                    <span className="perform-pad-sub">
-                      {isPadActive ? `${sampleName} · ${padIndex + 1}/${sliceCount}` : 'Unused'}
-                    </span>
-                  </button>
-                );
-              })}
+        <div className="perform-pitched-surface">
+          {hasBankB && (
+            <div className="perform-surface-toolbar">
+              <div className="slice-bank-switch" role="group" aria-label="Sampler slice bank">
+                <button
+                  type="button"
+                  className={`mini-pill ${activeBank === 0 ? 'active' : ''}`}
+                  aria-pressed={activeBank === 0}
+                  onClick={() => onSliceBankChange?.(0)}
+                >
+                  Bank A (SL 0–15)
+                </button>
+                <button
+                  type="button"
+                  className={`mini-pill ${activeBank === 1 ? 'active' : ''}`}
+                  aria-pressed={activeBank === 1}
+                  onClick={() => onSliceBankChange?.(1)}
+                >
+                  Bank B (SL 16–{sliceCount - 1})
+                </button>
+              </div>
             </div>
-          ))}
+          )}
+          <div className="perform-pad-grid" role="group" aria-label="4x4 Sampler Slice Pads">
+            {PAD_ROWS.map((row) => (
+              <div key={row.join('-')} className="perform-pad-row">
+                {row.map((padIndex) => {
+                  const sliceIdx = bankOffset + padIndex;
+                  const isPadActive = sliceIdx < sliceCount;
+                  const hitKey = `pad:${padIndex}`;
+                  const code = PAD_INDEX_TO_CODE[padIndex];
+                  const isHeld =
+                    isPadActive &&
+                    (heldPointerIds.has(hitKey) ||
+                      activeCodes.has(hitKey) ||
+                      (code ? activeCodes.has(code) : false));
+                  const isGlowing = isPadActive && glowingIds.has(hitKey);
+                  return (
+                    <button
+                      key={padIndex}
+                      type="button"
+                      disabled={!isPadActive}
+                      className={`perform-pad ${isPadActive ? '' : 'is-empty'} ${isHeld ? 'is-held' : ''} ${isGlowing ? 'is-hit' : ''}`}
+                      aria-label={
+                        isPadActive
+                          ? `Slice ${sliceIdx} (${PAD_KEY_LABELS[padIndex]})`
+                          : `Inactive Slice Pad ${padIndex + 1} (${PAD_KEY_LABELS[padIndex]})`
+                      }
+                      onPointerDown={(e) => {
+                        if (e.button !== 0 || !isPadActive) return;
+                        handleSliceDown(padIndex);
+                      }}
+                      onPointerUp={() => releasePointerHold(hitKey)}
+                      onPointerLeave={() => releasePointerHold(hitKey)}
+                      onPointerCancel={() => releasePointerHold(hitKey)}
+                    >
+                      <span className="perform-pad-keycap">{PAD_KEY_LABELS[padIndex]}</span>
+                      <span className="perform-pad-label">
+                        {isPadActive ? `SL ${sliceIdx}` : '—'}
+                      </span>
+                      <span className="perform-pad-sub">
+                        {isPadActive ? `${sampleName} · ${sliceIdx + 1}/${sliceCount}` : 'Unused'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </div>
       );
     }

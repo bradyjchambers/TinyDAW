@@ -1,6 +1,7 @@
 import { createDefaultParams, createDefaultTransforms } from '../data/soundCatalog';
 import {
   ALL_ROLES,
+  ARP_RATE_DIVISIONS,
   GRID_RESOLUTIONS,
   LOOP_BAR_OPTIONS,
   defaultKeyModeForRole,
@@ -8,12 +9,14 @@ import {
   isLaneRole,
   makeEmptyCell,
   makeLane,
+  resolveArpRateDivision,
 } from '../engine/frameHelpers';
 import { stripPendingCellsInProject } from '../engine/recordingEngine';
 import {
   MAX_STEPS_PER_FRAME,
   type ArpConfig,
   type ArpMode,
+  type ArpRateDivision,
   type Cell,
   type EveryAction,
   type Frame,
@@ -125,6 +128,7 @@ const VALID_KEY_MODES: ReadonlySet<FrameKeyMode> = new Set(['follow', 'custom', 
 const VALID_MOD_TARGETS: ReadonlySet<ModTarget> = new Set([
   'lpf',
   'hpf',
+  'bpf',
   'pan',
   'fm',
   'gain',
@@ -184,6 +188,8 @@ const VALID_ARP_MODES: ReadonlySet<ArpMode> = new Set([
   'diverge',
   'random',
 ]);
+
+const VALID_ARP_RATE_DIVISIONS: ReadonlySet<ArpRateDivision> = new Set(ARP_RATE_DIVISIONS);
 
 const VALID_SAMPLER_MODES: ReadonlySet<SamplerMode> = new Set([
   'slice',
@@ -479,13 +485,20 @@ function sanitizeArpConfig(raw: unknown): ArpConfig | undefined {
   const octaves = isFiniteNumber(raw.octaves)
     ? (clamp(Math.round(raw.octaves), 1, 3) as 1 | 2 | 3)
     : 1;
+  const rate = isFiniteNumber(raw.rate) ? clamp(raw.rate, 0.25, 8) : 1;
+  const rateDivision: ArpRateDivision =
+    typeof raw.rateDivision === 'string' &&
+    VALID_ARP_RATE_DIVISIONS.has(raw.rateDivision as ArpRateDivision)
+      ? (raw.rateDivision as ArpRateDivision)
+      : resolveArpRateDivision({ rate });
   return {
     enabled: typeof raw.enabled === 'boolean' ? raw.enabled : true,
     mode:
       typeof raw.mode === 'string' && VALID_ARP_MODES.has(raw.mode as ArpMode)
         ? (raw.mode as ArpMode)
         : 'up',
-    rate: isFiniteNumber(raw.rate) ? clamp(raw.rate, 0.25, 8) : 1,
+    rate,
+    rateDivision,
     octaves,
     gate: isFiniteNumber(raw.gate) ? clamp(raw.gate, 0.05, 2) : 1,
   };
