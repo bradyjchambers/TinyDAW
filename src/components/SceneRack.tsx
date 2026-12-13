@@ -107,45 +107,54 @@ export const SceneRack: React.FC<SceneRackProps> = ({
       </div>
 
       <div className="track-list">
-        {frames.map((frame) => {
-          const ph = computeFramePlayhead(frame, cycleNow, loopBars, isPlaying, hasSolo);
-          return (
-            <FrameRow
-              key={frame.id}
-              frame={frame}
-              isSelected={frame.id === selectedFrameId}
-              selectedLaneId={frame.id === selectedFrameId ? selectedLaneId : null}
-              selectedCellId={frame.id === selectedFrameId ? selectedCellId : null}
-              activePlayheadStep={ph.stepIndex}
-              activePlayheadBar={ph.barIndex}
-              sampleStatus={sampleStatus}
-              projectKey={projectKey}
-              loopBars={loopBars}
-              grid={grid}
-              canDelete={frames.length > 1}
-              isOffRole={isFrameSourceOffRole(frame, soundIndex)}
-              trialState={trialState && trialState.frameId === frame.id ? trialState : null}
-              onSelectFrame={() => onSelectFrame(frame.id)}
-              onSelectCell={(cellId, laneId) =>
-                onSelectFrameCell
-                  ? onSelectFrameCell(frame.id, cellId, laneId)
-                  : onSelectCell(cellId, laneId)
-              }
-              onStepTrial={onStepTrial}
-              onCommitTrial={onCommitTrial}
-              onCancelTrial={onCancelTrial}
-              onToggleCellActive={(cellId, laneId) => onToggleCellActive(frame.id, cellId, laneId)}
-              onUpdateFrame={(updater) => onUpdateFrame(frame.id, updater)}
-              onApplyPreset={(presetId, useFallback) => onApplyPreset(frame.id, presetId, useFallback)}
-              onChangeFrameRole={(role, mode) => onChangeFrameRole(frame.id, role, mode)}
-              onDuplicateFrame={() => onDuplicateFrame(frame.id)}
-              onDeleteFrame={() => onDeleteFrame(frame.id)}
-              onAddLane={(sound) => onAddLane(frame.id, sound)}
-              onDeleteLane={(laneId) => onDeleteLane(frame.id, laneId)}
-              onUpdateLane={(laneId, updater) => onUpdateLane(frame.id, laneId, updater)}
-            />
-          );
-        })}
+        {frames.length === 0 ? (
+          <div className="scene-empty-state" role="status">
+            <p>
+              Your Scene is empty. Click <strong>+ Add Frame</strong> below to choose a musical role,
+              or drag any sound from the Explorer to begin.
+            </p>
+          </div>
+        ) : (
+          frames.map((frame) => {
+            const ph = computeFramePlayhead(frame, cycleNow, loopBars, isPlaying, hasSolo);
+            return (
+              <FrameRow
+                key={frame.id}
+                frame={frame}
+                isSelected={frame.id === selectedFrameId}
+                selectedLaneId={frame.id === selectedFrameId ? selectedLaneId : null}
+                selectedCellId={frame.id === selectedFrameId ? selectedCellId : null}
+                activePlayheadStep={ph.stepIndex}
+                activePlayheadBar={ph.barIndex}
+                sampleStatus={sampleStatus}
+                projectKey={projectKey}
+                loopBars={loopBars}
+                grid={grid}
+                canDelete={frames.length > 1}
+                isOffRole={isFrameSourceOffRole(frame, soundIndex)}
+                trialState={trialState && trialState.frameId === frame.id ? trialState : null}
+                onSelectFrame={() => onSelectFrame(frame.id)}
+                onSelectCell={(cellId, laneId) =>
+                  onSelectFrameCell
+                    ? onSelectFrameCell(frame.id, cellId, laneId)
+                    : onSelectCell(cellId, laneId)
+                }
+                onStepTrial={onStepTrial}
+                onCommitTrial={onCommitTrial}
+                onCancelTrial={onCancelTrial}
+                onToggleCellActive={(cellId, laneId) => onToggleCellActive(frame.id, cellId, laneId)}
+                onUpdateFrame={(updater) => onUpdateFrame(frame.id, updater)}
+                onApplyPreset={(presetId, useFallback) => onApplyPreset(frame.id, presetId, useFallback)}
+                onChangeFrameRole={(role, mode) => onChangeFrameRole(frame.id, role, mode)}
+                onDuplicateFrame={() => onDuplicateFrame(frame.id)}
+                onDeleteFrame={() => onDeleteFrame(frame.id)}
+                onAddLane={(sound) => onAddLane(frame.id, sound)}
+                onDeleteLane={(laneId) => onDeleteLane(frame.id, laneId)}
+                onUpdateLane={(laneId, updater) => onUpdateLane(frame.id, laneId, updater)}
+              />
+            );
+          })
+        )}
       </div>
 
       <div

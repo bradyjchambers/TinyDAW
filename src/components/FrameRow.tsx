@@ -917,6 +917,17 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
         return (
           <div
             key={cell.id}
+            role="button"
+            tabIndex={0}
+            aria-pressed={cell.active && !isEmptySlot}
+            aria-current={isCellSelected ? 'step' : undefined}
+            aria-label={
+              isTrialCell && trialState
+                ? `Step ${idx + 1}, Trial candidate ${trialState.candidate.label}`
+                : isEmptySlot
+                  ? `Step ${idx + 1}, empty`
+                  : `Step ${idx + 1}, ${display.main}, ${cell.active ? 'active' : 'muted'}`
+            }
             draggable
             onDragStart={(e) => {
               e.stopPropagation();
@@ -944,6 +955,24 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
               if (!isSelected) onSelectFrame();
               onSelectCell(cell.id, laneId ?? null);
               onToggleCellActive(cell.id, laneId);
+            }}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!isSelected) onSelectFrame();
+                onSelectCell(cell.id, laneId ?? null);
+                if (cell.active && cell.notes.length > 0) {
+                  auditionCellOnFrame(cell.notes, cell.variant ?? 0, laneBank);
+                }
+              } else if (e.key === 'm' || e.key === 'M') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!isSelected) onSelectFrame();
+                onSelectCell(cell.id, laneId ?? null);
+                onToggleCellActive(cell.id, laneId);
+              }
             }}
             onClick={(e) => {
               e.stopPropagation();

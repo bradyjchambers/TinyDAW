@@ -198,6 +198,8 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
             type="button"
             className={`knob-mod-btn ${modConfig?.enabled ? 'active' : ''}`}
             onClick={() => setModOpen((v) => !v)}
+            aria-label={`Modulate ${label} with LFO`}
+            aria-expanded={modOpen}
             title="Assign Strudel Signal LFO modulator (.sine / .perlin / .rand)"
           >
             {modConfig?.enabled ? <span className="knob-lfo-dot" aria-label="LFO active" /> : '~'}
@@ -213,6 +215,7 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
+        aria-valuetext={modConfig?.enabled ? `${displayVal}, modulated by ${modConfig.wave} LFO` : displayVal}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -220,16 +223,32 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
         onDoubleClick={() => onChange(defaultValue)}
         onWheel={handleWheel}
         onKeyDown={(e) => {
+          const stepAmt = e.shiftKey ? 0.01 : 0.04;
           if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
             e.preventDefault();
-            onChange(normToValue(norm + 0.04, min, max, step, logarithmic));
+            onChange(normToValue(norm + stepAmt, min, max, step, logarithmic));
           } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
             e.preventDefault();
-            onChange(normToValue(norm - 0.04, min, max, step, logarithmic));
+            onChange(normToValue(norm - stepAmt, min, max, step, logarithmic));
+          } else if (e.key === 'PageUp') {
+            e.preventDefault();
+            onChange(normToValue(norm + 0.1, min, max, step, logarithmic));
+          } else if (e.key === 'PageDown') {
+            e.preventDefault();
+            onChange(normToValue(norm - 0.1, min, max, step, logarithmic));
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            onChange(min);
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            onChange(max);
+          } else if (e.key === 'Enter' || e.key === '0') {
+            e.preventDefault();
+            onChange(defaultValue);
           }
         }}
       >
-        <svg width={pxSize} height={pxSize} viewBox={`0 0 ${pxSize} ${pxSize}`}>
+        <svg width={pxSize} height={pxSize} viewBox={`0 0 ${pxSize} ${pxSize}`} aria-hidden="true">
           <circle cx={cx} cy={cy} r={r - 3} className="knob-body" />
           <path d={trackArc} className="knob-track" />
           {modArc && <path d={modArc} className="knob-mod-arc" />}
@@ -250,7 +269,18 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
       </span>
 
       {modOpen && onModChange && (
-        <div className="mod-popover" ref={popoverRef}>
+        <div
+          className="mod-popover"
+          ref={popoverRef}
+          role="dialog"
+          aria-label={`${label} LFO Modulator`}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setModOpen(false);
+            }
+          }}
+        >
           <div className="mod-popover-head">
             <span>Signal LFO · {strudelMethod || label}</span>
             <button type="button" className="mini-btn" onClick={toggleMod}>

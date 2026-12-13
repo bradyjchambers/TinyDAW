@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Cable, RotateCcw, Sliders, Timer, X } from 'lucide-react';
 import { strudelRuntime } from '../engine/strudelRuntime';
 import {
@@ -58,6 +58,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onSelectMidiDevice,
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
   const [tapTestActive, setTapTestActive] = useState(false);
   const [tapBeatIdx, setTapBeatIdx] = useState<number>(-1);
   const [tapCount, setTapCount] = useState(0);
@@ -263,7 +264,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     <dialog
       ref={dialogRef}
       className="studio-dialog settings-dialog"
-      aria-label="Input and Latency Settings"
+      aria-labelledby={headingId}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) onClose();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -271,7 +275,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     >
       <div className="dialog-card">
         <div className="dialog-head">
-          <h2>Input &amp; Latency Settings</h2>
+          <h2 id={headingId}>Input &amp; Latency Settings</h2>
           <button
             type="button"
             className="icon-btn"
