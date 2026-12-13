@@ -94,7 +94,22 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
     );
   }
 
-  if (!frame) return null;
+  if (!frame) {
+    return (
+      <section className="pad-strip pad-strip-empty" aria-label="Step Editor">
+        <span>Select a frame in the Scene to stamp steps and inspect step parameters.</span>
+        <button
+          type="button"
+          className="mini-btn rack-collapse-btn"
+          onClick={onToggleOpen}
+          title="Collapse Step Editor"
+          aria-label="Collapse Step Editor"
+        >
+          <ChevronDown size={13} />
+        </button>
+      </section>
+    );
+  }
 
   const laneMode = isLaneRole(frame.role);
   const resolvedKey = resolveEffectiveKey(frame.key, projectKey);
@@ -242,6 +257,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
                 key={m}
                 type="button"
                 className={`seg-btn ${padMode === m ? 'active' : ''}`}
+                aria-pressed={padMode === m}
                 onClick={() => onChangePadMode(m)}
                 title={
                   m === 'stamp'
@@ -308,6 +324,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
                 className="perf-pad draggable-pad"
                 style={{ '--pad-accent': hit.color || 'var(--accent-secondary)' } as React.CSSProperties}
                 onClick={() => handlePadClick(hit.id)}
+                aria-label={`${hit.shortLabel} ${hit.label} pad`}
                 title={`Click to ${padMode} or drag ${hit.label} (${hit.id}) onto any step!`}
               >
                 <span className="perf-pad-main">{hit.shortLabel}</span>
@@ -332,6 +349,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
                   className="perf-pad draggable-pad"
                   style={{ '--pad-accent': frame.color } as React.CSSProperties}
                   onClick={() => handlePadClick(token)}
+                  aria-label={`SL ${idx}, ${sampleName} slice ${idx + 1} of ${sliceCount}`}
                   title={`Click to ${padMode} or drag Slice ${idx} (${sampleName}) onto any step`}
                 >
                   <span className="perf-pad-main">SL {idx}</span>
@@ -443,6 +461,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
                 className={`perf-pad draggable-pad ${deg === 0 || deg === 7 ? 'root-pad' : ''}`}
                 style={{ '--pad-accent': frame.color } as React.CSSProperties}
                 onClick={() => handlePadClick(String(deg))}
+                aria-label={`Degree ${deg >= 0 ? `+${deg}` : deg} (${resolveScaleDegreeLabel(deg, effectiveKey.root, effectiveKey.scale, octave)})`}
                 title="Click or drag onto any step slot"
               >
                 <span className="perf-pad-main">{deg >= 0 ? `+${deg}` : deg}</span>
@@ -468,6 +487,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
                   className={`perf-pad draggable-pad ${isSharp ? 'black-key' : ''}`}
                   style={{ '--pad-accent': frame.color } as React.CSSProperties}
                   onClick={() => handlePadClick(token)}
+                  aria-label={`Note ${note.toUpperCase()}${octave}`}
                   title="Click or drag onto any step slot"
                 >
                   <span className="perf-pad-main">{note.toUpperCase()}</span>
@@ -489,6 +509,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
                 className="perf-pad chord-pad draggable-pad"
                 style={{ '--pad-accent': frame.color } as React.CSSProperties}
                 onClick={() => handlePadClick(ch.symbol)}
+                aria-label={`Chord ${ch.symbol} (${ch.roman})`}
                 title={`${ch.notes} — Click or drag onto any step slot`}
               >
                 <span className="perf-pad-main">{ch.symbol}</span>

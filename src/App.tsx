@@ -9,6 +9,7 @@ import { TopTransportBar } from './components/TopTransportBar';
 import { SceneRack } from './components/SceneRack';
 import { StyleLab } from './components/StyleLab';
 import { HelpModal } from './components/ui/HelpModal';
+import { ToastRegion } from './components/ui/ToastRegion';
 import { createFactoryProjects } from './data/factoryProjects';
 import { getDefaultPresetForRole } from './data/roleCatalog';
 import {
@@ -62,6 +63,7 @@ import { useLayout } from './hooks/useLayout';
 import { useProject } from './hooks/useProject';
 import { useRuntime } from './hooks/useRuntime';
 import { useShortcuts } from './hooks/useShortcuts';
+import { useToasts } from './hooks/useToasts';
 import {
   getDefaultAutoLatencyMs,
   isWebMidiSupported,
@@ -88,6 +90,10 @@ export const App: React.FC = () => {
   const [padMode, setPadMode] = useState<PadInteractionMode>('stamp');
   const [helpOpen, setHelpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toastsPaused, setToastsPaused] = useState(false);
+  const { toasts, pushToast, dismissToast } = useToasts({
+    pauseAutoDismiss: helpOpen || settingsOpen || toastsPaused,
+  });
   const [performModeOpen, setPerformModeOpen] = useState(false);
   const performModeOpenRef = useRef(performModeOpen);
   performModeOpenRef.current = performModeOpen;
@@ -189,7 +195,14 @@ export const App: React.FC = () => {
   const setEvalErrorRef = useRef<(err: string | null) => void>(() => {});
   const handleProjectError = useCallback((err: string | null) => {
     setEvalErrorRef.current(err);
-  }, []);
+    if (err) {
+      pushToast({
+        severity: 'error',
+        title: 'Project Error',
+        message: err,
+      });
+    }
+  }, [pushToast]);
 
   const {
     project,
@@ -339,6 +352,51 @@ export const App: React.FC = () => {
   useEffect(() => {
     setEvalErrorRef.current = setEvalError;
   }, [setEvalError]);
+
+  const activeAudioError = evalError || runtimeStatus.lastError;
+  const lastAudioErrorRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeAudioError) {
+      lastAudioErrorRef.current = null;
+      return;
+    }
+    if (activeAudioError !== lastAudioErrorRef.current) {
+      lastAudioErrorRef.current = activeAudioError;
+      pushToast({
+        severity: 'error',
+        title: 'Audio / Pattern Error',
+        message: activeAudioError,
+      });
+    }
+  }, [activeAudioError, pushToast]);
+
+  const offlineToastSentRef = useRef(false);
+  useEffect(() => {
+    if (runtimeStatus.sampleStatus === 'offline-synths-only' && !offlineToastSentRef.current) {
+      offlineToastSentRef.current = true;
+      pushToast({
+        severity: 'warn',
+        title: 'Offline — synths only',
+        message: 'Sample packs could not load. Built-in Strudel synths remain ready.',
+      });
+    }
+  }, [runtimeStatus.sampleStatus, pushToast]);
+
+  const lastMidiErrorRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!midiState.error) {
+      lastMidiErrorRef.current = null;
+      return;
+    }
+    if (midiState.error !== lastMidiErrorRef.current) {
+      lastMidiErrorRef.current = midiState.error;
+      pushToast({
+        severity: 'warn',
+        title: 'MIDI Connection',
+        message: midiState.error,
+      });
+    }
+  }, [midiState.error, pushToast]);
 
   // Preload Strudel dough-samples manifests on mount so Explorer hydrates live samples immediately
   useEffect(() => {
@@ -1510,6 +1568,12 @@ export const App: React.FC = () => {
 
   return (
     <div className="studio-shell">
+      <a href="#scene-main" className="skip-link visually-hidden">
+        Skip to Scene
+      </a>
+      <h1 className="visually-hidden">
+        Strudel Studio — Role-First Beat and Melody Workstation
+      </h1>
       <TopTransportBar
         project={project}
         factoryProjects={factoryProjects}
@@ -1541,6 +1605,7 @@ export const App: React.FC = () => {
         onToggleMetronome={() => setMetronomeEnabled((v) => !v)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenHelp={() => setHelpOpen(true)}
+        onNotify={pushToast}
       />
 
       <div
@@ -1579,11 +1644,14 @@ export const App: React.FC = () => {
             role="separator"
             aria-orientation="vertical"
             aria-label="Resize Explorer"
+            aria-valuemin={PANEL_LIMITS.browser.min}
+            aria-valuemax={PANEL_LIMITS.browser.max}
+            aria-valuenow={panels.browserWidth ?? PANEL_LIMITS.browser.default}
             onPointerDown={startResizeBrowser}
           />
         )}
 
-        <div className="center-stage" aria-hidden={performModeOpen}>
+        <main id="scene-main" className="center-stage" tabIndex={-1} aria-hidden={performModeOpen}>
           <SceneRack
             frames={project.frames}
             selectedFrameId={selectedFrame?.id || ''}
@@ -1650,7 +1718,7 @@ export const App: React.FC = () => {
             onUpdateFrame={handleUpdateSelectedFrame}
             onChangeFrameRole={handleChangeFrameRoleWithFallback}
           />
-        </div>
+        </main>
 
         {!performModeOpen && !isCompactViewport && panels.codeOpen && (
           <div
@@ -1658,6 +1726,9 @@ export const App: React.FC = () => {
             role="separator"
             aria-orientation="vertical"
             aria-label="Resize Code Panel"
+            aria-valuemin={PANEL_LIMITS.code.min}
+            aria-valuemax={PANEL_LIMITS.code.max}
+            aria-valuenow={panels.codeWidth ?? PANEL_LIMITS.code.default}
             onPointerDown={startResizeCode}
           />
         )}
@@ -1817,6 +1888,12 @@ export const App: React.FC = () => {
         onToggleCountIn={handleToggleCountIn}
         onConnectMidi={handleConnectMidi}
         onSelectMidiDevice={handleSelectMidiDevice}
+      />
+
+      <ToastRegion
+        toasts={toasts}
+        onDismiss={dismissToast}
+        onPauseChange={setToastsPaused}
       />
     </div>
   );

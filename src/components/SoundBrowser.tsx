@@ -970,7 +970,14 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
 
       {virtualRows.length === 0 ? (
         <div className="explorer-empty-state">
-          No sounds match &ldquo;{debouncedQuery}&rdquo;.
+          <span>No sounds match &ldquo;{debouncedQuery}&rdquo;.</span>
+          <button
+            type="button"
+            className="mini-btn"
+            onClick={() => setSearchInput('')}
+          >
+            Clear search
+          </button>
         </div>
       ) : (
         <VirtualList

@@ -22,6 +22,7 @@ import {
 import { GRID_RESOLUTIONS, LOOP_BAR_OPTIONS } from '../engine/frameHelpers';
 import { SCALE_ROOTS, SCALE_TYPES } from '../engine/musicTheory';
 import { strudelRuntime, type RuntimeStatus } from '../engine/strudelRuntime';
+import type { ToastInput } from '../hooks/useToasts';
 import type { GridResolution, LoopBars, Snapshot, StudioProject } from '../types/studio';
 import { lerpCssColor } from '../utils/colorInterp';
 
@@ -56,6 +57,7 @@ interface TopTransportBarProps {
   onToggleMetronome: () => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
+  onNotify?: (toast: ToastInput) => void;
 }
 
 export const TopTransportBar: React.FC<TopTransportBarProps> = ({
@@ -89,6 +91,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   onToggleMetronome,
   onOpenSettings,
   onOpenHelp,
+  onNotify,
 }) => {
   const [vizMode, setVizMode] = useState<'spectrum' | 'wave'>('spectrum');
   const [recording, setRecording] = useState(false);
@@ -109,10 +112,14 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
     const ctx2d = canvas.getContext('2d');
     if (!ctx2d) return;
 
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
     let frame = 0;
     const draw = () => {
       frame = (frame + 1) % 2;
-      if (frame !== 0 && runtimeStatus.playing) {
+      if (frame !== 0 && runtimeStatus.playing && !reducedMotion) {
         raf = requestAnimationFrame(draw);
         return;
       }
@@ -128,14 +135,16 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
       const vizWave = styles.getPropertyValue('--viz-wave').trim();
 
       const analyser = strudelRuntime.getAnalyser();
-      if (!analyser || !runtimeStatus.playing) {
-        ctx2d.strokeStyle = vizIdleLine;
-        ctx2d.lineWidth = 1;
+      if (!analyser || !runtimeStatus.playing || reducedMotion) {
+        ctx2d.strokeStyle = runtimeStatus.playing && reducedMotion ? vizBarHigh : vizIdleLine;
+        ctx2d.lineWidth = runtimeStatus.playing && reducedMotion ? 2 : 1;
         ctx2d.beginPath();
         ctx2d.moveTo(0, h / 2);
         ctx2d.lineTo(w, h / 2);
         ctx2d.stroke();
-        raf = requestAnimationFrame(draw);
+        if (!reducedMotion) {
+          raf = requestAnimationFrame(draw);
+        }
         return;
       }
 
@@ -195,12 +204,36 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
 
   const handleRecordToggle = async () => {
     if (!recording) {
-      await strudelRuntime.ensureInitialized();
+      try {
+        await strudelRuntime.ensureInitialized();
+      } catch (err) {
+        onNotify?.({
+          severity: 'error',
+          title: 'Audio engine failed',
+          message: err instanceof Error ? err.message : 'Unable to initialize WebAudio.',
+        });
+        return;
+      }
       const started = strudelRuntime.startRecording();
-      if (started) setRecording(true);
+      if (started) {
+        setRecording(true);
+      } else {
+        onNotify?.({
+          severity: 'warn',
+          title: 'Recording unavailable',
+          message: 'Audio recording unavailable — start playback or check browser MediaRecorder support.',
+        });
+      }
     } else {
-      await strudelRuntime.stopRecordingAndDownload(project.name);
+      const ok = await strudelRuntime.stopRecordingAndDownload(project.name);
       setRecording(false);
+      if (!ok) {
+        onNotify?.({
+          severity: 'warn',
+          title: 'Recording empty',
+          message: 'No audio was captured — play audio before stopping REC.',
+        });
+      }
     }
   };
 
@@ -450,8 +483,13 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             type="button"
             className={`mini-btn perform-toggle-btn ${performModeOpen ? 'active accent' : ''}`}
             onClick={onTogglePerformMode}
+            disabled={project.frames.length === 0}
             aria-pressed={performModeOpen}
-            title="Toggle Perform Mode (P to enter / Esc to exit)"
+            title={
+              project.frames.length === 0
+                ? 'Add a frame to enter Perform Mode'
+                : 'Toggle Perform Mode (P to enter / Esc to exit)'
+            }
           >
             <Keyboard size={13} />
             <span>Perform</span>
@@ -497,6 +535,8 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             width={86}
             height={22}
             className="viz-canvas"
+            role="img"
+            aria-label={`Audio ${vizMode === 'spectrum' ? 'spectrum' : 'oscilloscope'} visualizer — click to switch`}
             onClick={() => setVizMode((m) => (m === 'spectrum' ? 'wave' : 'spectrum'))}
             title="Click to toggle Spectrum / Oscilloscope"
           />
