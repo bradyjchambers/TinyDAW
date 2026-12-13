@@ -57,7 +57,7 @@ export interface Lane {
   mute?: boolean;
 }
 
-export type ModTarget = 'lpf' | 'hpf' | 'pan' | 'fm' | 'gain' | 'detune' | 'speed';
+export type ModTarget = 'lpf' | 'hpf' | 'bpf' | 'pan' | 'fm' | 'gain' | 'detune' | 'speed';
 
 export type ModWave = 'sine' | 'saw' | 'tri' | 'square' | 'perlin' | 'rand';
 
@@ -171,10 +171,13 @@ export type ArpMode =
   | 'diverge'
   | 'random';
 
+export type ArpRateDivision = '1/4' | '1/8' | '1/8T' | '1/16' | '1/16T' | '1/32';
+
 export interface ArpConfig {
   enabled: boolean;
   mode: ArpMode;
   rate: number;
+  rateDivision?: ArpRateDivision;
   octaves: 1 | 2 | 3;
   gate: number;
 }

@@ -792,6 +792,7 @@ describe('projectSchema', () => {
       enabled: true,
       mode: 'converge',
       rate: 2,
+      rateDivision: '1/32',
       octaves: 3,
       gate: 0.75,
     });
@@ -809,6 +810,7 @@ describe('projectSchema', () => {
       enabled: true,
       mode: 'up',
       rate: 8,
+      rateDivision: '1/32',
       octaves: 3,
       gate: 0.05,
     });

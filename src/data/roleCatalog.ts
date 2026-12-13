@@ -1,12 +1,15 @@
 import {
+  ARP_RATE_DIVISIONS,
   defaultKeyModeForRole,
   defaultPitchInputForRole,
   getTargetCellCount,
   isLaneRole,
+  legacyRateForArpDivision,
   makeCell,
   makeEmptyCell,
   makeLane,
   resizeCellsToCount,
+  resolveArpRateDivision,
   roleColorToken,
 } from '../engine/frameHelpers';
 import {
@@ -365,7 +368,7 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
     sound: 'triangle',
     octave: 3,
     params: { decay: 0.2, sustain: 0, release: 0.15, gain: 0.72 },
-    arp: { enabled: true, mode: 'up', rate: 1, octaves: 1, gate: 1 },
+    arp: { enabled: true, mode: 'up', rate: 1, rateDivision: '1/16', octaves: 1, gate: 1 },
   },
   {
     id: 'arp-bright',
@@ -375,7 +378,7 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
     sound: 'square',
     octave: 3,
     params: { lpf: 5000, decay: 0.18, sustain: 0.15, delay: 0.3, gain: 0.66 },
-    arp: { enabled: true, mode: 'updown', rate: 2, octaves: 2, gate: 0.9 },
+    arp: { enabled: true, mode: 'updown', rate: 2, rateDivision: '1/32', octaves: 2, gate: 0.9 },
   },
   {
     id: 'arp-soft',
@@ -385,7 +388,7 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
     sound: 'sine',
     octave: 3,
     params: { release: 0.3, decay: 0.25, sustain: 0.2, room: 0.3, gain: 0.72 },
-    arp: { enabled: true, mode: 'up', rate: 1, octaves: 1, gate: 1 },
+    arp: { enabled: true, mode: 'up', rate: 0.5, rateDivision: '1/8', octaves: 1, gate: 1 },
   },
 
   // sampler
@@ -709,6 +712,7 @@ export function buildStarterFrame(
       enabled: true,
       mode: 'up',
       rate: 1,
+      rateDivision: '1/16',
       octaves: 1,
       gate: 1,
       ...(defaultPreset.arp ?? {}),
@@ -1280,23 +1284,28 @@ export const ROLE_MACROS: Record<Role, MacroSpec[]> = {
       id: 'rate',
       label: 'Rate',
       strudelMethod: '.arp()',
-      min: 0.5,
-      max: 4,
-      step: 0.5,
-      defaultValue: 1,
-      format: (v) => `${v}×`,
-      getValue: (frame) => frame.arp?.rate ?? 1,
-      setValue: (frame, val) => ({
-        ...frame,
-        arp: {
-          enabled: true,
-          mode: 'up',
-          octaves: 1,
-          gate: 1,
-          ...(frame.arp ?? {}),
-          rate: Math.max(0.5, Math.min(4, val)),
-        },
-      }),
+      min: 0,
+      max: ARP_RATE_DIVISIONS.length - 1,
+      step: 1,
+      defaultValue: 3,
+      format: (v) => ARP_RATE_DIVISIONS[Math.max(0, Math.min(ARP_RATE_DIVISIONS.length - 1, Math.round(v)))],
+      getValue: (frame) => Math.max(0, ARP_RATE_DIVISIONS.indexOf(resolveArpRateDivision(frame.arp))),
+      setValue: (frame, val) => {
+        const idx = Math.max(0, Math.min(ARP_RATE_DIVISIONS.length - 1, Math.round(val)));
+        const div = ARP_RATE_DIVISIONS[idx];
+        return {
+          ...frame,
+          arp: {
+            enabled: true,
+            mode: 'up',
+            octaves: 1,
+            gate: 1,
+            ...(frame.arp ?? {}),
+            rateDivision: div,
+            rate: legacyRateForArpDivision(div),
+          },
+        };
+      },
     },
     macroCutoff('cutoff', 'Cutoff', 5000),
     macroDecay(0.2),
@@ -1348,7 +1357,7 @@ export const ROLE_MACROS: Record<Role, MacroSpec[]> = {
     {
       id: 'movement',
       label: 'Movement',
-      strudelMethod: '.lpf(LFO)',
+      strudelMethod: '.lpf/.hpf/.bpf(LFO)',
       min: 0,
       max: 1,
       step: 0.02,
@@ -1356,17 +1365,22 @@ export const ROLE_MACROS: Record<Role, MacroSpec[]> = {
       format: formatPct,
       getValue: (frame) => {
         const rawMode = frame.texture?.filterMode;
-        const target: 'lpf' | 'hpf' =
-          rawMode === 'hpf'
-            ? 'hpf'
-            : rawMode === 'lpf'
-              ? 'lpf'
+        const target: 'lpf' | 'hpf' | 'bpf' =
+          rawMode === 'hpf' || rawMode === 'bpf' || rawMode === 'lpf'
+            ? rawMode
+            : frame.params.mods.bpf?.enabled
+              ? 'bpf'
               : frame.params.mods.hpf?.enabled
                 ? 'hpf'
                 : 'lpf';
         const mod = frame.params.mods[target];
         if (!mod || !mod.enabled) return 0;
-        const centerFreq = target === 'hpf' ? frame.params.hpf : frame.params.lpf;
+        const centerFreq =
+          target === 'hpf'
+            ? frame.params.hpf
+            : target === 'bpf'
+              ? (frame.params.bpf ?? 900)
+              : frame.params.lpf;
         const { spanDown, spanUp } = computeTextureLfoSpans(centerFreq);
         const totalMaxSpan = spanDown + spanUp;
         if (totalMaxSpan <= 0) return 0;
@@ -1375,11 +1389,11 @@ export const ROLE_MACROS: Record<Role, MacroSpec[]> = {
       },
       setValue: (frame, val) => {
         const rawMode = frame.texture?.filterMode;
-        const target: 'lpf' | 'hpf' =
-          rawMode === 'hpf'
-            ? 'hpf'
-            : rawMode === 'lpf'
-              ? 'lpf'
+        const target: 'lpf' | 'hpf' | 'bpf' =
+          rawMode === 'hpf' || rawMode === 'bpf' || rawMode === 'lpf'
+            ? rawMode
+            : frame.params.mods.bpf?.enabled
+              ? 'bpf'
               : frame.params.mods.hpf?.enabled
                 ? 'hpf'
                 : 'lpf';
@@ -1393,7 +1407,12 @@ export const ROLE_MACROS: Record<Role, MacroSpec[]> = {
           };
         }
         const existing = frame.params.mods[target];
-        const centerFreq = target === 'hpf' ? frame.params.hpf : frame.params.lpf;
+        const centerFreq =
+          target === 'hpf'
+            ? frame.params.hpf
+            : target === 'bpf'
+              ? (frame.params.bpf ?? 900)
+              : frame.params.lpf;
         const { center, spanDown, spanUp } = computeTextureLfoSpans(centerFreq);
         const min = Math.max(80, Math.round(center - depth * spanDown));
         const max = Math.min(12000, Math.round(center + depth * spanUp));
@@ -1406,7 +1425,11 @@ export const ROLE_MACROS: Record<Role, MacroSpec[]> = {
         };
         return {
           ...frame,
-          params: { ...frame.params, mods: nextMods },
+          params: {
+            ...frame.params,
+            ...(target === 'bpf' && frame.params.bpf === null ? { bpf: 900 } : {}),
+            mods: nextMods,
+          },
         };
       },
     },

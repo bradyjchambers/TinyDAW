@@ -1,4 +1,6 @@
 import {
+  type ArpConfig,
+  type ArpRateDivision,
   type Cell,
   type FrameKeyConfig,
   type FrameKeyMode,
@@ -44,6 +46,57 @@ const GRID_STEPS_PER_BAR: Record<GridResolution, number> = {
   '1/8T': 12,
   '1/16T': 24,
 };
+
+export const ARP_RATE_DIVISIONS: readonly ArpRateDivision[] = [
+  '1/4',
+  '1/8',
+  '1/8T',
+  '1/16',
+  '1/16T',
+  '1/32',
+] as const;
+
+const ARP_HITS_PER_BAR: Record<ArpRateDivision, number> = {
+  '1/4': 4,
+  '1/8': 8,
+  '1/8T': 12,
+  '1/16': 16,
+  '1/16T': 24,
+  '1/32': 32,
+};
+
+const ARP_LEGACY_RATE: Record<ArpRateDivision, number> = {
+  '1/4': 0.25,
+  '1/8': 0.5,
+  '1/8T': 0.75,
+  '1/16': 1,
+  '1/16T': 1.5,
+  '1/32': 2,
+};
+
+export function hitsPerBarForArpDivision(div: ArpRateDivision): number {
+  return ARP_HITS_PER_BAR[div] ?? 16;
+}
+
+export function legacyRateForArpDivision(div: ArpRateDivision): number {
+  return ARP_LEGACY_RATE[div] ?? 1;
+}
+
+export function resolveArpRateDivision(arp?: Partial<ArpConfig>): ArpRateDivision {
+  if (arp?.rateDivision && arp.rateDivision in ARP_HITS_PER_BAR) {
+    return arp.rateDivision;
+  }
+  const rate = arp?.rate;
+  if (typeof rate === 'number' && Number.isFinite(rate)) {
+    if (rate <= 0.35) return '1/4';
+    if (rate <= 0.65) return '1/8';
+    if (rate <= 0.85) return '1/8T';
+    if (rate <= 1.25) return '1/16';
+    if (rate <= 1.75) return '1/16T';
+    return '1/32';
+  }
+  return '1/16';
+}
 
 let idCounter = 0;
 

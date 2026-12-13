@@ -420,30 +420,35 @@ describe('compiler', () => {
       ['random', '.arp("[0|1|2|3]*4")'],
     ];
 
-    // With 8 steps/bar, updown & downup show turnaround clearly
-    const eightStepArp = { ...baseArp, stepsPerBar: 8 };
+    // With 1/8 division (8 hits/bar), updown & downup show turnaround clearly
     expect(
-      compileFrame({ ...eightStepArp, arp: { enabled: true, mode: 'updown', rate: 1, octaves: 1, gate: 1 } }, proj),
+      compileFrame(
+        { ...baseArp, arp: { enabled: true, mode: 'updown', rate: 0.5, rateDivision: '1/8', octaves: 1, gate: 1 } },
+        proj,
+      ),
     ).toContain('.arp("0 1 2 3 2 1 0 1")');
     expect(
-      compileFrame({ ...eightStepArp, arp: { enabled: true, mode: 'downup', rate: 1, octaves: 1, gate: 1 } }, proj),
+      compileFrame(
+        { ...baseArp, arp: { enabled: true, mode: 'downup', rate: 0.5, rateDivision: '1/8', octaves: 1, gate: 1 } },
+        proj,
+      ),
     ).toContain('.arp("3 2 1 0 1 2 3 2")');
 
     for (const [mode, expectedArp] of modesExpected) {
       const code = compileFrame(
-        { ...baseArp, arp: { enabled: true, mode, rate: 1, octaves: 1, gate: 1 } },
+        { ...baseArp, arp: { enabled: true, mode, rate: 0.25, rateDivision: '1/4', octaves: 1, gate: 1 } },
         proj,
       )!;
       expect(code).toContain('note("[c3,eb3,g3,bb3]@4")');
       expect(code).toContain(expectedArp);
     }
 
-    // Multi-octave chord expansion across 2 and 3 octaves (rate: 2 => 8 hits/bar)
+    // Multi-octave chord expansion across 2 and 3 octaves (rateDivision: '1/8' => 8 hits/bar)
     const twoOctCode = compileFrame(
       {
         ...baseArp,
         cells: [makeCell(['Cm'], { length: 4 }), makeEmptyCell(), makeEmptyCell(), makeEmptyCell()],
-        arp: { enabled: true, mode: 'up', rate: 2, octaves: 2, gate: 1 },
+        arp: { enabled: true, mode: 'up', rate: 0.5, rateDivision: '1/8', octaves: 2, gate: 1 },
       },
       proj,
     )!;
@@ -454,19 +459,35 @@ describe('compiler', () => {
       {
         ...baseArp,
         cells: [makeCell(['Cm'], { length: 4 }), makeEmptyCell(), makeEmptyCell(), makeEmptyCell()],
-        arp: { enabled: true, mode: 'random', rate: 2, octaves: 3, gate: 1 },
+        arp: { enabled: true, mode: 'random', rate: 0.5, rateDivision: '1/8', octaves: 3, gate: 1 },
       },
       proj,
     )!;
     expect(threeOctCode).toContain('note("[c3,eb3,g3,c4,eb4,g4,c5,eb5,g5]@4")');
     expect(threeOctCode).toContain('.arp("[0|1|2|3|4|5|6|7|8]*8")');
 
+    // Arp rhythmic division is independent of global project.grid
+    const arp16th = {
+      ...baseArp,
+      arp: { enabled: true, mode: 'up' as const, rate: 1, rateDivision: '1/16' as const, octaves: 1 as const, gate: 1 },
+    };
+    expect(compileFrame(arp16th, makeProject([arp16th], { grid: '1/16' }))).toBe(
+      compileFrame(arp16th, makeProject([arp16th], { grid: '1/8' })),
+    );
+
+    // Legacy numeric rate fallback (without rateDivision) migrates cleanly
+    const legacyFastCode = compileFrame(
+      { ...baseArp, arp: { enabled: true, mode: 'random', rate: 2, octaves: 1, gate: 1 } },
+      proj,
+    )!;
+    expect(legacyFastCode).toContain('.arp("[0|1|2|3]*32")');
+
     // Multi-bar loopBars emits .slow(loopBars) BEFORE .arp() and before user transforms, without duplicating .slow(loopBars)
     const multiBarProj = makeProject([baseArp], { loopBars: 4 });
     const multiBarCode = compileFrame(
       {
         ...baseArp,
-        arp: { enabled: true, mode: 'up', rate: 1, octaves: 1, gate: 0.5 },
+        arp: { enabled: true, mode: 'up', rate: 0.25, rateDivision: '1/4', octaves: 1, gate: 0.5 },
         params: createDefaultParams({ sound: 'triangle', bank: '', clip: 0.5, gain: 0.8 }),
         transforms: createDefaultTransforms({ rev: true }),
       },
@@ -495,12 +516,35 @@ describe('compiler', () => {
       {
         ...baseArp,
         role: 'chords',
-        arp: { enabled: true, mode: 'down', rate: 1, octaves: 1, gate: 0.6 },
+        arp: { enabled: true, mode: 'down', rate: 0.25, rateDivision: '1/4', octaves: 1, gate: 0.6 },
       },
       proj,
     )!;
     expect(arpOnChordsCode).toContain('.arp("3 2 1 0")');
     expect(arpOnChordsCode).toContain('.clip(0.6)');
+  });
+
+  it('compiles true .bpf() LFO modulation when mods.bpf is enabled', () => {
+    const texFrame = makeFrame({
+      id: 'tex_bpf',
+      name: 'Texture BPF',
+      role: 'texture',
+      pitchInput: 'none',
+      source: { sound: 'pink' },
+      params: createDefaultParams({
+        sound: 'pink',
+        bank: '',
+        bpf: 900,
+        mods: {
+          bpf: { enabled: true, wave: 'sine', min: 250, max: 2400, cycles: 4 },
+        },
+      }),
+      texture: { filterMode: 'bpf', movementCycles: 4 },
+      cells: [makeCell(['pink'])],
+    });
+    const code = compileFrame(texFrame, makeProject([texFrame]))!;
+    expect(code).toContain('.bpf(sine.range(250, 2400).slow(4))');
+    expect(code).not.toContain('.lpf(sine');
   });
 
   it('compiles sampler slice/splice/chop/loopAt/fit semantics, speed omission, and legacy variant cells', () => {

@@ -11,12 +11,15 @@ import {
   DRUM_BANKS,
 } from '../data/soundCatalog';
 import {
+  ARP_RATE_DIVISIONS,
   getEffectiveStepsPerBar,
   getTargetCellCount,
   isLaneRole,
+  legacyRateForArpDivision,
   makeCell,
   makeEmptyCell,
   resizeCellsToCount,
+  resolveArpRateDivision,
   stepsPerBarForGrid,
 } from '../engine/frameHelpers';
 import { SCALE_ROOTS, SCALE_TYPES } from '../engine/musicTheory';
@@ -107,6 +110,7 @@ const DEFAULT_ARP_CONFIG: ArpConfig = {
   enabled: true,
   mode: 'up',
   rate: 1,
+  rateDivision: '1/16',
   octaves: 1,
   gate: 1,
 };
@@ -121,7 +125,6 @@ const ARP_MODE_OPTIONS: ReadonlyArray<{ id: ArpMode; label: string }> = [
   { id: 'random', label: 'Random' },
 ];
 
-const ARP_RATE_OPTIONS = [0.5, 1, 2, 4] as const;
 const ARP_OCTAVE_OPTIONS = [1, 2, 3] as const;
 
 const DEFAULT_SAMPLER_CONFIG: SamplerConfig = {
@@ -251,6 +254,7 @@ const MOD_TARGET_META: Array<{
 }> = [
   { target: 'lpf', label: 'LPF', defaultMin: 300, defaultMax: 3000, step: 10, boundsMin: 20, boundsMax: 20000 },
   { target: 'hpf', label: 'HPF', defaultMin: 80, defaultMax: 1200, step: 10, boundsMin: 20, boundsMax: 16000 },
+  { target: 'bpf', label: 'BPF', defaultMin: 250, defaultMax: 2400, step: 10, boundsMin: 60, boundsMax: 12000 },
   { target: 'pan', label: 'PAN', defaultMin: 0.1, defaultMax: 0.9, step: 0.05, boundsMin: 0, boundsMax: 1 },
   { target: 'fm', label: 'FM', defaultMin: 0, defaultMax: 4, step: 0.1, boundsMin: 0, boundsMax: 24 },
   { target: 'gain', label: 'GAIN', defaultMin: 0.3, defaultMax: 0.9, step: 0.02, boundsMin: 0, boundsMax: 1.5 },
@@ -437,13 +441,16 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
       const nextMods = { ...f.params.mods };
       let nextBpf = f.params.bpf;
 
-      const prevMod = nextMods.lpf ?? nextMods.hpf;
-      const wasFilterModActive = Boolean(nextMods.lpf?.enabled || nextMods.hpf?.enabled);
+      const prevMod = nextMods.lpf ?? nextMods.hpf ?? nextMods.bpf;
+      const wasFilterModActive = Boolean(
+        nextMods.lpf?.enabled || nextMods.hpf?.enabled || nextMods.bpf?.enabled,
+      );
 
       if (filterMode === 'hpf') {
         nextBpf = null;
         const prevHpf = nextMods.hpf;
         delete nextMods.lpf;
+        delete nextMods.bpf;
         if (prevHpf || nextFilterMode !== undefined || wasFilterModActive) {
           nextMods.hpf = {
             enabled: true,
@@ -457,6 +464,7 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
         nextBpf = null;
         const prevLpf = nextMods.lpf;
         delete nextMods.hpf;
+        delete nextMods.bpf;
         if (prevLpf || nextFilterMode !== undefined || wasFilterModActive) {
           const center = Math.max(80, Math.min(12000, f.params.lpf));
           nextMods.lpf = {
@@ -468,20 +476,20 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
           };
         }
       } else {
+        delete nextMods.lpf;
         delete nextMods.hpf;
+        const prevBpf = nextMods.bpf;
         nextBpf =
           f.params.bpf !== null && f.params.bpf > 20
             ? f.params.bpf
             : Math.max(120, Math.min(4000, Math.round(f.params.lpf < 19500 ? f.params.lpf : 900)));
-        if (nextMods.lpf) {
-          nextMods.lpf = { ...nextMods.lpf, cycles: movementCycles };
-        } else if (prevMod) {
+        if (prevBpf || nextFilterMode !== undefined || wasFilterModActive || prevMod) {
           const center = Math.max(120, Math.min(4000, nextBpf));
-          nextMods.lpf = {
+          nextMods.bpf = {
             enabled: true,
-            wave: prevMod.wave ?? 'sine',
-            min: Math.max(80, Math.round(center * 0.4)),
-            max: Math.min(12000, Math.round(center * 2.2)),
+            wave: prevBpf?.wave ?? prevMod?.wave ?? 'sine',
+            min: prevBpf?.min ?? Math.max(80, Math.round(center * 0.4)),
+            max: prevBpf?.max ?? Math.min(12000, Math.round(center * 2.2)),
             cycles: movementCycles,
           };
         }
@@ -542,17 +550,25 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
             <div className="sd-inline-control">
               <span className="sd-control-label">RATE</span>
               <div className="sd-seg-group" role="group" aria-label="Arp rate">
-                {ARP_RATE_OPTIONS.map((rate) => (
-                  <button
-                    key={rate}
-                    type="button"
-                    className={`mini-pill ${Math.abs(arpCfg.rate - rate) < 0.01 ? 'active' : ''}`}
-                    aria-pressed={Math.abs(arpCfg.rate - rate) < 0.01}
-                    onClick={() => updateArp({ rate })}
-                  >
-                    {rate}×
-                  </button>
-                ))}
+                {ARP_RATE_DIVISIONS.map((div) => {
+                  const isActive = resolveArpRateDivision(arpCfg) === div;
+                  return (
+                    <button
+                      key={div}
+                      type="button"
+                      className={`mini-pill ${isActive ? 'active' : ''}`}
+                      aria-pressed={isActive}
+                      onClick={() =>
+                        updateArp({
+                          rateDivision: div,
+                          rate: legacyRateForArpDivision(div),
+                        })
+                      }
+                    >
+                      {div}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -729,107 +745,38 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
               id={`sd-panel-${activeTab}`}
               aria-labelledby={`sd-tab-${activeTab}`}
             >
-              {activeTab === 'source' && (
-                <div className="sd-source-wrap">
-                  <div className="sd-tab-knobs">
-                    {isMelodicNonLane && (
-                      <RotaryKnob
-                        label="OCTAVE"
-                        strudelMethod="noteOctave"
-                        value={frame.octave ?? p.noteOctave}
-                        min={1}
-                        max={6}
-                        step={1}
-                        defaultValue={3}
-                        format={(v) => `C${Math.round(v)}`}
-                        onChange={(v) =>
-                          onUpdateFrame((f) => ({
-                            ...f,
-                            octave: v,
-                            params: { ...f.params, noteOctave: v },
-                          }))
-                        }
-                      />
-                    )}
-                    {(frame.source.sound || p.sound) === 'supersaw' && (
-                      <RotaryKnob
-                        label="DETUNE"
-                        strudelMethod=".detune()"
-                        value={p.detune}
-                        min={0}
-                        max={1}
-                        step={0.01}
-                        defaultValue={0.15}
-                        modConfig={p.mods.detune}
-                        onModChange={(cfg) => setMod('detune', cfg)}
-                        onChange={(v) => setParam('detune', v)}
-                      />
-                    )}
-                    <RotaryKnob
-                      label="FM DEPTH"
-                      strudelMethod=".fm()"
-                      value={p.fm}
-                      min={0}
-                      max={12}
-                      step={0.1}
-                      defaultValue={0}
-                      format={(v) => v.toFixed(1)}
-                      modConfig={p.mods.fm}
-                      onModChange={(cfg) => setMod('fm', cfg)}
-                      onChange={(v) => setParam('fm', v)}
-                    />
-                    <RotaryKnob
-                      label="FM RATIO"
-                      strudelMethod=".fmh()"
-                      value={p.fmh}
-                      min={0.5}
-                      max={8}
-                      step={0.5}
-                      defaultValue={2}
-                      format={(v) => `${v}x`}
-                      onChange={(v) => setParam('fmh', v)}
-                    />
-                    <RotaryKnob
-                      label="SPEED"
-                      strudelMethod=".speed()"
-                      value={p.speed}
-                      min={-2}
-                      max={2}
-                      step={0.05}
-                      defaultValue={1}
-                      bipolar
-                      format={(v) => `${v.toFixed(2)}x`}
-                      modConfig={p.mods.speed}
-                      onModChange={(cfg) => setMod('speed', cfg)}
-                      onChange={(v) => setParam('speed', v)}
-                    />
-                    <RotaryKnob
-                      label="CLIP"
-                      strudelMethod=".clip()"
-                      value={p.clip}
-                      min={0.1}
-                      max={2}
-                      step={0.05}
-                      defaultValue={1}
-                      format={(v) => `${Math.round(v * 100)}%`}
-                      onChange={(v) => setParam('clip', v)}
-                    />
-                  </div>
+              {activeTab === 'source' && (() => {
+                const samplerCfg: SamplerConfig = {
+                  ...DEFAULT_SAMPLER_CONFIG,
+                  ...(frame.sampler ?? {}),
+                };
+                const samplerAutoSpeed =
+                  frame.role === 'sampler' &&
+                  (samplerCfg.mode === 'splice' ||
+                    (samplerCfg.mode === 'slice' && samplerCfg.fit) ||
+                    Boolean(samplerCfg.loopAt));
 
+                return (
+                <div className="sd-source-wrap">
                   {frame.role === 'arp' && renderArpControls(false)}
 
-                  {frame.role === 'sampler' && (() => {
-                    const samplerCfg: SamplerConfig = {
-                      ...DEFAULT_SAMPLER_CONFIG,
-                      ...(frame.sampler ?? {}),
-                    };
-                    return (
+                  {frame.role === 'sampler' && (
                       <div className="sd-role-engine-box" aria-label="Sampler and Breaks Engine">
                         <div className="sd-role-engine-head">
                           <span className="sd-control-label">SAMPLER / BREAKS</span>
-                          <span className="sd-role-meta-pill">
-                            {samplerCfg.mode.toUpperCase()} · {samplerCfg.sliceCount} SL
-                          </span>
+                          <div className="sd-role-engine-badges">
+                            {samplerAutoSpeed && (
+                              <span
+                                className="sd-auto-note"
+                                title="Splice, Fit, or LoopAt auto-syncs sample speed to project BPM; manual .speed() is bypassed"
+                              >
+                                AUTO TEMPO
+                              </span>
+                            )}
+                            <span className="sd-role-meta-pill">
+                              {samplerCfg.mode.toUpperCase()} · {samplerCfg.sliceCount} SL
+                            </span>
+                          </div>
                         </div>
 
                         <div className="sd-role-engine-body">
@@ -956,8 +903,7 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                           />
                         </div>
                       </div>
-                    );
-                  })()}
+                  )}
 
                   {frame.role === 'texture' && (() => {
                     const textureCfg: TextureConfig = {
@@ -1035,8 +981,103 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       </div>
                     );
                   })()}
+
+                  <div className="sd-tab-knobs">
+                    {isMelodicNonLane && (
+                      <RotaryKnob
+                        label="OCTAVE"
+                        strudelMethod="noteOctave"
+                        value={frame.octave ?? p.noteOctave}
+                        min={1}
+                        max={6}
+                        step={1}
+                        defaultValue={3}
+                        format={(v) => `C${Math.round(v)}`}
+                        onChange={(v) =>
+                          onUpdateFrame((f) => ({
+                            ...f,
+                            octave: v,
+                            params: { ...f.params, noteOctave: v },
+                          }))
+                        }
+                      />
+                    )}
+                    {(frame.source.sound || p.sound) === 'supersaw' && (
+                      <RotaryKnob
+                        label="DETUNE"
+                        strudelMethod=".detune()"
+                        value={p.detune}
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        defaultValue={0.15}
+                        modConfig={p.mods.detune}
+                        onModChange={(cfg) => setMod('detune', cfg)}
+                        onChange={(v) => setParam('detune', v)}
+                      />
+                    )}
+                    <RotaryKnob
+                      label="FM DEPTH"
+                      strudelMethod=".fm()"
+                      value={p.fm}
+                      min={0}
+                      max={12}
+                      step={0.1}
+                      defaultValue={0}
+                      format={(v) => v.toFixed(1)}
+                      modConfig={p.mods.fm}
+                      onModChange={(cfg) => setMod('fm', cfg)}
+                      onChange={(v) => setParam('fm', v)}
+                    />
+                    <RotaryKnob
+                      label="FM RATIO"
+                      strudelMethod=".fmh()"
+                      value={p.fmh}
+                      min={0.5}
+                      max={8}
+                      step={0.5}
+                      defaultValue={2}
+                      format={(v) => `${v}x`}
+                      onChange={(v) => setParam('fmh', v)}
+                    />
+                    <div
+                      className={samplerAutoSpeed ? 'knob-auto-overridden' : undefined}
+                      title={
+                        samplerAutoSpeed
+                          ? 'Speed is auto-synced to tempo by Splice / Fit / LoopAt'
+                          : undefined
+                      }
+                    >
+                      <RotaryKnob
+                        label="SPEED"
+                        strudelMethod=".speed()"
+                        value={p.speed}
+                        min={-2}
+                        max={2}
+                        step={0.05}
+                        defaultValue={1}
+                        bipolar
+                        format={(v) => `${v.toFixed(2)}x`}
+                        modConfig={p.mods.speed}
+                        onModChange={(cfg) => setMod('speed', cfg)}
+                        onChange={(v) => setParam('speed', v)}
+                      />
+                    </div>
+                    <RotaryKnob
+                      label="CLIP"
+                      strudelMethod=".clip()"
+                      value={p.clip}
+                      min={0.1}
+                      max={2}
+                      step={0.05}
+                      defaultValue={1}
+                      format={(v) => `${Math.round(v * 100)}%`}
+                      onChange={(v) => setParam('clip', v)}
+                    />
+                  </div>
                 </div>
-              )}
+                );
+              })()}
 
               {activeTab === 'envelope' && (
                 <div className="sd-envelope-row">
@@ -1196,6 +1237,26 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       modConfig={p.mods.hpf}
                       onModChange={(cfg) => setMod('hpf', cfg)}
                       onChange={(v) => setParam('hpf', v)}
+                    />
+                    <RotaryKnob
+                      label="BPF CUT"
+                      strudelMethod=".bpf()"
+                      value={p.bpf ?? 20}
+                      min={20}
+                      max={8000}
+                      step={10}
+                      defaultValue={20}
+                      logarithmic
+                      format={(v) =>
+                        v <= 20
+                          ? 'OFF'
+                          : v >= 1000
+                            ? `${(v / 1000).toFixed(1)}k`
+                            : `${Math.round(v)}Hz`
+                      }
+                      modConfig={p.mods.bpf}
+                      onModChange={(cfg) => setMod('bpf', cfg)}
+                      onChange={(v) => setParam('bpf', v <= 20 ? null : Math.round(v))}
                     />
                   </div>
                 </div>
