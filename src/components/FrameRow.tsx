@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Code2,
   Copy,
+  MoreHorizontal,
   Plus,
   Shapes,
   Sparkles,
@@ -25,8 +26,6 @@ import {
   roleColorToken,
 } from '../engine/frameHelpers';
 import {
-  SCALE_ROOTS,
-  SCALE_TYPES,
   expandChordSymbol,
   generateEuclidean,
   resolveScaleDegreeLabel,
@@ -43,7 +42,6 @@ import {
   type ArpMode,
   type Cell,
   type Frame,
-  type FrameKeyMode,
   type GridResolution,
   type Lane,
   type LoopBars,
@@ -76,6 +74,7 @@ interface FrameRowProps {
   trialState?: TrialState | null;
   onSelectFrame: () => void;
   onSelectCell: (cellId: string | null, laneId?: string | null) => void;
+  onInspectStep?: (cellId: string, laneId?: string | null) => void;
   onStepTrial?: (direction: TrialDirection) => void;
   onCommitTrial?: () => void;
   onCancelTrial?: () => void;
@@ -196,6 +195,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
   trialState = null,
   onSelectFrame,
   onSelectCell,
+  onInspectStep,
   onStepTrial,
   onCommitTrial,
   onCancelTrial,
@@ -219,9 +219,11 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
   const [collapsed, setCollapsed] = useState(false);
   const [showMiniRow, setShowMiniRow] = useState(frame.useRawMini);
   const [rolePickerOpen, setRolePickerOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [pendingRole, setPendingRole] = useState<Role | null>(null);
   const [rolePopoverPos, setRolePopoverPos] = useState<RolePopoverPosition | null>(null);
   const rolePickerRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
   const roleBadgeBtnRef = useRef<HTMLButtonElement>(null);
   const rolePopoverRef = useRef<HTMLDivElement>(null);
   const paintRef = useRef<{
@@ -230,6 +232,28 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
     touched: Set<string>;
     coalesceKey: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [moreMenuOpen]);
 
   useEffect(() => {
     const finishPaint = () => {
@@ -325,8 +349,6 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
   const miniPreview = compileFrameMiniNotation(frame);
   const euclidOn = frame.transforms.euclid.enabled;
   const laneMode = isLaneRole(frame.role);
-  const showKeyControls = PITCHED_KEY_ROLES.has(frame.role);
-  const showPitchToggle = frame.role === 'bass' || frame.role === 'lead';
 
   const currentStepCount = laneMode
     ? frame.lanes?.[0]?.cells.length ?? 0
@@ -449,13 +471,13 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
       const deg = Number(cell.notes[0]);
       if (Number.isFinite(deg)) {
         return {
-          main,
-          sub: resolveScaleDegreeLabel(
+          main: resolveScaleDegreeLabel(
             deg,
             effectiveKey.root,
             effectiveKey.scale,
             frame.octave ?? frame.params.noteOctave,
           ),
+          sub: deg >= 0 ? `°${deg + 1}` : `°${deg}`,
         };
       }
     }
@@ -1085,7 +1107,17 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 auditionCellOnFrame(cell.notes, cell.variant ?? 0, laneBank);
               }
             }}
+            onDoubleClick={
+              laneMode
+                ? (e) => {
+                    e.stopPropagation();
+                    onInspectStep?.(cell.id, laneId ?? null);
+                  }
+                : undefined
+            }
             className={`step-chip ${laneMode ? 'is-lane-step' : ''} ${
+              idx > 0 && idx % 4 === 0 ? 'is-beat-start' : ''
+            } ${Math.floor(idx / 4) % 2 === 1 ? 'is-beat-alt' : ''} ${
               isTrialCell
                 ? 'is-trial'
                 : isEmptySlot
@@ -1447,98 +1479,15 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
             </span>
           )}
 
-          {(showPitchToggle || showKeyControls) && (
-            <div className="frame-key-controls" onClick={(e) => e.stopPropagation()}>
-              {showPitchToggle && (
-                <select
-                  className="mini-select"
-                  value={frame.pitchInput}
-                  onChange={(e) => {
-                    const pitchInput = e.target.value as 'notes' | 'degrees';
-                    onUpdateFrame((f) => ({ ...f, pitchInput }));
-                  }}
-                  aria-label="Pitch input mode"
-                  title="Switch between chromatic Notes and scale Degrees"
-                >
-                  <option value="notes">Notes</option>
-                  <option value="degrees">Degrees</option>
-                </select>
-              )}
-
-              {showKeyControls && (
-                <>
-                  <select
-                    className="mini-select"
-                    value={frame.key.mode}
-                    onChange={(e) => {
-                      const mode = e.target.value as FrameKeyMode;
-                      onUpdateFrame((f) => ({
-                        ...f,
-                        key:
-                          mode === 'custom'
-                            ? {
-                                mode: 'custom',
-                                root: f.key.root || projectKey.root,
-                                scale: f.key.scale || projectKey.scale,
-                              }
-                            : { mode },
-                      }));
-                    }}
-                    aria-label="Frame key mode"
-                    title="Frame Key Mode: Follow Project, Custom, or Free"
-                  >
-                    <option value="follow">Follow</option>
-                    <option value="custom">Custom</option>
-                    <option value="free">Free</option>
-                  </select>
-
-                  {frame.key.mode === 'custom' && (
-                    <>
-                      <select
-                        className="mini-select"
-                        value={frame.key.root || projectKey.root}
-                        onChange={(e) => {
-                          const root = e.target.value;
-                          onUpdateFrame((f) => ({
-                            ...f,
-                            key: {
-                              mode: 'custom',
-                              root,
-                              scale: f.key.scale || projectKey.scale,
-                            },
-                          }));
-                        }}
-                        aria-label="Frame custom key root"
-                      >
-                        {SCALE_ROOTS.map((r) => (
-                          <option key={r} value={r}>{r}</option>
-                        ))}
-                      </select>
-                      <select
-                        className="mini-select"
-                        value={frame.key.scale || projectKey.scale}
-                        onChange={(e) => {
-                          const scale = e.target.value;
-                          onUpdateFrame((f) => ({
-                            ...f,
-                            key: {
-                              mode: 'custom',
-                              root: f.key.root || projectKey.root,
-                              scale,
-                            },
-                          }));
-                        }}
-                        aria-label="Frame custom scale"
-                      >
-                        {SCALE_TYPES.map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
+          {PITCHED_KEY_ROLES.has(frame.role) && frame.key.mode !== 'follow' && (
+            <span
+              className="role-status-pill"
+              title="Custom key mode override (edit in Shape → Track)"
+            >
+              {frame.key.mode === 'free'
+                ? 'Free Key'
+                : `${frame.key.root || projectKey.root} ${frame.key.scale || projectKey.scale}`}
+            </span>
           )}
         </div>
 
@@ -1548,7 +1497,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
               type="button"
               className={`ms-btn mute ${frame.muted ? 'active' : ''}`}
               onClick={() => onUpdateFrame((f) => ({ ...f, muted: !f.muted }))}
-              title="Mute Frame"
+              title="Mute Track"
             >
               M
             </button>
@@ -1556,7 +1505,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
               type="button"
               className={`ms-btn solo ${frame.solo ? 'active' : ''}`}
               onClick={() => onUpdateFrame((f) => ({ ...f, solo: !f.solo }))}
-              title="Solo Frame"
+              title="Solo Track"
             >
               S
             </button>
@@ -1572,24 +1521,6 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
             defaultValue={0.75}
             format={(v) => `${Math.round(v * 100)}%`}
             onChange={(gain) => onUpdateFrame((f) => ({ ...f, params: { ...f.params, gain } }))}
-          />
-          <RotaryKnob
-            label="PAN"
-            size="sm"
-            bipolar
-            value={frame.params.pan}
-            min={0}
-            max={1}
-            step={0.02}
-            defaultValue={0.5}
-            format={(v) =>
-              Math.abs(v - 0.5) < 0.03
-                ? 'C'
-                : v < 0.5
-                  ? `L${Math.round((0.5 - v) * 200)}`
-                  : `R${Math.round((v - 0.5) * 200)}`
-            }
-            onChange={(pan) => onUpdateFrame((f) => ({ ...f, params: { ...f.params, pan } }))}
           />
         </div>
       </div>
@@ -1854,12 +1785,12 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 renderCellGrid(frame.cells ?? [])
               )}
 
-              {/* Step Length & Frame Utility Strip */}
+              {/* Step Length & Compact Track Actions Menu */}
               <div className="track-step-tools" onClick={(e) => e.stopPropagation()}>
                 <span className="step-count-pill" title="Steps per Loop">
                   {euclidOn
                     ? `${frame.transforms.euclid.pulses}/${frame.transforms.euclid.steps}`
-                    : `${currentStepCount} steps`}
+                    : `${currentStepCount} st`}
                 </span>
                 {loopBars > 1 && activePlayheadStep >= 0 && activePlayheadBar !== undefined && (
                   <span className="step-count-pill">B{activePlayheadBar + 1}/{loopBars}</span>
@@ -1877,30 +1808,6 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 <button
                   type="button"
                   className="mini-btn"
-                  onClick={handleRemoveLast}
-                  title="Remove last step"
-                >
-                  −
-                </button>
-                <button
-                  type="button"
-                  className="mini-btn accent"
-                  onClick={() => handleAddEmptySteps(1)}
-                  title="Add 1 empty step slot (drag or click any sound to fill)"
-                >
-                  +1
-                </button>
-                <button
-                  type="button"
-                  className="mini-btn"
-                  onClick={() => handleAddEmptySteps(4)}
-                  title="Add 4 empty step slots"
-                >
-                  +4
-                </button>
-                <button
-                  type="button"
-                  className="mini-btn"
                   onClick={handleDoubleLength}
                   title="Duplicate current steps (×2)"
                 >
@@ -1915,50 +1822,95 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 >
                   <Sparkles size={13} />
                 </button>
-                <button
-                  type="button"
-                  className={`mini-icon-btn ${euclidOn ? 'active' : ''}`}
-                  onClick={() =>
-                    onUpdateFrame((f) => ({
-                      ...f,
-                      transforms: {
-                        ...f.transforms,
-                        euclid: { ...f.transforms.euclid, enabled: !f.transforms.euclid.enabled },
-                      },
-                    }))
-                  }
-                  title="Toggle Euclidean Rhythm Generator (k,n,r)"
-                >
-                  <Shapes size={13} />
-                </button>
-                <button
-                  type="button"
-                  className={`mini-icon-btn ${miniVisible ? 'active' : ''}`}
-                  onClick={() => setShowMiniRow((prev) => !prev)}
-                  aria-pressed={miniVisible}
-                  aria-label="Toggle Mini-Notation bar"
-                  title="Toggle Mini-Notation bar (</>)"
-                >
-                  <Code2 size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="mini-icon-btn"
-                  onClick={onDuplicateFrame}
-                  title="Duplicate Frame"
-                >
-                  <Copy size={13} />
-                </button>
-                {canDelete && (
+
+                <div className="track-more-wrap" ref={moreMenuRef}>
                   <button
                     type="button"
-                    className="mini-icon-btn danger"
-                    onClick={onDeleteFrame}
-                    title="Delete Frame"
+                    className={`mini-icon-btn ${moreMenuOpen || euclidOn || miniVisible ? 'active' : ''}`}
+                    aria-haspopup="menu"
+                    aria-expanded={moreMenuOpen}
+                    aria-label={`More actions for ${frame.name}`}
+                    title="Track actions (steps, Euclid, Mini-Notation, Duplicate, Delete)"
+                    onClick={() => setMoreMenuOpen((prev) => !prev)}
                   >
-                    <Trash2 size={13} />
+                    <MoreHorizontal size={14} />
                   </button>
-                )}
+
+                  {moreMenuOpen && (
+                    <div className="track-more-popover" role="menu" aria-label="Track actions">
+                      <div className="track-more-step-row">
+                        <span className="track-more-label">Steps</span>
+                        <button type="button" className="mini-btn" onClick={handleRemoveLast} title="Remove last step">
+                          −1
+                        </button>
+                        <button type="button" className="mini-btn accent" onClick={() => handleAddEmptySteps(1)} title="Add 1 empty step">
+                          +1
+                        </button>
+                        <button type="button" className="mini-btn" onClick={() => handleAddEmptySteps(4)} title="Add 4 empty steps">
+                          +4
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={euclidOn}
+                        className={`track-more-item ${euclidOn ? 'is-active' : ''}`}
+                        onClick={() => {
+                          onUpdateFrame((f) => ({
+                            ...f,
+                            transforms: {
+                              ...f.transforms,
+                              euclid: { ...f.transforms.euclid, enabled: !f.transforms.euclid.enabled },
+                            },
+                          }));
+                          setMoreMenuOpen(false);
+                        }}
+                      >
+                        <Shapes size={12} aria-hidden="true" />
+                        <span>Euclidean Rhythm {euclidOn ? '(On)' : ''}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={miniVisible}
+                        className={`track-more-item ${miniVisible ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setShowMiniRow((prev) => !prev);
+                          setMoreMenuOpen(false);
+                        }}
+                      >
+                        <Code2 size={12} aria-hidden="true" />
+                        <span>Mini-Notation Bar {miniVisible ? '(On)' : ''}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="track-more-item"
+                        onClick={() => {
+                          onDuplicateFrame();
+                          setMoreMenuOpen(false);
+                        }}
+                      >
+                        <Copy size={12} aria-hidden="true" />
+                        <span>Duplicate Track</span>
+                      </button>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="track-more-item is-danger"
+                          onClick={() => {
+                            onDeleteFrame();
+                            setMoreMenuOpen(false);
+                          }}
+                        >
+                          <Trash2 size={12} aria-hidden="true" />
+                          <span>Delete Track</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 

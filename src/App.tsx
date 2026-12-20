@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CodeInspectorDrawer } from './components/CodeInspectorDrawer';
 import { DeviceChainRack } from './components/DeviceChainRack';
 import { PerformModeView, type MelodicSurface, type PerformHitSignal } from './components/PerformModeView';
-import { PerformancePadStrip } from './components/PerformancePadStrip';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SoundBrowser } from './components/SoundBrowser';
+import { StepInspectorPopover } from './components/StepInspectorPopover';
 import { StudioDock } from './components/StudioDock';
 import { TopTransportBar } from './components/TopTransportBar';
 import { SceneRack } from './components/SceneRack';
@@ -99,7 +99,8 @@ import type { StudioDragPayload } from './utils/dragPayload';
 
 export const App: React.FC = () => {
   const factoryProjects = useMemo(() => createFactoryProjects(), []);
-  const [padMode, setPadMode] = useState<PadInteractionMode>('stamp');
+  const [padMode] = useState<PadInteractionMode>('stamp');
+  const [stepInspectorOpen, setStepInspectorOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toastsPaused, setToastsPaused] = useState(false);
@@ -205,7 +206,6 @@ export const App: React.FC = () => {
     toggleBrowser,
     toggleCode,
     toggleRack,
-    toggleStepEditor,
     toggleDock,
     setDockTab,
     closeOverlayDrawers,
@@ -214,7 +214,7 @@ export const App: React.FC = () => {
     startResizeRack,
   } = useLayout();
 
-  const activeDockTab = panels.dockTab ?? 'sound';
+  const activeDockTab: 'sound' | 'play' = panels.dockTab === 'play' ? 'play' : 'sound';
   const dockOpen = panels.dockOpen !== false;
   const isPlaySurfaceActive = performModeOpen || (dockOpen && activeDockTab === 'play');
   const isPlaySurfaceActiveRef = useRef(isPlaySurfaceActive);
@@ -275,8 +275,7 @@ export const App: React.FC = () => {
     handleApplyPreset,
     handleChangeFrameRole,
     handleUpdateSelectedFrame,
-    handlePadPress,
-    handleRemoveLastCell,
+    handleRemoveLastCell: _unusedRemoveLast,
     handleUpdateSelectedCell,
     updateCell,
     handleDeleteSelectedCell,
@@ -1659,6 +1658,7 @@ export const App: React.FC = () => {
       const nextFrame = project.frames.find((f) => f.id === id);
       setSelectedLaneId(nextFrame?.lanes?.[0]?.id ?? null);
       setSelectedCellId(null);
+      setStepInspectorOpen(false);
     },
     [project.frames, setSelectedFrameId, setSelectedLaneId, setSelectedCellId, handleCancelTrial],
   );
@@ -1694,6 +1694,10 @@ export const App: React.FC = () => {
         setSelectedLaneId(null);
       }
 
+      if (frame && cellId && !isLaneRole(frame.role) && frame.role !== 'custom') {
+        setStepInspectorOpen(true);
+      }
+
       const cur = trialStateRef.current;
       if (
         cur &&
@@ -1705,6 +1709,19 @@ export const App: React.FC = () => {
       }
     },
     [setSelectedFrameId, setSelectedCellId, setSelectedLaneId, handleCancelTrial],
+  );
+
+  const handleInspectStep = useCallback(
+    (frameId: string, cellId: string, laneId?: string | null) => {
+      handleCancelTrial();
+      setSelectedFrameId(frameId);
+      setSelectedCellId(cellId);
+      if (laneId !== undefined) {
+        setSelectedLaneId(laneId);
+      }
+      setStepInspectorOpen(true);
+    },
+    [handleCancelTrial, setSelectedFrameId, setSelectedCellId, setSelectedLaneId],
   );
 
   const handleStartTrialAtCell = useCallback(
@@ -1975,11 +1992,33 @@ export const App: React.FC = () => {
             projectKey={project.key}
             loopBars={project.loopBars}
             grid={project.grid}
+            snapshots={project.snapshots}
+            activeSnapshotId={project.activeSnapshotId}
             midiConnected={midiState.status === 'connected'}
             trialState={trialState}
+            stepInspectorSlot={
+              stepInspectorOpen && selectedFrame && selectedCell && selectedCellIndex >= 0 ? (
+                <StepInspectorPopover
+                  frame={selectedFrame}
+                  selectedLane={selectedLane}
+                  selectedCell={selectedCell}
+                  selectedCellIndex={selectedCellIndex}
+                  projectKey={project.key}
+                  onClose={() => setStepInspectorOpen(false)}
+                  onUpdateCell={handleUpdateSelectedCell}
+                  onDeleteCell={() => {
+                    handleDeleteSelectedCell();
+                    setStepInspectorOpen(false);
+                  }}
+                />
+              ) : null
+            }
+            onTriggerSnapshot={handleTriggerSnapshot}
+            onCaptureSnapshot={handleCaptureSnapshot}
             onSelectFrame={handleSelectFrame}
             onSelectCell={handleSelectCell}
             onSelectFrameCell={handleSelectFrameCell}
+            onInspectStep={handleInspectStep}
             onStepTrial={handleStepTrial}
             onCommitTrial={handleCommitTrial}
             onCancelTrial={handleCancelTrial}
@@ -2016,6 +2055,19 @@ export const App: React.FC = () => {
             onStartResize={startResizeRack}
             onSelectFrame={handleSelectFrame}
             onExpandStage={handleExpandFocusStage}
+            stepEditButton={
+              selectedFrame && selectedCell && selectedCellIndex >= 0 ? (
+                <button
+                  type="button"
+                  className={`mini-btn ${stepInspectorOpen ? 'accent' : ''}`}
+                  aria-pressed={stepInspectorOpen}
+                  onClick={() => setStepInspectorOpen((v) => !v)}
+                  title="Toggle Step Inspector for the selected step"
+                >
+                  <span>Step #{selectedCellIndex + 1}</span>
+                </button>
+              ) : null
+            }
             soundContent={
               <DeviceChainRack
                 frame={selectedFrame}
@@ -2173,29 +2225,6 @@ export const App: React.FC = () => {
               ) : (
                 <div className="sound-designer-empty">Select a track to play live</div>
               )
-            }
-            stepsContent={
-              <PerformancePadStrip
-                frame={selectedFrame}
-                selectedLane={selectedLane}
-                selectedCell={selectedCell}
-                selectedCellIndex={selectedCellIndex}
-                padMode={padMode}
-                open
-                embedded
-                projectKey={project.key}
-                grid={project.grid}
-                onChangePadMode={setPadMode}
-                onToggleOpen={toggleStepEditor}
-                onPadPress={(val) => {
-                  handleCancelTrial();
-                  handlePadPress(val);
-                }}
-                onRemoveLastCell={handleRemoveLastCell}
-                onUpdateSelectedCell={handleUpdateSelectedCell}
-                onUpdateSelectedFrame={handleUpdateSelectedFrame}
-                onDeleteSelectedCell={handleDeleteSelectedCell}
-              />
             }
           />
         </main>

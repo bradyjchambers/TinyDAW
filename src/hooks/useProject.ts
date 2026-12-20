@@ -871,7 +871,7 @@ export function useProject({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${project.name.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase()}.strudel-studio.json`;
+    a.download = `${project.name.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase()}.tinydaw.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();

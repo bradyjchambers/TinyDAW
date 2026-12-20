@@ -3,17 +3,16 @@ import {
   Activity,
   AlertTriangle,
   Cable,
-  Check,
+  ChevronDown,
   Circle,
   Clock,
   Code2,
   Download,
   HelpCircle,
-  Keyboard,
   PanelLeft,
   Play,
-  Plus,
   Redo2,
+  Save,
   Settings,
   Square,
   Undo2,
@@ -25,7 +24,7 @@ import { SCALE_ROOTS, SCALE_TYPES } from '../engine/musicTheory';
 import { strudelRuntime, type RuntimeStatus } from '../engine/strudelRuntime';
 import type { ToastInput } from '../hooks/useToasts';
 import type { MidiConnectionState } from '../input/midiInput';
-import type { GridResolution, LoopBars, Snapshot, StudioProject } from '../types/studio';
+import type { GridResolution, LoopBars, StudioProject } from '../types/studio';
 import { lerpCssColor } from '../utils/colorInterp';
 
 interface TopTransportBarProps {
@@ -35,7 +34,7 @@ interface TopTransportBarProps {
   cycleNow: number;
   browserOpen: boolean;
   codeOpen: boolean;
-  performModeOpen: boolean;
+  performModeOpen?: boolean;
   metronomeEnabled: boolean;
   midiState?: MidiConnectionState;
   midiPulse?: boolean;
@@ -51,13 +50,13 @@ interface TopTransportBarProps {
   onGridChange: (grid: GridResolution) => void;
   onMasterGainChange: (gain: number) => void;
   onLoadProject: (projId: string) => void;
-  onTriggerSnapshot: (snapshotId: string) => void;
-  onCaptureSnapshot: () => void;
+  onTriggerSnapshot?: (snapshotId: string) => void;
+  onCaptureSnapshot?: () => void;
   onExportProject: () => void;
   onImportProject: (file: File) => void;
   onToggleBrowser: () => void;
   onToggleCode: () => void;
-  onTogglePerformMode: () => void;
+  onTogglePerformMode?: () => void;
   onToggleMetronome: () => void;
   onClickMidiPill?: () => void;
   onOpenSettings: () => void;
@@ -72,7 +71,6 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   cycleNow,
   browserOpen,
   codeOpen,
-  performModeOpen,
   metronomeEnabled,
   midiState,
   midiPulse = false,
@@ -88,13 +86,10 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   onGridChange,
   onMasterGainChange,
   onLoadProject,
-  onTriggerSnapshot,
-  onCaptureSnapshot,
   onExportProject,
   onImportProject,
   onToggleBrowser,
   onToggleCode,
-  onTogglePerformMode,
   onToggleMetronome,
   onClickMidiPill,
   onOpenSettings,
@@ -103,9 +98,33 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
 }) => {
   const [vizMode, setVizMode] = useState<'spectrum' | 'wave'>('spectrum');
   const [recording, setRecording] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tapTimesRef = useRef<number[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [exportMenuOpen]);
 
   const cpm = (project.bpm / 4).toFixed(2).replace(/\.00$/, '');
   const safeCycle = Math.max(0, cycleNow);
@@ -260,36 +279,51 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
       ? 'MIDI...'
       : 'MIDI';
 
+  const showStatusPill =
+    Boolean(runtimeStatus.lastError) ||
+    runtimeStatus.sampleStatus === 'loading' ||
+    runtimeStatus.sampleStatus === 'offline-synths-only';
+
   return (
-    <header className="transport-bar">
-      {/* Row A: Transport, Clock, Tempo, Key, Loop/Grid, Undo/Redo */}
-      <div className="transport-row transport-row-a">
+    <header className="transport-bar transport-bar-slim">
+      <div className="transport-row transport-row-single">
+        {/* Left: Library, Brand, Project, Status Alert */}
         <div className="transport-group brand-group">
           <button
             type="button"
             className={`icon-btn ${browserOpen ? 'active' : ''}`}
             onClick={onToggleBrowser}
-            title="Toggle Explorer"
-            aria-label="Toggle Explorer"
+            title="Toggle Sound Library"
+            aria-label="Toggle Sound Library"
           >
             <PanelLeft size={15} />
           </button>
-          <div className="brand-mark">
-            <span className="brand-dot" />
+          <div className="brand-mark" title={statusBadge.title}>
+            <span className={`brand-dot ${statusBadge.cls}`} aria-hidden="true" />
             <span className="brand-name">TinyDAW</span>
           </div>
-          <span className={`status-pill ${statusBadge.cls}`} title={statusBadge.title}>
-            {statusBadge.cls === 'ok' ? (
-              <Check size={11} strokeWidth={2.5} aria-hidden="true" />
-            ) : statusBadge.cls === 'err' || statusBadge.cls === 'warn' ? (
-              <AlertTriangle size={11} strokeWidth={2.2} aria-hidden="true" />
-            ) : (
-              <Circle size={8} aria-hidden="true" />
-            )}
-            <span>{statusBadge.text}</span>
-          </span>
+          <select
+            className="studio-select project-select"
+            value={project.id}
+            onChange={(e) => onLoadProject(e.target.value)}
+            aria-label="Load Factory Project"
+            title="Switch project template"
+          >
+            {factoryProjects.map((fp) => (
+              <option key={fp.id} value={fp.id}>
+                {fp.name}
+              </option>
+            ))}
+          </select>
+          {showStatusPill && (
+            <span className={`status-pill ${statusBadge.cls}`} title={statusBadge.title}>
+              <AlertTriangle size={10} strokeWidth={2.2} aria-hidden="true" />
+              <span>{statusBadge.text}</span>
+            </span>
+          )}
         </div>
 
+        {/* Center: Play, Panic, Clock, Tempo, Key, Loop, Grid, Undo/Redo */}
         <div className="transport-group play-group">
           <button
             type="button"
@@ -297,32 +331,28 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             onClick={onTogglePlay}
             title="Play / Stop (Space)"
           >
-            {runtimeStatus.playing ? <Square size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
+            {runtimeStatus.playing ? <Square size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
             <span>{runtimeStatus.playing ? 'STOP' : 'PLAY'}</span>
           </button>
 
           <button
             type="button"
-            className="transport-hush-btn"
+            className="icon-btn panic-btn"
             onClick={onHush}
             title="Stop All Sound (Esc)"
+            aria-label="Stop All Sound"
           >
             <VolumeX size={13} />
-            <span>STOP ALL</span>
           </button>
 
           <div className="lcd-clock" title="Current Bar : Beat">
-            <span className="lcd-label">BAR</span>
             <span className="lcd-digits">
               {String(bar).padStart(2, '0')}:{beat}
             </span>
             <span className={`beat-led ${runtimeStatus.playing && beat === 1 ? 'pulse' : runtimeStatus.playing ? 'tick' : ''}`} />
           </div>
-        </div>
 
-        <div className="transport-group tempo-group">
-          <div className="lcd-control">
-            <span className="lcd-label">BPM</span>
+          <div className="lcd-control" title={`Tempo (${cpm} CPM cycles/min)`}>
             <input
               type="number"
               className="lcd-input"
@@ -332,17 +362,16 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
               onChange={(e) => onBpmChange(Math.max(40, Math.min(220, Number(e.target.value) || 120)))}
               aria-label="Tempo BPM"
             />
-            <span className="cpm-sub" title="Cycles per minute">{cpm} CPM</span>
+            <span className="lcd-label">BPM</span>
           </div>
 
           <button type="button" className="mini-btn" onClick={handleTapTempo} title="Tap Tempo">
             TAP
           </button>
 
-          <div className="scale-lock-group" title="Global Project Key for frames in Follow mode">
-            <span className="lcd-label">KEY</span>
+          <div className="scale-lock-group" title="Global Project Key for tracks in Follow mode">
             <select
-              className="studio-select"
+              className="studio-select key-root-select"
               value={project.key.root}
               onChange={(e) => onProjectKeyChange(e.target.value, project.key.scale)}
               aria-label="Global Root Note"
@@ -352,7 +381,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
               ))}
             </select>
             <select
-              className="studio-select"
+              className="studio-select key-scale-select"
               value={project.key.scale}
               onChange={(e) => onProjectKeyChange(project.key.root, e.target.value)}
               aria-label="Global Scale Type"
@@ -363,33 +392,29 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             </select>
           </div>
 
-          <div className="scale-lock-group" title="Global Loop Length in Bars">
-            <span className="lcd-label">LOOP</span>
-            <select
-              className="studio-select"
-              value={project.loopBars}
-              onChange={(e) => onLoopBarsChange(Number(e.target.value) as LoopBars)}
-              aria-label="Loop Bars"
-            >
-              {LOOP_BAR_OPTIONS.map((bars) => (
-                <option key={bars} value={bars}>{bars}B</option>
-              ))}
-            </select>
-          </div>
+          <select
+            className="studio-select compact-select"
+            value={project.loopBars}
+            onChange={(e) => onLoopBarsChange(Number(e.target.value) as LoopBars)}
+            aria-label="Loop Bars"
+            title="Global Loop Length in Bars"
+          >
+            {LOOP_BAR_OPTIONS.map((bars) => (
+              <option key={bars} value={bars}>{bars}B</option>
+            ))}
+          </select>
 
-          <div className="scale-lock-group" title="Global Step Grid Resolution">
-            <span className="lcd-label">GRID</span>
-            <select
-              className="studio-select"
-              value={project.grid}
-              onChange={(e) => onGridChange(e.target.value as GridResolution)}
-              aria-label="Grid Resolution"
-            >
-              {GRID_RESOLUTIONS.map((g) => (
-                <option key={g} value={g}>{g}</option>
-              ))}
-            </select>
-          </div>
+          <select
+            className="studio-select compact-select"
+            value={project.grid}
+            onChange={(e) => onGridChange(e.target.value as GridResolution)}
+            aria-label="Grid Resolution"
+            title="Global Step Grid Resolution"
+          >
+            {GRID_RESOLUTIONS.map((g) => (
+              <option key={g} value={g}>{g}</option>
+            ))}
+          </select>
 
           <button
             type="button"
@@ -399,7 +424,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             aria-label="Undo"
             title="Undo (Ctrl+Z)"
           >
-            <Undo2 size={14} />
+            <Undo2 size={13} />
           </button>
 
           <button
@@ -410,90 +435,12 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             aria-label="Redo"
             title="Redo (Ctrl+Shift+Z)"
           >
-            <Redo2 size={14} />
+            <Redo2 size={13} />
           </button>
         </div>
-      </div>
 
-      {/* Row B: Project, Snapshots 1–6 +, REC, Import/Export, Master Vol, Analyser, Code, Help */}
-      <div className="transport-row transport-row-b">
-        <div className="transport-group scene-group">
-          <select
-            className="studio-select project-select"
-            value={project.id}
-            onChange={(e) => onLoadProject(e.target.value)}
-            aria-label="Load Factory Project"
-            title="Load Genre Template Project"
-          >
-            {factoryProjects.map((fp) => (
-              <option key={fp.id} value={fp.id}>
-                {fp.name}
-              </option>
-            ))}
-          </select>
-
-          <div className="scene-pills" title="Sections (Keys 1–6) — switch song sections seamlessly">
-            <span className="lcd-label">SECT</span>
-            {project.snapshots.slice(0, 6).map((sc: Snapshot, idx: number) => (
-              <button
-                key={sc.id}
-                type="button"
-                className={`scene-pill ${project.activeSnapshotId === sc.id ? 'active' : ''}`}
-                style={{ '--snapshot-color': sc.color } as React.CSSProperties}
-                onClick={() => onTriggerSnapshot(sc.id)}
-                title={`${sc.name} (Key ${idx + 1})`}
-              >
-                {idx + 1}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="scene-pill add"
-              onClick={onCaptureSnapshot}
-              title="Save current mix as a new Section"
-              aria-label="Save Section"
-            >
-              <Plus size={12} />
-            </button>
-          </div>
-        </div>
-
+        {/* Right: MIDI, Click, Export Menu, Master Vol, Viz, Code, Settings, Help */}
         <div className="transport-group right-group">
-          <button
-            type="button"
-            className={`rec-btn ${recording ? 'recording' : ''}`}
-            onClick={handleRecordToggle}
-            title={recording ? 'Stop audio capture & download .webm' : 'Bounce / export live audio output to .webm'}
-          >
-            <Circle size={10} fill={recording ? 'currentColor' : 'none'} className={recording ? 'rec-dot-pulse' : undefined} />
-            <span>{recording ? 'STOP' : 'BOUNCE'}</span>
-          </button>
-
-          <button type="button" className="icon-btn" onClick={onExportProject} title="Export Project JSON" aria-label="Export Project JSON">
-            <Download size={14} />
-          </button>
-
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => fileInputRef.current?.click()}
-            title="Import Project JSON"
-            aria-label="Import Project JSON"
-          >
-            <Upload size={14} />
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) onImportProject(f);
-              e.target.value = '';
-            }}
-          />
-
           <button
             type="button"
             className={`mini-btn midi-pill ${midiConnected ? 'is-connected' : ''} ${midiPulse ? 'is-pulse' : ''}`}
@@ -512,44 +459,98 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
 
           <button
             type="button"
-            className={`mini-btn perform-toggle-btn ${performModeOpen ? 'active accent' : ''}`}
-            onClick={onTogglePerformMode}
-            disabled={project.frames.length === 0}
-            aria-pressed={performModeOpen}
-            title={
-              project.frames.length === 0
-                ? 'Add a track to open Play mode'
-                : 'Toggle Play Surface (P to toggle)'
-            }
-          >
-            <Keyboard size={13} />
-            <span>Play</span>
-          </button>
-
-          <button
-            type="button"
             className={`mini-btn metronome-btn ${metronomeEnabled ? 'active' : ''}`}
             onClick={onToggleMetronome}
             aria-pressed={metronomeEnabled}
             title="Toggle Metronome Click (accent on beat 1)"
             aria-label="Toggle Metronome"
           >
-            <Clock size={13} />
+            <Clock size={12} />
             <span>Click</span>
           </button>
 
-          <button
-            type="button"
-            className="icon-btn settings-btn"
-            onClick={onOpenSettings}
-            title="Input, MIDI & Latency Settings"
-            aria-label="Settings"
-          >
-            <Settings size={14} />
-          </button>
+          <div className="export-menu-wrap" ref={exportMenuRef}>
+            {recording ? (
+              <button
+                type="button"
+                className="rec-btn recording"
+                onClick={handleRecordToggle}
+                title="Stop audio capture & download .webm"
+              >
+                <Circle size={10} fill="currentColor" className="rec-dot-pulse" />
+                <span>STOP BOUNCE</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={`mini-btn export-menu-btn ${exportMenuOpen ? 'active' : ''}`}
+                aria-haspopup="menu"
+                aria-expanded={exportMenuOpen}
+                onClick={() => setExportMenuOpen((prev) => !prev)}
+                title="Bounce audio, save, or open project"
+              >
+                <Download size={12} />
+                <span>Export</span>
+                <ChevronDown size={11} aria-hidden="true" />
+              </button>
+            )}
+
+            {exportMenuOpen && !recording && (
+              <div className="export-popover" role="menu" aria-label="Export and Project Menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="export-popover-item"
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    void handleRecordToggle();
+                  }}
+                >
+                  <Circle size={12} aria-hidden="true" />
+                  <span>Bounce Live Audio (.webm)</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="export-popover-item"
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    onExportProject();
+                  }}
+                >
+                  <Save size={12} aria-hidden="true" />
+                  <span>Save Project (.tinydaw.json)</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="export-popover-item"
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    fileInputRef.current?.click();
+                  }}
+                >
+                  <Upload size={12} aria-hidden="true" />
+                  <span>Open Project (.json)</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) onImportProject(f);
+              e.target.value = '';
+            }}
+          />
 
           <div className="master-vol" title="Master Output Gain">
-            <Activity size={13} />
+            <Activity size={12} />
             <input
               type="range"
               min={0}
@@ -563,8 +564,8 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
 
           <canvas
             ref={canvasRef}
-            width={86}
-            height={22}
+            width={68}
+            height={20}
             className="viz-canvas"
             role="img"
             aria-label={`Audio ${vizMode === 'spectrum' ? 'spectrum' : 'oscilloscope'} visualizer — click to switch`}
@@ -576,14 +577,24 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             type="button"
             className={`mini-btn code-toggle ${codeOpen ? 'accent' : ''}`}
             onClick={onToggleCode}
-            title="Toggle Code Panel"
+            title="Toggle Strudel Code Panel"
           >
-            <Code2 size={13} />
+            <Code2 size={12} />
             <span>Code</span>
           </button>
 
+          <button
+            type="button"
+            className="icon-btn settings-btn"
+            onClick={onOpenSettings}
+            title="Input, MIDI & Latency Settings"
+            aria-label="Settings"
+          >
+            <Settings size={14} />
+          </button>
+
           <button type="button" className="icon-btn" onClick={onOpenHelp} title="Producer Guide & Shortcuts" aria-label="Producer Guide & Shortcuts">
-            <HelpCircle size={15} />
+            <HelpCircle size={14} />
           </button>
         </div>
       </div>

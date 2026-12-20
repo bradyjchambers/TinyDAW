@@ -820,15 +820,6 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
             </button>
             <button
               type="button"
-              className="mini-icon-btn explorer-play-btn"
-              onClick={() => auditionItem(item)}
-              title={`Preview ${item.label}`}
-              aria-label={`Preview ${item.label}`}
-            >
-              <Play size={11} />
-            </button>
-            <button
-              type="button"
               className="mini-btn accent"
               onClick={() => onApplyExplorerSound(item)}
               title="Apply to selected track"
@@ -909,7 +900,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
           placeholder="Search 808, piano, supersaw… (/)"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          aria-label="Search Explorer sounds"
+          aria-label="Search Sound Library"
         />
         {searchInput && (
           <button
@@ -928,30 +919,28 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
         )}
       </div>
 
-      <div className="explorer-filter-bar">
-        <div className="explorer-role-chips" role="group" aria-label="Browse by role">
-          {BROWSE_ROLES.map((meta) => {
-            const active = browseRole === meta.id;
-            return (
-              <button
-                key={meta.id}
-                type="button"
-                className={`explorer-role-chip ${active ? 'active' : ''}`}
-                aria-pressed={active}
-                onClick={() => {
-                  setBrowseRole(meta.id);
-                  setCollapsedSections(getDefaultCollapsedSections(meta.id));
-                }}
-                title={`Browse sounds ranked for ${meta.name}`}
-              >
-                <span style={{ color: meta.colorToken }} className="explorer-role-chip-icon">
-                  <RoleIcon role={meta.id} size={11} />
-                </span>
-                <span>{meta.shortLabel}</span>
-              </button>
-            );
-          })}
-        </div>
+      <div className="explorer-filter-bar explorer-filter-bar-compact">
+        <label className="explorer-role-select-wrap" title="Filter sounds ranked for instrument role">
+          <span className="explorer-role-chip-icon" aria-hidden="true">
+            <RoleIcon role={browseRole} size={12} />
+          </span>
+          <select
+            className="mini-select explorer-role-select"
+            value={browseRole}
+            aria-label="Filter library by instrument role"
+            onChange={(e) => {
+              const nextRole = e.target.value as Role;
+              setBrowseRole(nextRole);
+              setCollapsedSections(getDefaultCollapsedSections(nextRole));
+            }}
+          >
+            {BROWSE_ROLES.map((meta) => (
+              <option key={meta.id} value={meta.id}>
+                {meta.name}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <button
           type="button"
@@ -960,7 +949,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
           onClick={() => setShowAll((prev) => !prev)}
           title="Toggle flat alphabetical view across all sounds"
         >
-          Show all
+          All Sounds
         </button>
       </div>
 

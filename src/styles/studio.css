@@ -1161,13 +1161,14 @@ button {
   flex-shrink: 0;
 }
 
+/* ---------- Compact Track Header (2 rows) ---------- */
 .track-header {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: 326px;
+  width: 244px;
   flex-shrink: 0;
-  padding: 6px var(--space-2);
+  padding: 5px var(--space-2);
   background: var(--raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
@@ -2448,13 +2449,16 @@ button {
 }
 
 .algo-builders {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  align-items: center;
+  gap: 4px 10px;
 }
 
 .algo-toggles {
+  grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
 }
 
@@ -5200,4 +5204,369 @@ dialog.studio-dialog.settings-dialog {
 .track-rack {
   flex: 1 1 0;
   min-height: 160px;
+  container-type: inline-size;
+  container-name: track-rack;
+}
+
+/* ---------- Phase 2: Slim 1-Row Transport Bar ---------- */
+.transport-bar-slim {
+  padding: 5px 10px;
+  gap: 0;
+  overflow: visible;
+  position: relative;
+  z-index: 45;
+}
+
+.transport-row-single {
+  min-height: 34px;
+  gap: 6px;
+  overflow: visible;
+  flex-wrap: nowrap;
+}
+
+.transport-row-single .project-select {
+  max-width: 148px;
+  height: 26px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transport-row-single .key-root-select {
+  width: 44px;
+  height: 26px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.transport-row-single .key-scale-select {
+  max-width: 96px;
+  height: 26px;
+}
+
+.transport-row-single .compact-select {
+  height: 26px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+.transport-row-single .master-vol input[type='range'] {
+  width: 48px;
+}
+
+@media (max-width: 1360px) {
+  .transport-row-single .viz-canvas {
+    display: none;
+  }
+
+  .transport-row-single .project-select {
+    max-width: 120px;
+  }
+
+  .transport-row-single .metronome-btn span {
+    display: none;
+  }
+}
+
+@media (max-width: 1240px) {
+  .transport-row-single {
+    gap: 4px;
+  }
+
+  .transport-row-single .transport-group {
+    gap: 3px;
+  }
+
+  .transport-row-single .project-select {
+    max-width: 102px;
+  }
+
+  .transport-row-single .key-scale-select {
+    max-width: 78px;
+  }
+
+  .transport-row-single .midi-pill-label,
+  .transport-row-single .export-menu-btn > span,
+  .transport-row-single .code-toggle span {
+    display: none;
+  }
+
+  .transport-row-single .master-vol {
+    display: none;
+  }
+}
+
+.brand-dot.ok {
+  background: var(--status-ok);
+}
+
+.brand-dot.warn {
+  background: var(--status-warn);
+}
+
+.brand-dot.err {
+  background: var(--status-err);
+}
+
+.brand-dot.idle {
+  background: var(--primary);
+}
+
+.panic-btn {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.export-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.export-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 90;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.export-popover-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  transition: background var(--motion-fast) var(--ease-out);
+}
+
+.export-popover-item:hover {
+  background: var(--hover);
+}
+
+/* ---------- Phase 2: Tracks Toolbar + Sections ---------- */
+.rack-toolbar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Phase 2: Compact Track Cards + 4-Step Beat Grouping ---------- */
+.track-row {
+  min-height: 70px;
+  padding: 6px 8px;
+  gap: 8px;
+}
+
+.track-meta {
+  gap: 3px;
+}
+
+.track-name-input {
+  font-size: 13px;
+  padding: 1px 4px;
+}
+
+.step-chip {
+  min-width: 48px;
+  min-height: 46px;
+  padding: 3px 5px 4px;
+}
+
+.step-chip.is-beat-start {
+  margin-left: 5px;
+}
+
+.step-chip.empty-slot.is-beat-alt {
+  background: var(--soft);
+}
+
+/* ---------- Phase 2: Track More Actions Popover ---------- */
+.track-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.track-more-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 80;
+  min-width: 204px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.track-more-step-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+}
+
+.track-more-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-right: auto;
+}
+
+.track-more-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  transition: background var(--motion-fast) var(--ease-out);
+}
+
+.track-more-item:hover {
+  background: var(--hover);
+}
+
+.track-more-item.is-active {
+  background: var(--tint-cyan-12);
+  color: var(--accent-secondary);
+}
+
+.track-more-item.is-danger {
+  color: var(--status-err);
+}
+
+.track-more-item.is-danger:hover {
+  background: var(--tint-red-16);
+}
+
+/* ---------- Phase 2: Container Query Grid Protection ---------- */
+@container track-rack (max-width: 860px) {
+  .track-row {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .track-header {
+    width: 100%;
+  }
+
+  .steps-grid-wrap {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .track-step-tools {
+    justify-content: flex-end;
+  }
+}
+
+/* ---------- Phase 2: Contextual Inline Step Inspector Bar ---------- */
+.step-inspector-bar {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px var(--space-3);
+  background: var(--raised);
+  border-top: 1px solid var(--border-strong);
+}
+
+.step-inspector-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.step-inspector-bar-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.step-quick-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.step-pick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.step-pick-sub {
+  font-size: 9px;
+  opacity: 0.7;
+}
+
+.step-inspector-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 320px;
+  justify-content: flex-end;
+}
+
+/* ---------- Phase 2: Compact Sound Library Filter Bar ---------- */
+.explorer-filter-bar-compact {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.explorer-role-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.explorer-role-select {
+  flex: 1;
+  min-width: 0;
 }

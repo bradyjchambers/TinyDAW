@@ -2063,12 +2063,37 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                           className="mini-select"
                           value={p.orbit}
                           onChange={(e) => setParam('orbit', Number(e.target.value))}
-                          aria-label="Frame audio orbit"
+                          aria-label="Track audio orbit"
                         >
                           {[1, 2, 3, 4, 5, 6].map((o) => (
                             <option key={o} value={o}>Orbit {o}</option>
                           ))}
                         </select>
+                      </div>
+                    </div>
+
+                    {/* Pan */}
+                    <div className="sd-frame-field">
+                      <span className="sd-field-label">Pan</span>
+                      <div className="sd-field-control">
+                        <RotaryKnob
+                          label="PAN"
+                          size="sm"
+                          bipolar
+                          value={p.pan}
+                          min={0}
+                          max={1}
+                          step={0.02}
+                          defaultValue={0.5}
+                          format={(v) =>
+                            Math.abs(v - 0.5) < 0.03
+                              ? 'C'
+                              : v < 0.5
+                                ? `L${Math.round((0.5 - v) * 200)}`
+                                : `R${Math.round((v - 0.5) * 200)}`
+                          }
+                          onChange={(pan) => setParam('pan', pan)}
+                        />
                       </div>
                     </div>
                   </div>

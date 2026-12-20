@@ -57,11 +57,12 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, onOpenStyle
                 naturally with CC64 sustain pedal support, and drum kits auto-wrap across any keyboard octave.
               </li>
               <li>
-                <strong>Unified Studio Dock (Sound · Play · Steps):</strong> Keep the 6 musical{' '}
-                <strong>Macros</strong> and deep synth controls visible in <strong>Sound</strong>, switch to{' '}
-                <strong>Play</strong> for the live keyboard / scale / chord / drum pads (with optional{' '}
-                <strong>Focus Stage</strong> expand), or open <strong>Steps</strong> to stamp and tweak
-                individual step velocity, length, ratchet, and probability.
+                <strong>Unified Studio Dock (Shape · Jam):</strong> Keep the 6 musical{' '}
+                <strong>Macros</strong> and deep synth controls visible in <strong>Shape</strong>, or switch to{' '}
+                <strong>Jam</strong> for the live keyboard / scale / chord / drum pads (with optional{' '}
+                <strong>Focus Stage</strong> expand). Click any melodic step (or double-click a drum step) to
+                open the inline <strong>Step Inspector</strong> for quick pitches, length, ratchet, probability,
+                and cycle alternates.
               </li>
               <li>
                 <strong>Sound Library &amp; Sections:</strong> Browse kits, synths, and samples ranked{' '}

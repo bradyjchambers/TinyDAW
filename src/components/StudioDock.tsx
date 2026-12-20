@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, ChevronUp, Grid3X3, Keyboard, Maximize2, Sliders } from 'lucide-react';
+import { ChevronDown, ChevronUp, Keyboard, Maximize2, Sliders } from 'lucide-react';
 import { roleColorToken } from '../engine/frameHelpers';
 import type { DockTab } from '../storage/prefs';
 import type { Frame, StudioProject } from '../types/studio';
@@ -20,13 +20,13 @@ export interface StudioDockProps {
   onExpandStage?: () => void;
   soundContent: React.ReactNode;
   playContent: React.ReactNode;
-  stepsContent: React.ReactNode;
+  stepsContent?: React.ReactNode;
+  stepEditButton?: React.ReactNode;
 }
 
-const DOCK_TABS: ReadonlyArray<{ id: DockTab; label: string; title: string }> = [
-  { id: 'sound', label: 'Sound', title: 'Macros, synth, filter, FX & track controls' },
-  { id: 'play', label: 'Play', title: 'Live keyboard, scale pads, chord pads & drum pads (P)' },
-  { id: 'steps', label: 'Steps', title: 'Step stamper & per-step inspector' },
+const DOCK_TABS: ReadonlyArray<{ id: 'sound' | 'play'; label: string; title: string }> = [
+  { id: 'sound', label: 'Shape', title: 'Macros, synth, filter, FX & track controls' },
+  { id: 'play', label: 'Jam', title: 'Live keyboard, scale pads, chord pads & drum pads (P)' },
 ];
 
 export const StudioDock: React.FC<StudioDockProps> = ({
@@ -44,7 +44,7 @@ export const StudioDock: React.FC<StudioDockProps> = ({
   onExpandStage,
   soundContent,
   playContent,
-  stepsContent,
+  stepEditButton,
 }) => {
   const roleColor = selectedFrame ? roleColorToken(selectedFrame.role) : 'var(--accent)';
 
@@ -80,7 +80,6 @@ export const StudioDock: React.FC<StudioDockProps> = ({
               >
                 {tab.id === 'sound' && <Sliders size={12} aria-hidden="true" />}
                 {tab.id === 'play' && <Keyboard size={12} aria-hidden="true" />}
-                {tab.id === 'steps' && <Grid3X3 size={12} aria-hidden="true" />}
                 <span>{tab.label}</span>
               </button>
             );
@@ -126,6 +125,7 @@ export const StudioDock: React.FC<StudioDockProps> = ({
         </div>
 
         <div className="studio-dock-actions">
+          {stepEditButton}
           {open && activeTab === 'play' && onExpandStage && selectedFrame && (
             <button
               type="button"
@@ -151,9 +151,7 @@ export const StudioDock: React.FC<StudioDockProps> = ({
 
       {open && (
         <div className="studio-dock-body">
-          {activeTab === 'sound' && soundContent}
-          {activeTab === 'play' && playContent}
-          {activeTab === 'steps' && stepsContent}
+          {activeTab === 'play' ? playContent : soundContent}
         </div>
       )}
     </section>
