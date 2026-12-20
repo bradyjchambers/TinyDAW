@@ -54,7 +54,11 @@ import {
   type TakeRecord,
 } from './engine/recordingEngine';
 import { buildSoundIndex } from './engine/soundIndex';
-import { getLiveSoundMapSnapshot, strudelRuntime } from './engine/strudelRuntime';
+import {
+  getLiveSoundMapSnapshot,
+  isBuiltInSynthSound,
+  strudelRuntime,
+} from './engine/strudelRuntime';
 import {
   applyTrialCandidateToCell,
   applyTrialOverlay,
@@ -480,18 +484,40 @@ export const App: React.FC = () => {
 
   useEffect(() => () => metronome.dispose(), []);
 
-  // Unlock AudioContext on first user interaction so Web MIDI works immediately
+  const lastAudioLockedToastAtRef = useRef(0);
+
+  // Unlock AudioContext on first user interaction and resume on subsequent gestures so Web MIDI works reliably
   useEffect(() => {
-    const unlock = () => {
-      strudelRuntime.unlockAudio();
+    let unlocked = false;
+    const handleGesture = () => {
+      if (!unlocked) {
+        unlocked = true;
+        strudelRuntime.unlockAudio();
+      } else {
+        strudelRuntime.resumeIfSuspended();
+      }
     };
-    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
-    window.addEventListener('keydown', unlock, { once: true, passive: true });
+    window.addEventListener('pointerdown', handleGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', handleGesture, { capture: true, passive: true });
     return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('pointerdown', handleGesture, { capture: true });
+      window.removeEventListener('keydown', handleGesture, { capture: true });
     };
   }, []);
+
+  // Prompt user if Web MIDI input arrives before browser audio has been activated by a gesture
+  useEffect(() => {
+    return strudelRuntime.subscribeAudioLocked(() => {
+      const now = Date.now();
+      if (now - lastAudioLockedToastAtRef.current < 4000) return;
+      lastAudioLockedToastAtRef.current = now;
+      pushToast({
+        severity: 'info',
+        title: 'Activate Audio',
+        message: 'Click anywhere in TinyDAW once to activate browser audio for MIDI.',
+      });
+    });
+  }, [pushToast]);
 
   useEffect(() => () => {
     if (midiPulseTimerRef.current !== null) clearTimeout(midiPulseTimerRef.current);
@@ -548,6 +574,55 @@ export const App: React.FC = () => {
       }),
     [runtimeStatus.sampleStatus, runtimeStatus.soundMapVersion],
   );
+
+  // Eagerly pre-fetch & pre-decode sample buffers for drum kits and selected sample instruments
+  useEffect(() => {
+    if (runtimeStatus.sampleStatus !== 'ready') return;
+    const requests: Array<{ sound: string; bank?: string; note?: string }> = [];
+    for (const f of project.frames) {
+      if (!isLaneRole(f.role)) continue;
+      const frameBank = (f.source.bank || f.params.bank || '').trim() || undefined;
+      for (const lane of f.lanes ?? []) {
+        const laneSound = lane.sound.trim();
+        if (laneSound) {
+          requests.push({
+            sound: laneSound,
+            bank: (lane.bank || '').trim() || frameBank,
+          });
+        }
+      }
+      for (const hit of DEFAULT_DRUM_PAD_SOUNDS) {
+        requests.push({ sound: hit, bank: frameBank });
+      }
+    }
+    if (selectedFrame && !isLaneRole(selectedFrame.role) && selectedFrame.role !== 'custom') {
+      const sound = (selectedFrame.source.sound || selectedFrame.params.sound || '').trim();
+      if (sound && !isBuiltInSynthSound(sound)) {
+        requests.push({ sound });
+        if (selectedFrame.pitchInput !== 'none') {
+          for (const note of ['c2', 'c3', 'c4', 'c5']) {
+            requests.push({ sound, note });
+          }
+        }
+      }
+    }
+    if (requests.length > 0) {
+      strudelRuntime.warmSamples(requests);
+    }
+  }, [
+    runtimeStatus.sampleStatus,
+    runtimeStatus.soundMapVersion,
+    project.id,
+    project.frames,
+    selectedFrame?.id,
+    selectedFrame?.role,
+    selectedFrame?.pitchInput,
+    selectedFrame?.source.sound,
+    selectedFrame?.source.bank,
+    selectedFrame?.params.sound,
+    selectedFrame?.params.bank,
+    selectedFrame?.lanes,
+  ]);
 
   // Clear Trial cleanly if its target cell disappears or becomes non-empty in project
   useEffect(() => {
@@ -1117,25 +1192,24 @@ export const App: React.FC = () => {
     (mapping: PerformInputMapping, code: string) => {
       if (!selectedFrame) return;
 
-      setActivePerformCodes((prev) => {
-        if (prev.has(code)) return prev;
-        const next = new Set(prev);
-        next.add(code);
-        return next;
-      });
-
       if (mapping.kind === 'pad') {
         if (selectedFrame.role === 'sampler') {
           const sliceCount = Math.max(1, Math.round(selectedFrame.sampler?.sliceCount ?? 16));
           const bankOffset = sliceCount > 16 ? performSliceBankRef.current * 16 : 0;
           const sliceIdx = bankOffset + mapping.padIndex;
           if (sliceIdx >= sliceCount) return;
-          emitPerformHit('pad', mapping.padIndex, code);
           void auditionFrame(selectedFrame, {
             sliceIndex: sliceIdx,
             sliceCount,
             velocity: mapping.velocity,
           });
+          setActivePerformCodes((prev) => {
+            if (prev.has(code)) return prev;
+            const next = new Set(prev);
+            next.add(code);
+            return next;
+          });
+          emitPerformHit('pad', mapping.padIndex, code);
           recordPerformHit(
             {
               notes: [String(sliceIdx)],
@@ -1147,12 +1221,18 @@ export const App: React.FC = () => {
         }
         const slot = resolvePerformDrumPad(selectedFrame, mapping.padIndex);
         if (!slot.sound) return;
-        emitPerformHit('pad', mapping.padIndex, code);
         void auditionFrame(selectedFrame, {
           sound: slot.sound,
           lane: slot.lane,
           velocity: mapping.velocity,
         });
+        setActivePerformCodes((prev) => {
+          if (prev.has(code)) return prev;
+          const next = new Set(prev);
+          next.add(code);
+          return next;
+        });
+        emitPerformHit('pad', mapping.padIndex, code);
         recordPerformHit({
           notes: [slot.sound],
           velocity: mapping.velocity,
@@ -1164,8 +1244,14 @@ export const App: React.FC = () => {
 
       if (mapping.kind === 'note') {
         const noteName = midiNoteToStrudelName(mapping.note);
-        emitPerformHit('note', mapping.note, code);
         startAudibleVoice(code, selectedFrame, noteName, mapping.velocity);
+        setActivePerformCodes((prev) => {
+          if (prev.has(code)) return prev;
+          const next = new Set(prev);
+          next.add(code);
+          return next;
+        });
+        emitPerformHit('note', mapping.note, code);
         const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
         const recToken =
           selectedFrame.pitchInput === 'degrees'
@@ -1190,8 +1276,14 @@ export const App: React.FC = () => {
           effKey.scale,
           performOctave,
         );
-        emitPerformHit('degree', mapping.degree, code);
         startAudibleVoice(code, selectedFrame, note, mapping.velocity);
+        setActivePerformCodes((prev) => {
+          if (prev.has(code)) return prev;
+          const next = new Set(prev);
+          next.add(code);
+          return next;
+        });
+        emitPerformHit('degree', mapping.degree, code);
         const recToken =
           selectedFrame.pitchInput === 'degrees' ? String(mapping.degree) : note;
         recordPerformHit({ notes: [recToken], velocity: mapping.velocity }, code);
@@ -1210,8 +1302,14 @@ export const App: React.FC = () => {
           mapping.add7th,
           mapping.inversion,
         );
-        emitPerformHit('chord', mapping.chordIndex, code);
         startAudibleChord(code, selectedFrame, notes, mapping.velocity);
+        setActivePerformCodes((prev) => {
+          if (prev.has(code)) return prev;
+          const next = new Set(prev);
+          next.add(code);
+          return next;
+        });
+        emitPerformHit('chord', mapping.chordIndex, code);
         recordPerformHit({ notes, velocity: mapping.velocity }, code);
       }
     },
@@ -1229,13 +1327,13 @@ export const App: React.FC = () => {
 
   const handlePerformInstrumentKeyUp = useCallback(
     (code: string) => {
+      releaseAudibleVoices(code);
       setActivePerformCodes((prev) => {
         if (!prev.has(code)) return prev;
         const next = new Set(prev);
         next.delete(code);
         return next;
       });
-      releaseAudibleVoices(code);
       releaseHeldNote(code, performance.now());
     },
     [releaseAudibleVoices, releaseHeldNote],
@@ -1261,24 +1359,23 @@ export const App: React.FC = () => {
           return;
         }
 
-        setActivePerformCodes((prev) => {
-          if (prev.has(visualKey)) return prev;
-          const next = new Set(prev);
-          next.add(visualKey);
-          return next;
-        });
-
         if (selectedFrame.role === 'sampler') {
           const sliceCount = Math.max(1, Math.round(selectedFrame.sampler?.sliceCount ?? 16));
           const bankOffset = sliceCount > 16 ? performSliceBankRef.current * 16 : 0;
           const sliceIdx = bankOffset + padIdx;
           if (sliceIdx >= sliceCount) return;
-          emitPerformHit('pad', padIdx);
           void auditionFrame(selectedFrame, {
             sliceIndex: sliceIdx,
             sliceCount,
             velocity: event.velocity,
           });
+          setActivePerformCodes((prev) => {
+            if (prev.has(visualKey)) return prev;
+            const next = new Set(prev);
+            next.add(visualKey);
+            return next;
+          });
+          emitPerformHit('pad', padIdx);
           recordPerformHit(
             {
               notes: [String(sliceIdx)],
@@ -1292,12 +1389,18 @@ export const App: React.FC = () => {
 
         const slot = resolvePerformDrumPad(selectedFrame, padIdx);
         if (!slot.sound) return;
-        emitPerformHit('pad', padIdx);
         void auditionFrame(selectedFrame, {
           sound: slot.sound,
           lane: slot.lane,
           velocity: event.velocity,
         });
+        setActivePerformCodes((prev) => {
+          if (prev.has(visualKey)) return prev;
+          const next = new Set(prev);
+          next.add(visualKey);
+          return next;
+        });
+        emitPerformHit('pad', padIdx);
         recordPerformHit(
           {
             notes: [slot.sound],
@@ -1317,27 +1420,26 @@ export const App: React.FC = () => {
         const holdKey = `midi:${visualKey}`;
 
         if (event.kind === 'off') {
+          releaseAudibleVoices(holdKey);
           setActivePerformCodes((prev) => {
             if (!prev.has(visualKey)) return prev;
             const next = new Set(prev);
             next.delete(visualKey);
             return next;
           });
-          releaseAudibleVoices(holdKey);
           releaseHeldNote(holdKey, event.timestamp);
           return;
         }
 
+        const noteName = midiNoteToStrudelName(midi);
+        startAudibleVoice(holdKey, selectedFrame, noteName, event.velocity);
         setActivePerformCodes((prev) => {
           if (prev.has(visualKey)) return prev;
           const next = new Set(prev);
           next.add(visualKey);
           return next;
         });
-
-        const noteName = midiNoteToStrudelName(midi);
         emitPerformHit('note', midi);
-        startAudibleVoice(holdKey, selectedFrame, noteName, event.velocity);
         const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
         const recToken =
           selectedFrame.pitchInput === 'degrees'
@@ -1374,27 +1476,28 @@ export const App: React.FC = () => {
   const handlePerformSustainEventRef = useRef(handlePerformSustainEvent);
   handlePerformSustainEventRef.current = handlePerformSustainEvent;
 
-  // Always-on global MIDI routing: play the selected track from anywhere in TinyDAW
+  // Always-on global MIDI routing: play the selected track from anywhere in TinyDAW (audio-first)
   useEffect(() => {
     return midiInputManager.subscribeMessages((msg: ParsedMidiMessage) => {
       if (modalOpenRef.current) return;
+      if (msg.kind === 'sustain') {
+        handlePerformSustainEventRef.current(msg);
+      } else {
+        const frame = selectedFrameRef.current;
+        if (frame) {
+          const noteEvt = mapMidiNoteToNoteEvent(msg, frame.role);
+          if (noteEvt) {
+            handlePerformMidiNoteEventRef.current(noteEvt);
+          }
+        }
+      }
       if (msg.kind === 'sustain' || msg.kind === 'on') {
-        setMidiPulse(true);
+        setMidiPulse((prev) => (prev ? prev : true));
         if (midiPulseTimerRef.current !== null) clearTimeout(midiPulseTimerRef.current);
         midiPulseTimerRef.current = setTimeout(() => {
           midiPulseTimerRef.current = null;
           setMidiPulse(false);
         }, 160);
-      }
-      if (msg.kind === 'sustain') {
-        handlePerformSustainEventRef.current(msg);
-        return;
-      }
-      const frame = selectedFrameRef.current;
-      if (!frame) return;
-      const noteEvt = mapMidiNoteToNoteEvent(msg, frame.role);
-      if (noteEvt) {
-        handlePerformMidiNoteEventRef.current(noteEvt);
       }
     });
   }, []);

@@ -110,8 +110,22 @@ class StrudelRuntimeService {
   private liveGateRegistered = false;
   private liveVoices = new Map<
     string,
-    { gainNode: GainNode; ctx: AudioContext; releaseSec: number }
+    {
+      gainNode: GainNode;
+      ctx: AudioContext;
+      releaseSec: number;
+      stopSources?: (when: number) => void;
+    }
   >();
+  private pendingLiveVoices = new Set<string>();
+
+  // Synchronous Liveplay Sample & Procedural Noise Caches (0-await MIDI trigger path)
+  private rawSampleBytes = new Map<string, Promise<ArrayBuffer | null>>();
+  private decodedSamples = new Map<string, { ctx: AudioContext; buffer: AudioBuffer }>();
+  private decodingSamples = new Map<string, Promise<AudioBuffer | null>>();
+  private noiseBuffers = new Map<string, { ctx: AudioContext; buffer: AudioBuffer }>();
+  private waveshaperCurves = new Map<number, Float32Array<ArrayBuffer>>();
+  private audioLockedListeners = new Set<() => void>();
 
   // Throttled live evaluation (50ms leading + trailing) + deduplication
   private pendingCode: string | null = null;
@@ -183,9 +197,29 @@ class StrudelRuntimeService {
     this.listeners.forEach((fn) => fn(snap));
   }
 
+  public subscribeAudioLocked(fn: () => void): () => void {
+    this.audioLockedListeners.add(fn);
+    return () => {
+      this.audioLockedListeners.delete(fn);
+    };
+  }
+
+  private emitAudioLocked(): void {
+    this.audioLockedListeners.forEach((fn) => fn());
+  }
+
   private installMasterTap(ctx: AudioContext): void {
+    let ctrl = getSuperdoughAudioController();
+    // Guard against stale module singleton controller after Vite HMR or context recreation
+    if (ctrl && ctrl.audioContext && ctrl.audioContext !== ctx) {
+      setSuperdoughAudioController(null);
+      this.tapInstalled = false;
+      this.masterTrimNode = null;
+      this.analyser = null;
+      this.recDest = null;
+      ctrl = getSuperdoughAudioController();
+    }
     if (this.tapInstalled) return;
-    const ctrl = getSuperdoughAudioController();
     const destGain = ctrl?.output?.destinationGain;
     if (!destGain) return;
 
@@ -263,83 +297,95 @@ class StrudelRuntimeService {
     }
   }
 
-  public unlockAudio(): void {
-    if (this.audioCtx && this.audioCtx.state === 'suspended') {
-      void this.audioCtx.resume().catch(() => {});
-      return;
-    }
-    if (!this.repl && !this.initPromise) {
-      void this.ensureInitialized().catch(() => {});
-    }
-  }
-
-  public async ensureInitialized(): Promise<StrudelRepl> {
-    if (this.repl && this.audioCtx && this.audioCtx.state !== 'closed') {
-      if (this.audioCtx.state === 'suspended') {
-        await this.audioCtx.resume().catch(() => {});
-      }
+  /**
+   * Atomically creates and wires the single shared AudioContext, Strudel REPL initPromise,
+   * and master limiter/analyser tap synchronously (before any `await`).
+   * Prevents concurrent first-gesture/MIDI calls from creating two AudioContexts where
+   * Strudel's `setAudioContext(ctx2)` closes `ctx1` and orphans SuperdoughAudioController.
+   */
+  private ensureAudioGraphSync(): AudioContext | null {
+    if (this.audioCtx && this.audioCtx.state !== 'closed' && this.initPromise) {
       this.installMasterTap(this.audioCtx);
-      return this.repl;
+      return this.audioCtx;
     }
 
-    // Recover cleanly if a previous AudioContext was closed
-    if (this.audioCtx && this.audioCtx.state === 'closed') {
-      this.repl = null;
-      this.initPromise = null;
-      this.tapInstalled = false;
-      this.masterTrimNode = null;
-      this.analyser = null;
-      this.recDest = null;
-      this.liveVoices.clear();
-      setSuperdoughAudioController(null);
+    if (typeof AudioContext === 'undefined') {
+      return null;
     }
 
-    if (this.initPromise) {
-      return this.initPromise;
-    }
+    // Cleanly reset any closed or orphaned previous state (including Vite HMR singletons)
+    this.repl = null;
+    this.initPromise = null;
+    this.tapInstalled = false;
+    this.masterTrimNode = null;
+    this.analyser = null;
+    this.recDest = null;
+    this.liveVoices.clear();
+    this.pendingLiveVoices.clear();
+    this.decodingSamples.clear();
+    setSuperdoughAudioController(null);
 
     if (this.sampleStatus === 'idle') {
       this.sampleStatus = 'loading';
       this.emit();
     }
 
-    // Use interactive latencyHint for snappy liveplay MIDI/keyboard response
-    // and pass explicitly to initStrudel({ audioContext }) to avoid @strudel/web@1.4.0's
-    // self-closing AudioContext bug.
     this.registerLiveGateEffect();
     const ctx = this.createAudioContext();
     this.audioCtx = ctx;
+
+    // Never `await ctx.resume()` here: without a user gesture (e.g. Web MIDI input first),
+    // Chromium leaves `resume()` pending forever, which previously wedged initialization
+    // and opened a re-entrancy window creating a second AudioContext.
     if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {});
+      void ctx.resume().catch(() => {});
     }
 
-    this.initPromise = initStrudel({
+    // Synchronously invoke initStrudel so webaudioRepl binds `setAudioContext(ctx)` immediately
+    // and `this.initPromise` is non-null before returning to any concurrent caller.
+    const rawInit = initStrudel({
       audioContext: ctx,
       latency: 0.2,
       prebake: async () => {
         if (ctx.state === 'suspended') {
-          await ctx.resume().catch(() => {});
+          void ctx.resume().catch(() => {});
         }
-        // Flush initStrudel's one-time mousedown listener so it doesn't later call initAudio(undefined)
         try {
-          document.dispatchEvent(new MouseEvent('mousedown'));
+          if (typeof document !== 'undefined') {
+            document.dispatchEvent(new MouseEvent('mousedown'));
+          }
         } catch {
           // ignore
         }
         await initAudio({ maxPolyphony: 64, multiChannelOrbits: false }).catch(() => {});
         this.installMasterTap(ctx);
-
         await this.preloadSampleManifests();
       },
-    })
+    });
+
+    // Flush initStrudel's mousedown listener and wire master tap synchronously right away
+    try {
+      if (typeof document !== 'undefined') {
+        document.dispatchEvent(new MouseEvent('mousedown'));
+      }
+    } catch {
+      // ignore
+    }
+    this.installMasterTap(ctx);
+    this.decodeQueuedRawSamples(ctx);
+
+    this.initPromise = Promise.resolve(rawInit)
       .then((repl) => {
         this.repl = repl;
         this.installMasterTap(ctx);
+        this.decodeQueuedRawSamples(ctx);
         this.emit();
         return repl;
       })
       .catch((err) => {
-        this.initPromise = null;
+        if (this.audioCtx === ctx) {
+          this.initPromise = null;
+        }
         if (this.sampleStatus !== 'ready') {
           this.sampleStatus = 'offline-synths-only';
         }
@@ -348,6 +394,40 @@ class StrudelRuntimeService {
         throw err;
       });
 
+    return ctx;
+  }
+
+  /**
+   * Called from user-gesture events (pointerdown / keydown / Connect MIDI) to resume
+   * a suspended AudioContext or initialize the audio graph synchronously inside the gesture.
+   */
+  public unlockAudio(): void {
+    const ctx = this.ensureAudioGraphSync();
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+  }
+
+  /**
+   * Lightweight helper for global gesture listeners: resumes an already-created
+   * suspended AudioContext without forcing initialization if idle.
+   */
+  public resumeIfSuspended(): boolean {
+    if (!this.audioCtx || this.audioCtx.state === 'closed') return false;
+    if (this.audioCtx.state === 'suspended') {
+      void this.audioCtx.resume().catch(() => {});
+    }
+    return this.audioCtx.state === 'running';
+  }
+
+  public async ensureInitialized(): Promise<StrudelRepl> {
+    const ctx = this.ensureAudioGraphSync();
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+    if (!this.initPromise) {
+      throw new Error('WebAudio AudioContext is unavailable in this environment');
+    }
     return this.initPromise;
   }
 
@@ -438,17 +518,15 @@ class StrudelRuntimeService {
 
   public async audition(params: Record<string, unknown>, durationSec = 0.35): Promise<void> {
     try {
-      // Fast synchronous path when already initialized & running for crisp liveplay latency
-      if (this.repl && this.audioCtx && this.audioCtx.state === 'running') {
-        await superdough(params, this.audioCtx.currentTime + 0.006, durationSec);
+      if (this.triggerImmediateVoice(params, durationSec)) {
         return;
       }
       await this.ensureInitialized();
       const ctx = this.audioCtx || getAudioContext();
       if (ctx.state === 'suspended') {
-        await ctx.resume();
+        void ctx.resume().catch(() => {});
       }
-      await superdough(params, ctx.currentTime + 0.012, durationSec);
+      await superdough({ ...params }, ctx.currentTime + 0.035, durationSec);
     } catch (err) {
       if (import.meta.env?.DEV) {
         console.warn('[TinyDAW audition]', err, params);
@@ -462,21 +540,20 @@ class StrudelRuntimeService {
     maxDurationSec = 8,
   ): Promise<void> {
     try {
-      if (this.liveVoices.has(voiceId)) {
+      if (this.liveVoices.has(voiceId) || this.pendingLiveVoices.has(voiceId)) {
         this.releaseLiveVoice(voiceId, 0.015);
+      }
+      if (this.triggerImmediateVoice(params, maxDurationSec, voiceId)) {
+        return;
       }
       this.registerLiveGateEffect();
       const payload = { ...params, liveGate: voiceId };
-      if (this.repl && this.audioCtx && this.audioCtx.state === 'running') {
-        await superdough(payload, this.audioCtx.currentTime + 0.006, maxDurationSec);
-        return;
-      }
       await this.ensureInitialized();
       const ctx = this.audioCtx || getAudioContext();
       if (ctx.state === 'suspended') {
-        await ctx.resume();
+        void ctx.resume().catch(() => {});
       }
-      await superdough(payload, ctx.currentTime + 0.012, maxDurationSec);
+      await superdough(payload, ctx.currentTime + 0.035, maxDurationSec);
     } catch (err) {
       if (import.meta.env?.DEV) {
         console.warn('[TinyDAW live voice]', err, params);
@@ -485,10 +562,11 @@ class StrudelRuntimeService {
   }
 
   public releaseLiveVoice(voiceId: string, releaseOverrideSec?: number): void {
+    this.pendingLiveVoices.delete(voiceId);
     const entry = this.liveVoices.get(voiceId);
     if (!entry) return;
     this.liveVoices.delete(voiceId);
-    const { gainNode, ctx, releaseSec } = entry;
+    const { gainNode, ctx, releaseSec, stopSources } = entry;
     const rel =
       typeof releaseOverrideSec === 'number' && Number.isFinite(releaseOverrideSec)
         ? Math.max(0.01, releaseOverrideSec)
@@ -500,17 +578,804 @@ class StrudelRuntimeService {
       param.setValueAtTime(Math.max(0.0001, param.value), now);
       param.setTargetAtTime(0.0001, now, Math.max(0.012, rel / 3.5));
       param.setValueAtTime(0, now + rel + 0.05);
+      stopSources?.(now + rel + 0.08);
     } catch {
       // Ignore if AudioContext closed during release
     }
   }
 
   public releaseAllLiveVoices(): void {
+    this.pendingLiveVoices.clear();
     if (this.liveVoices.size === 0) return;
     const keys = Array.from(this.liveVoices.keys());
     for (const key of keys) {
       this.releaseLiveVoice(key, 0.04);
     }
+  }
+
+  /**
+   * Eagerly pre-fetches and (when an AudioContext exists) pre-decodes sample `.wav` buffers
+   * for active drum kits and selected sample instruments so live MIDI/pad hits fire with 0 network wait.
+   */
+  public warmSamples(
+    requests: ReadonlyArray<{ sound: string; bank?: string; note?: string; variant?: number }>,
+  ): void {
+    const urls = new Set<string>();
+    for (const req of requests) {
+      const target = this.resolveSampleTarget({
+        s: req.sound,
+        bank: req.bank,
+        note: req.note,
+        n: req.variant,
+      });
+      if (target) {
+        urls.add(target.url);
+      }
+    }
+    const ctx = this.audioCtx && this.audioCtx.state !== 'closed' ? this.audioCtx : null;
+    for (const url of urls) {
+      if (ctx && typeof ctx.decodeAudioData === 'function') {
+        void this.decodeSample(url, ctx);
+      } else {
+        void this.fetchRawSample(url);
+      }
+    }
+  }
+
+  private hasUserActivation(): boolean {
+    if (typeof navigator === 'undefined') return true;
+    const ua = (
+      navigator as Navigator & {
+        userActivation?: { isActive?: boolean; hasBeenActive?: boolean };
+      }
+    ).userActivation;
+    if (!ua) return true;
+    return Boolean(ua.isActive || ua.hasBeenActive);
+  }
+
+  private parseNoteToMidi(noteVal: unknown, fallbackOctave = 3): number | null {
+    if (typeof noteVal === 'number' && Number.isFinite(noteVal)) {
+      return noteVal;
+    }
+    if (typeof noteVal !== 'string') return null;
+    const m = /^([a-gA-G])([#bsf]*)(-?\d+)?$/.exec(noteVal.trim());
+    if (!m) return null;
+    const chromaMap: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+    const chroma = chromaMap[m[1].toLowerCase()];
+    if (chroma === undefined) return null;
+    let offset = 0;
+    for (const ch of m[2] || '') {
+      if (ch === '#' || ch === 's') offset += 1;
+      else if (ch === 'b' || ch === 'f') offset -= 1;
+    }
+    const oct = m[3] !== undefined && m[3] !== '' ? Number(m[3]) : fallbackOctave;
+    return (oct + 1) * 12 + chroma + offset;
+  }
+
+  private midiToFreq(midi: number): number {
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  private resolveSampleTarget(
+    params: Record<string, unknown>,
+  ): { url: string; playbackRate: number } | null {
+    const rawS = typeof params.s === 'string' ? params.s.trim() : '';
+    if (!rawS || isBuiltInSynthSound(rawS)) return null;
+    const rawBank = typeof params.bank === 'string' ? params.bank.trim() : '';
+    const map = getLiveSoundMapSnapshot();
+    const mapEntries = Object.entries(map);
+    if (mapEntries.length === 0) return null;
+
+    const candidates = rawBank ? [`${rawBank}_${rawS}`, rawS] : [rawS];
+    let found: unknown = undefined;
+    for (const cand of candidates) {
+      if (cand in map) {
+        found = map[cand];
+        break;
+      }
+      const lower = cand.toLowerCase();
+      const ci = mapEntries.find(([k]) => k.toLowerCase() === lower);
+      if (ci) {
+        found = ci[1];
+        break;
+      }
+    }
+    if (!found) return null;
+
+    let rawSamples: unknown = undefined;
+    if (Array.isArray(found)) {
+      rawSamples = found;
+    } else if (typeof found === 'object') {
+      const obj = found as { data?: { type?: unknown; samples?: unknown }; samples?: unknown };
+      const entryType = obj.data?.type;
+      if (entryType === 'synth' || entryType === 'wavetable' || entryType === 'input') {
+        return null;
+      }
+      rawSamples = obj.data?.samples ?? obj.samples;
+    }
+    if (!rawSamples) return null;
+
+    const nVal =
+      typeof params.n === 'number' && Number.isFinite(params.n) ? Math.round(params.n) : 0;
+    const hasExplicitNote = params.note !== undefined && params.note !== null && params.note !== '';
+    const midi = this.parseNoteToMidi(params.note) ?? 36;
+    let url: string | undefined;
+    let transpose = 0;
+
+    if (Array.isArray(rawSamples)) {
+      const arr = rawSamples.filter((v): v is string => typeof v === 'string' && v.length > 0);
+      if (arr.length === 0) return null;
+      const idx = ((nVal % arr.length) + arr.length) % arr.length;
+      url = arr[idx];
+      transpose = hasExplicitNote ? midi - 36 : 0;
+    } else if (typeof rawSamples === 'object') {
+      let bestMidi: number | null = null;
+      let bestArr: string[] | null = null;
+      for (const [noteKey, val] of Object.entries(rawSamples as Record<string, unknown>)) {
+        if (noteKey.startsWith('_')) continue;
+        const keyMidi = this.parseNoteToMidi(noteKey);
+        if (keyMidi === null) continue;
+        const arr =
+          typeof val === 'string'
+            ? [val]
+            : Array.isArray(val)
+              ? val.filter((v): v is string => typeof v === 'string' && v.length > 0)
+              : [];
+        if (arr.length === 0) continue;
+        if (bestMidi === null || Math.abs(keyMidi - midi) < Math.abs(bestMidi - midi)) {
+          bestMidi = keyMidi;
+          bestArr = arr;
+        }
+      }
+      if (bestMidi === null || !bestArr) return null;
+      const idx = ((nVal % bestArr.length) + bestArr.length) % bestArr.length;
+      url = bestArr[idx];
+      transpose = midi - bestMidi;
+    }
+
+    if (!url) return null;
+    const rawSpeed =
+      typeof params.speed === 'number' && Number.isFinite(params.speed) ? params.speed : 1;
+    if (rawSpeed === 0) return null;
+    const playbackRate = Math.max(
+      0.05,
+      Math.min(16, Math.abs(rawSpeed) * Math.pow(2, transpose / 12)),
+    );
+    return { url: url.replace(/#/g, '%23'), playbackRate };
+  }
+
+  private fetchRawSample(url: string): Promise<ArrayBuffer | null> {
+    const existing = this.rawSampleBytes.get(url);
+    if (existing) return existing;
+    if (typeof fetch !== 'function') return Promise.resolve(null);
+
+    const promise = fetch(url)
+      .then((res) => {
+        if (!res.ok) {
+          this.rawSampleBytes.delete(url);
+          return null;
+        }
+        return res.arrayBuffer();
+      })
+      .catch(() => {
+        this.rawSampleBytes.delete(url);
+        return null;
+      });
+    this.rawSampleBytes.set(url, promise);
+    return promise;
+  }
+
+  private decodeSample(url: string, ctx: AudioContext): Promise<AudioBuffer | null> {
+    const cached = this.decodedSamples.get(url);
+    if (cached && cached.ctx === ctx) {
+      return Promise.resolve(cached.buffer);
+    }
+    if (typeof ctx.decodeAudioData !== 'function') {
+      return Promise.resolve(null);
+    }
+    const inflight = this.decodingSamples.get(url);
+    if (inflight) return inflight;
+
+    const promise = this.fetchRawSample(url)
+      .then(async (bytes) => {
+        if (!bytes || ctx.state === 'closed') return null;
+        const decoded = await ctx.decodeAudioData(bytes.slice(0));
+        this.decodedSamples.set(url, { ctx, buffer: decoded });
+        return decoded;
+      })
+      .catch(() => null)
+      .finally(() => {
+        this.decodingSamples.delete(url);
+      });
+
+    this.decodingSamples.set(url, promise);
+    return promise;
+  }
+
+  private decodeQueuedRawSamples(ctx: AudioContext): void {
+    if (typeof ctx.decodeAudioData !== 'function') return;
+    for (const url of this.rawSampleBytes.keys()) {
+      const cached = this.decodedSamples.get(url);
+      if (!cached || cached.ctx !== ctx) {
+        void this.decodeSample(url, ctx);
+      }
+    }
+  }
+
+  private getWaveshaperCurve(amount: number): Float32Array<ArrayBuffer> {
+    const drive = Math.max(0.1, Math.min(20, Math.round(amount * 20) / 20));
+    const cached = this.waveshaperCurves.get(drive);
+    if (cached) return cached;
+    const samplesCount = 257;
+    const curve = new Float32Array(new ArrayBuffer(samplesCount * 4));
+    const k = 1 + drive * 6;
+    const norm = Math.tanh(k) || 1;
+    for (let i = 0; i < samplesCount; i += 1) {
+      const x = (i * 2) / (samplesCount - 1) - 1;
+      curve[i] = Math.tanh(k * x) / norm;
+    }
+    this.waveshaperCurves.set(drive, curve);
+    return curve;
+  }
+
+  private getNoiseBufferSync(ctx: AudioContext, kind: string): AudioBuffer | null {
+    const key = kind.toLowerCase();
+    const cached = this.noiseBuffers.get(key);
+    if (cached && cached.ctx === ctx) return cached.buffer;
+    if (typeof ctx.createBuffer !== 'function') return null;
+
+    const sampleRate = ctx.sampleRate || 44100;
+    const length = Math.round(sampleRate * 2);
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    if (key === 'pink') {
+      let b0 = 0;
+      let b1 = 0;
+      let b2 = 0;
+      for (let i = 0; i < length; i += 1) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99765 * b0 + white * 0.099046;
+        b1 = 0.963 * b1 + white * 0.2965164;
+        b2 = 0.57 * b2 + white * 1.0526913;
+        data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.18;
+      }
+    } else if (key === 'brown') {
+      let last = 0;
+      for (let i = 0; i < length; i += 1) {
+        const white = Math.random() * 2 - 1;
+        last = (last + 0.02 * white) / 1.02;
+        data[i] = last * 3.2;
+      }
+    } else if (key === 'crackle') {
+      for (let i = 0; i < length; i += 1) {
+        data[i] = Math.random() < 0.015 ? (Math.random() * 2 - 1) * 0.85 : 0;
+      }
+    } else {
+      for (let i = 0; i < length; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * 0.55;
+      }
+    }
+
+    this.noiseBuffers.set(key, { ctx, buffer });
+    return buffer;
+  }
+
+  private connectToOrbitOutput(
+    ctx: AudioContext,
+    node: AudioNode,
+    params: Record<string, unknown>,
+    startAt: number,
+  ): void {
+    const ctrl = getSuperdoughAudioController();
+    const orbitNum =
+      typeof params.orbit === 'number' && Number.isFinite(params.orbit)
+        ? Math.max(1, Math.round(params.orbit))
+        : 1;
+    const orbitBus =
+      ctrl && (!ctrl.audioContext || ctrl.audioContext === ctx) && typeof ctrl.getOrbit === 'function'
+        ? ctrl.getOrbit(orbitNum)
+        : null;
+
+    if (orbitBus && typeof orbitBus.connectToOutput === 'function') {
+      const delay = typeof params.delay === 'number' && Number.isFinite(params.delay) ? params.delay : 0;
+      const delaytime =
+        typeof params.delaytime === 'number' && Number.isFinite(params.delaytime)
+          ? params.delaytime
+          : 0.1875;
+      const delayfeedback =
+        typeof params.delayfeedback === 'number' && Number.isFinite(params.delayfeedback)
+          ? params.delayfeedback
+          : 0.4;
+      if (delay > 0.005 && delaytime > 0 && delayfeedback > 0) {
+        try {
+          orbitBus.getDelay?.(delaytime, delayfeedback, startAt);
+          orbitBus.sendDelay?.(node, delay * delay);
+        } catch {
+          // Ignore if delay worklet is still booting
+        }
+      }
+
+      const room = typeof params.room === 'number' && Number.isFinite(params.room) ? params.room : 0;
+      const roomsize =
+        typeof params.roomsize === 'number' && Number.isFinite(params.roomsize)
+          ? params.roomsize
+          : 2.0;
+      if (room > 0.005) {
+        try {
+          orbitBus.getReverb?.(roomsize);
+          orbitBus.sendReverb?.(node, room);
+        } catch {
+          // Ignore if reverb convolver is still booting
+        }
+      }
+
+      orbitBus.connectToOutput(node);
+      return;
+    }
+
+    node.connect(this.masterTrimNode ?? ctx.destination);
+  }
+
+  private buildVoiceStripSync(
+    ctx: AudioContext,
+    sourceOut: AudioNode,
+    params: Record<string, unknown>,
+    startAt: number,
+    holdDur: number,
+    isUntouchedOneShotSample: boolean,
+    voiceId?: string,
+    stopSources?: (when: number) => void,
+  ): number {
+    let cursor: AudioNode = sourceOut;
+
+    const cutoff =
+      typeof params.cutoff === 'number' && Number.isFinite(params.cutoff) ? params.cutoff : 20000;
+    const lpenv =
+      typeof params.lpenv === 'number' && Number.isFinite(params.lpenv) ? params.lpenv : 0;
+    if ((cutoff < 19800 || Math.abs(lpenv) > 0.01) && typeof ctx.createBiquadFilter === 'function') {
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      const baseCut = Math.max(20, Math.min(20000, cutoff));
+      const res =
+        typeof params.resonance === 'number' && Number.isFinite(params.resonance)
+          ? Math.max(0.5, Math.min(25, params.resonance))
+          : 1;
+      lpf.Q.setValueAtTime(res, startAt);
+      if (Math.abs(lpenv) > 0.01) {
+        const peakCut = Math.max(20, Math.min(20000, baseCut * Math.pow(2, lpenv)));
+        const lpa =
+          typeof params.lpattack === 'number' && Number.isFinite(params.lpattack)
+            ? Math.max(0.002, params.lpattack)
+            : 0.01;
+        const lpd =
+          typeof params.lpdecay === 'number' && Number.isFinite(params.lpdecay)
+            ? Math.max(0.01, params.lpdecay)
+            : 0.2;
+        lpf.frequency.setValueAtTime(baseCut, startAt);
+        lpf.frequency.exponentialRampToValueAtTime(peakCut, startAt + lpa);
+        lpf.frequency.exponentialRampToValueAtTime(baseCut, startAt + lpa + lpd);
+      } else {
+        lpf.frequency.setValueAtTime(baseCut, startAt);
+      }
+      cursor.connect(lpf);
+      cursor = lpf;
+    }
+
+    const hcutoff =
+      typeof params.hcutoff === 'number' && Number.isFinite(params.hcutoff) ? params.hcutoff : 20;
+    if (hcutoff > 25 && typeof ctx.createBiquadFilter === 'function') {
+      const hpf = ctx.createBiquadFilter();
+      hpf.type = 'highpass';
+      hpf.frequency.setValueAtTime(Math.max(20, Math.min(18000, hcutoff)), startAt);
+      const hres =
+        typeof params.hresonance === 'number' && Number.isFinite(params.hresonance)
+          ? Math.max(0.5, Math.min(25, params.hresonance))
+          : 1;
+      hpf.Q.setValueAtTime(hres, startAt);
+      cursor.connect(hpf);
+      cursor = hpf;
+    }
+
+    const bandf =
+      typeof params.bandf === 'number' && Number.isFinite(params.bandf) ? params.bandf : 0;
+    if (bandf > 20 && typeof ctx.createBiquadFilter === 'function') {
+      const bpf = ctx.createBiquadFilter();
+      bpf.type = 'bandpass';
+      bpf.frequency.setValueAtTime(Math.max(20, Math.min(18000, bandf)), startAt);
+      bpf.Q.setValueAtTime(2.0, startAt);
+      cursor.connect(bpf);
+      cursor = bpf;
+    }
+
+    const shape = typeof params.shape === 'number' && Number.isFinite(params.shape) ? params.shape : 0;
+    const distort =
+      typeof params.distort === 'number' && Number.isFinite(params.distort) ? params.distort : 0;
+    if ((shape > 0.005 || distort > 0.005) && typeof ctx.createWaveShaper === 'function') {
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = this.getWaveshaperCurve(shape * 2 + distort);
+      shaper.oversample = '2x';
+      cursor.connect(shaper);
+      cursor = shaper;
+    }
+
+    const pan = typeof params.pan === 'number' && Number.isFinite(params.pan) ? params.pan : 0.5;
+    if (Math.abs(pan - 0.5) > 0.005 && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan * 2 - 1)), startAt);
+      cursor.connect(panner);
+      cursor = panner;
+    }
+
+    const rawGain =
+      typeof params.gain === 'number' && Number.isFinite(params.gain)
+        ? Math.max(0, Math.min(1.5, params.gain))
+        : 0.75;
+    // Match superdough's quadratic gain curve (`gain * gain`) so liveplay matches loop level
+    const peakGain = Math.max(0.0001, rawGain * rawGain);
+
+    const attack = isUntouchedOneShotSample
+      ? 0.001
+      : typeof params.attack === 'number' && Number.isFinite(params.attack)
+        ? Math.max(0.001, params.attack)
+        : 0.005;
+    const decay = isUntouchedOneShotSample
+      ? 0.01
+      : typeof params.decay === 'number' && Number.isFinite(params.decay)
+        ? Math.max(0.005, params.decay)
+        : 0.25;
+    const sustain = isUntouchedOneShotSample
+      ? 1
+      : typeof params.sustain === 'number' && Number.isFinite(params.sustain)
+        ? Math.max(0, Math.min(1, params.sustain))
+        : 0.6;
+    const release = isUntouchedOneShotSample
+      ? 0.02
+      : typeof params.release === 'number' && Number.isFinite(params.release)
+        ? Math.max(0.01, Math.min(4, params.release))
+        : 0.15;
+
+    const amp = ctx.createGain();
+    const holdEnd = startAt + Math.max(0.02, holdDur);
+    const sustainGain = Math.max(0.0001, peakGain * sustain);
+
+    amp.gain.setValueAtTime(0.0001, startAt);
+    if (startAt + attack >= holdEnd) {
+      amp.gain.linearRampToValueAtTime(peakGain, holdEnd);
+    } else if (startAt + attack + decay >= holdEnd) {
+      amp.gain.linearRampToValueAtTime(peakGain, startAt + attack);
+      amp.gain.linearRampToValueAtTime(sustainGain, holdEnd);
+    } else {
+      amp.gain.linearRampToValueAtTime(peakGain, startAt + attack);
+      amp.gain.linearRampToValueAtTime(sustainGain, startAt + attack + decay);
+      amp.gain.setValueAtTime(sustainGain, holdEnd);
+    }
+    amp.gain.linearRampToValueAtTime(0.0001, holdEnd + release);
+    amp.gain.setValueAtTime(0, holdEnd + release + 0.01);
+
+    cursor.connect(amp);
+    cursor = amp;
+
+    if (voiceId) {
+      const gate = ctx.createGain();
+      gate.gain.setValueAtTime(1, startAt);
+      cursor.connect(gate);
+      cursor = gate;
+      const rawRel =
+        typeof params.release === 'number' && Number.isFinite(params.release)
+          ? Math.max(0.02, Math.min(4, params.release))
+          : 0.15;
+      this.liveVoices.set(voiceId, {
+        gainNode: gate,
+        ctx,
+        releaseSec: rawRel,
+        stopSources,
+      });
+    }
+
+    this.connectToOrbitOutput(ctx, cursor, params, startAt);
+    return holdEnd + release + 0.03;
+  }
+
+  private playDecodedSampleSync(
+    ctx: AudioContext,
+    buffer: AudioBuffer,
+    playbackRate: number,
+    params: Record<string, unknown>,
+    durationSec: number,
+    voiceId?: string,
+  ): boolean {
+    if (typeof ctx.createBufferSource !== 'function') return false;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = playbackRate;
+
+    const begin =
+      typeof params.begin === 'number' && Number.isFinite(params.begin)
+        ? Math.max(0, Math.min(0.999, params.begin))
+        : 0;
+    const end =
+      typeof params.end === 'number' && Number.isFinite(params.end)
+        ? Math.max(begin + 0.001, Math.min(1, params.end))
+        : 1;
+    const isSliced = params.begin !== undefined || params.end !== undefined;
+    const bufDur = buffer.duration > 0 ? buffer.duration : durationSec;
+    const offset = begin * bufDur;
+    const slicePlayDur = ((end - begin) * bufDur) / playbackRate;
+
+    const rawAtk = typeof params.attack === 'number' ? params.attack : 0.005;
+    const rawDec = typeof params.decay === 'number' ? params.decay : 0.25;
+    const rawSus = typeof params.sustain === 'number' ? params.sustain : 0.6;
+    const rawRel = typeof params.release === 'number' ? params.release : 0.15;
+    const hasDefaultEnvelope =
+      rawAtk <= 0.008 &&
+      Math.abs(rawDec - 0.25) < 0.02 &&
+      Math.abs(rawSus - 0.6) < 0.02 &&
+      Math.abs(rawRel - 0.15) < 0.02;
+
+    const isUntouchedOneShotSample = !voiceId && !isSliced && hasDefaultEnvelope;
+    const holdDur = voiceId
+      ? Math.min(durationSec, Math.max(0.08, slicePlayDur))
+      : isSliced
+        ? Math.min(Math.max(0.05, slicePlayDur), Math.max(durationSec, slicePlayDur))
+        : Math.max(durationSec, Math.min(2.8, slicePlayDur));
+
+    const startAt = ctx.currentTime + 0.002;
+    const stopAt = this.buildVoiceStripSync(
+      ctx,
+      src,
+      params,
+      startAt,
+      holdDur,
+      isUntouchedOneShotSample,
+      voiceId,
+      (when) => {
+        try {
+          src.stop(when);
+        } catch {
+          // already stopped
+        }
+      },
+    );
+
+    src.start(startAt, offset);
+    src.stop(Math.min(stopAt, startAt + slicePlayDur + 0.04));
+    return true;
+  }
+
+  private triggerImmediateVoice(
+    params: Record<string, unknown>,
+    durationSec: number,
+    voiceId?: string,
+  ): boolean {
+    const rawS = typeof params.s === 'string' ? params.s.trim() : '';
+    if (!rawS || rawS === '~' || rawS === '-' || rawS === '_') {
+      return true;
+    }
+
+    // Vowel formant filter uses superdough's custom VowelFilter node
+    if (typeof params.vowel === 'string' && params.vowel.trim().length > 0) {
+      return false;
+    }
+
+    const ctx = this.ensureAudioGraphSync();
+    if (!ctx || typeof ctx.createGain !== 'function') {
+      return false;
+    }
+
+    if (ctx.state === 'suspended') {
+      if (!this.hasUserActivation()) {
+        this.emitAudioLocked();
+        return true;
+      }
+      void ctx.resume().catch(() => {});
+    }
+
+    const lowerS = rawS.toLowerCase();
+
+    // 1. Sample trigger path (0-await when buffer is warm; <=85ms guard when cold so late ghost hits never fire)
+    if (!isBuiltInSynthSound(lowerS)) {
+      const target = this.resolveSampleTarget(params);
+      if (target) {
+        const cached = this.decodedSamples.get(target.url);
+        if (cached && cached.ctx === ctx) {
+          return this.playDecodedSampleSync(
+            ctx,
+            cached.buffer,
+            target.playbackRate,
+            params,
+            durationSec,
+            voiceId,
+          );
+        }
+
+        const t0 = performance.now();
+        if (voiceId) {
+          this.pendingLiveVoices.add(voiceId);
+        }
+        void this.decodeSample(target.url, ctx).then((buf) => {
+          const stillWanted = !voiceId || this.pendingLiveVoices.has(voiceId);
+          if (voiceId) {
+            this.pendingLiveVoices.delete(voiceId);
+          }
+          if (!buf || !stillWanted || this.audioCtx !== ctx || ctx.state === 'closed') {
+            return;
+          }
+          // Never emit a 0.5-0.75s delayed ghost hit; if network fetch exceeded 85ms, cache silently for next hit
+          if (performance.now() - t0 > 85) {
+            return;
+          }
+          this.playDecodedSampleSync(
+            ctx,
+            buf,
+            target.playbackRate,
+            params,
+            durationSec,
+            voiceId,
+          );
+        });
+        return true;
+      }
+
+      // If sample manifests are still in flight on initial boot, avoid queueing behind initPromise for 500-750ms
+      if (this.sampleStatus === 'loading') {
+        const t0 = performance.now();
+        if (voiceId) {
+          this.pendingLiveVoices.add(voiceId);
+        }
+        void this.preloadSampleManifests().then(() => {
+          if (performance.now() - t0 > 85) {
+            if (voiceId) this.pendingLiveVoices.delete(voiceId);
+            return;
+          }
+          const resolved = this.resolveSampleTarget(params);
+          if (!resolved) {
+            if (voiceId) this.pendingLiveVoices.delete(voiceId);
+            return;
+          }
+          void this.decodeSample(resolved.url, ctx).then((buf) => {
+            const stillWanted = !voiceId || this.pendingLiveVoices.has(voiceId);
+            if (voiceId) this.pendingLiveVoices.delete(voiceId);
+            if (!buf || !stillWanted || performance.now() - t0 > 85) return;
+            this.playDecodedSampleSync(
+              ctx,
+              buf,
+              resolved.playbackRate,
+              params,
+              durationSec,
+              voiceId,
+            );
+          });
+        });
+        return true;
+      }
+
+      return false;
+    }
+
+    // 2. Built-in procedural noise path
+    if (lowerS === 'white' || lowerS === 'pink' || lowerS === 'brown' || lowerS === 'crackle') {
+      if (typeof ctx.createBufferSource !== 'function') return false;
+      const noiseBuf = this.getNoiseBufferSync(ctx, lowerS);
+      if (!noiseBuf) return false;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      src.loop = true;
+      const startAt = ctx.currentTime + 0.002;
+      const stopAt = this.buildVoiceStripSync(
+        ctx,
+        src,
+        params,
+        startAt,
+        durationSec,
+        false,
+        voiceId,
+        (when) => {
+          try {
+            src.stop(when);
+          } catch {
+            // already stopped
+          }
+        },
+      );
+      src.start(startAt);
+      src.stop(stopAt);
+      return true;
+    }
+
+    // 3. Built-in oscillator synth path (sine, triangle, sawtooth, square, pulse, supersaw)
+    if (
+      lowerS === 'sine' ||
+      lowerS === 'triangle' ||
+      lowerS === 'sawtooth' ||
+      lowerS === 'square' ||
+      lowerS === 'pulse' ||
+      lowerS === 'supersaw'
+    ) {
+      if (typeof ctx.createOscillator !== 'function') return false;
+      const midi = this.parseNoteToMidi(params.note) ?? 48;
+      const speed =
+        typeof params.speed === 'number' && Number.isFinite(params.speed) && params.speed > 0
+          ? params.speed
+          : 1;
+      const baseFreq = Math.max(16, Math.min(18000, this.midiToFreq(midi) * speed));
+      const startAt = ctx.currentTime + 0.002;
+      const mixGain = ctx.createGain();
+      const scheduledNodes: AudioScheduledSourceNode[] = [];
+
+      if (lowerS === 'supersaw') {
+        const detuneAmt =
+          typeof params.detune === 'number' && Number.isFinite(params.detune)
+            ? params.detune
+            : 0.18;
+        const spreadCents = Math.max(4, Math.min(120, detuneAmt * 110));
+        const offsets = [-1, -0.5, 0, 0.5, 1];
+        // Normalize 5 stacked sawtooth waves + slight -2.5dB synth trim to sit evenly with drums
+        mixGain.gain.setValueAtTime(0.34, startAt);
+        for (const off of offsets) {
+          const osc = ctx.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(baseFreq, startAt);
+          if (osc.detune) {
+            osc.detune.setValueAtTime(off * spreadCents, startAt);
+          }
+          osc.connect(mixGain);
+          scheduledNodes.push(osc);
+        }
+      } else {
+        const osc = ctx.createOscillator();
+        osc.type = lowerS === 'pulse' ? 'square' : lowerS;
+        osc.frequency.setValueAtTime(baseFreq, startAt);
+        mixGain.gain.setValueAtTime(lowerS === 'sine' || lowerS === 'triangle' ? 0.85 : 0.62, startAt);
+
+        const fmi =
+          typeof params.fmi === 'number' && Number.isFinite(params.fmi) ? params.fmi : 0;
+        if (fmi > 0.005) {
+          const fmh =
+            typeof params.fmh === 'number' && Number.isFinite(params.fmh) && params.fmh > 0
+              ? params.fmh
+              : 2;
+          const modOsc = ctx.createOscillator();
+          modOsc.type = 'sine';
+          modOsc.frequency.setValueAtTime(baseFreq * fmh, startAt);
+          const modGain = ctx.createGain();
+          modGain.gain.setValueAtTime(baseFreq * fmi, startAt);
+          modOsc.connect(modGain);
+          modGain.connect(osc.frequency);
+          scheduledNodes.push(modOsc);
+        }
+
+        osc.connect(mixGain);
+        scheduledNodes.push(osc);
+      }
+
+      const stopAt = this.buildVoiceStripSync(
+        ctx,
+        mixGain,
+        params,
+        startAt,
+        durationSec,
+        false,
+        voiceId,
+        (when) => {
+          for (const n of scheduledNodes) {
+            try {
+              n.stop(when);
+            } catch {
+              // already stopped
+            }
+          }
+        },
+      );
+
+      for (const n of scheduledNodes) {
+        n.start(startAt);
+        n.stop(stopAt);
+      }
+      return true;
+    }
+
+    return false;
   }
 
   public isPlaying(): boolean {

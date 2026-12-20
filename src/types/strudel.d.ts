@@ -35,10 +35,18 @@ declare module '@strudel/web' {
     multiChannelOrbits?: boolean;
   }): Promise<void>;
   export function getAudioContext(): AudioContext;
+  export interface SuperdoughOrbit {
+    connectToOutput: (node: AudioNode) => void;
+    getDelay?: (delaytime?: number, feedback?: number, t?: number) => AudioNode;
+    sendDelay?: (node: AudioNode, amount: number) => AudioNode;
+    getReverb?: (duration?: number, fade?: number, lp?: number, dim?: number) => AudioNode;
+    sendReverb?: (node: AudioNode, amount: number) => AudioNode;
+  }
   export function getSuperdoughAudioController(): {
     audioContext: AudioContext;
     output: { destinationGain: GainNode | null };
-  };
+    getOrbit?: (orbitNum: number, channels?: number[]) => SuperdoughOrbit;
+  } | null;
   export function setSuperdoughAudioController(ctrl: unknown): unknown;
   export function superdough(
     value: Record<string, unknown>,
