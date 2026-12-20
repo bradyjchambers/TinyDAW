@@ -199,6 +199,14 @@ export function useProject({
     dispatch({ type: 'REDO' });
   }, []);
 
+  const beginGesture = useCallback(() => {
+    dispatch({ type: 'BEGIN_GESTURE' });
+  }, []);
+
+  const endGesture = useCallback(() => {
+    dispatch({ type: 'END_GESTURE' });
+  }, []);
+
   const beginTake = useCallback(() => {
     dispatch({ type: 'BEGIN_TAKE' });
   }, []);
@@ -787,6 +795,17 @@ export function useProject({
     [],
   );
 
+  const handleSetCellActive = useCallback(
+    (frameId: string, cellId: string, active: boolean, laneId?: string, coalesceKey?: string) => {
+      dispatch({
+        type: 'PROJECT_ACTION',
+        action: { type: 'SET_CELL_ACTIVE', frameId, cellId, laneId, active },
+        ...(coalesceKey ? { coalesceKey } : {}),
+      });
+    },
+    [],
+  );
+
   const handleClearSelectedCell = useCallback(() => {
     if (!selectedFrame || !selectedCell) return;
     dispatch({
@@ -900,6 +919,8 @@ export function useProject({
     redo,
     canUndo: canUndo(history),
     canRedo: canRedo(history),
+    beginGesture,
+    endGesture,
     beginTake,
     updateLiveProject,
     commitTake,
@@ -932,6 +953,7 @@ export function useProject({
     updateCell,
     handleDeleteSelectedCell,
     handleToggleCellActive,
+    handleSetCellActive,
     handleClearSelectedCell,
     handleToggleOverride,
     handleChangeCustomCode,

@@ -1578,14 +1578,26 @@ button {
   color: var(--ink);
 }
 
+.step-chip.is-lane-step {
+  user-select: none;
+  touch-action: none;
+}
+
 .step-led-btn {
-  width: 11px;
-  height: 7px;
+  position: relative;
+  width: 14px;
+  height: 8px;
   padding: 0;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-strong);
   background: var(--bg-step-led-off);
   transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.step-led-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 .step-led-btn:hover {

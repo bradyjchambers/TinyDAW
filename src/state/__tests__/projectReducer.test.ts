@@ -128,6 +128,90 @@ describe('projectReducer', () => {
     expect(maxed).toHaveLength(MAX_STEPS_PER_FRAME);
   });
 
+  it('SET_GRID clears standard stepsPerBar overrides on factory frames while preserving polyrhythmic overrides', () => {
+    const techno = makeProject();
+    // Berlin Techno frame 0 has stepsPerBar: 4, frame 3 has stepsPerBar: 8
+    expect(techno.frames[0].stepsPerBar).toBe(4);
+    expect(techno.frames[3].stepsPerBar).toBe(8);
+
+    const atEighth = projectReducer(techno, { type: 'SET_GRID', grid: '1/8' });
+    expect(atEighth.grid).toBe('1/8');
+    expect(atEighth.frames[0].stepsPerBar).toBeUndefined();
+    expect(atEighth.frames[0].lanes![0].cells).toHaveLength(8);
+    expect(atEighth.frames[3].stepsPerBar).toBeUndefined();
+    expect(atEighth.frames[3].cells).toHaveLength(8);
+
+    const idm = createFactoryProjects().find((p) => p.id === 'proj_idm')!;
+    // IDM frame 0 has polyrhythmic stepsPerBar: 5
+    expect(idm.frames[0].stepsPerBar).toBe(5);
+    const idmResized = projectReducer(idm, { type: 'SET_GRID', grid: '1/8' });
+    expect(idmResized.frames[0].stepsPerBar).toBe(5);
+    expect(idmResized.frames[0].lanes![0].cells).toHaveLength(5);
+  });
+
+  it('handles SET_CELL_ACTIVE idempotently and revives empty cells via fallback notes', () => {
+    const proj = makeProject();
+    const hats = proj.frames[1];
+    const hhLane = hats.lanes![0];
+    const emptyCell = hhLane.cells[1];
+
+    const activated = projectReducer(proj, {
+      type: 'SET_CELL_ACTIVE',
+      frameId: hats.id,
+      laneId: hhLane.id,
+      cellId: emptyCell.id,
+      active: true,
+    });
+    expect(activated.frames[1].lanes![0].cells[1]).toMatchObject({
+      notes: ['hh'],
+      active: true,
+    });
+    // Setting active true again is a no-op
+    expect(
+      projectReducer(activated, {
+        type: 'SET_CELL_ACTIVE',
+        frameId: hats.id,
+        laneId: hhLane.id,
+        cellId: emptyCell.id,
+        active: true,
+      }),
+    ).toBe(activated);
+
+    const deactivated = projectReducer(activated, {
+      type: 'SET_CELL_ACTIVE',
+      frameId: hats.id,
+      laneId: hhLane.id,
+      cellId: emptyCell.id,
+      active: false,
+    });
+    expect(deactivated.frames[1].lanes![0].cells[1].active).toBe(false);
+    // Setting active false again is a no-op
+    expect(
+      projectReducer(deactivated, {
+        type: 'SET_CELL_ACTIVE',
+        frameId: hats.id,
+        laneId: hhLane.id,
+        cellId: emptyCell.id,
+        active: false,
+      }),
+    ).toBe(deactivated);
+
+    // Melodic frame revival
+    const bass = proj.frames[3];
+    const clearedBass = projectReducer(proj, {
+      type: 'CLEAR_CELL',
+      frameId: bass.id,
+      cellId: bass.cells![0].id,
+    });
+    const revivedBass = projectReducer(clearedBass, {
+      type: 'SET_CELL_ACTIVE',
+      frameId: bass.id,
+      cellId: bass.cells![0].id,
+      active: true,
+    });
+    expect(revivedBass.frames[3].cells![0]).toMatchObject({ notes: ['0'], active: true });
+  });
+
   it('handles ADD_FRAME, DUPLICATE_FRAME, and DELETE_FRAME with last-frame guard', () => {
     const proj = makeProject();
     const added = createFrameForRole('lead', proj.frames.length);

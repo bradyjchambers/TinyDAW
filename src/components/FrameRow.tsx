@@ -6,6 +6,7 @@ import {
   Copy,
   Plus,
   Shapes,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -78,7 +79,16 @@ interface FrameRowProps {
   onStepTrial?: (direction: TrialDirection) => void;
   onCommitTrial?: () => void;
   onCancelTrial?: () => void;
+  onStartTrial?: (cellId?: string | null, laneId?: string | null) => void;
   onToggleCellActive: (cellId: string, laneId?: string) => void;
+  onSetCellActive?: (
+    cellId: string,
+    active: boolean,
+    laneId?: string,
+    coalesceKey?: string,
+  ) => void;
+  onBeginPaintGesture?: () => void;
+  onEndPaintGesture?: () => void;
   onUpdateFrame: (updater: (f: Frame) => Frame) => void;
   onApplyPreset: (presetId: string, useFallback?: boolean) => void;
   onChangeFrameRole: (role: Role, mode: 'apply-defaults' | 'keep-sound') => void;
@@ -189,7 +199,11 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
   onStepTrial,
   onCommitTrial,
   onCancelTrial,
+  onStartTrial,
   onToggleCellActive,
+  onSetCellActive,
+  onBeginPaintGesture,
+  onEndPaintGesture,
   onUpdateFrame,
   onApplyPreset,
   onChangeFrameRole,
@@ -210,6 +224,30 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
   const rolePickerRef = useRef<HTMLDivElement>(null);
   const roleBadgeBtnRef = useRef<HTMLButtonElement>(null);
   const rolePopoverRef = useRef<HTMLDivElement>(null);
+  const paintRef = useRef<{
+    laneId: string;
+    targetActive: boolean;
+    touched: Set<string>;
+    coalesceKey: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const finishPaint = () => {
+      if (!paintRef.current) return;
+      paintRef.current = null;
+      onEndPaintGesture?.();
+    };
+    window.addEventListener('pointerup', finishPaint);
+    window.addEventListener('pointercancel', finishPaint);
+    return () => {
+      window.removeEventListener('pointerup', finishPaint);
+      window.removeEventListener('pointercancel', finishPaint);
+      if (paintRef.current) {
+        paintRef.current = null;
+        onEndPaintGesture?.();
+      }
+    };
+  }, [onEndPaintGesture]);
 
   const updateRolePopoverPosition = useCallback(() => {
     const btn = roleBadgeBtnRef.current;
@@ -900,7 +938,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
     }
   };
 
-  const renderCellGrid = (cells: Cell[], laneId?: string, laneBank?: string) => (
+  const renderCellGrid = (cells: Cell[], laneId?: string, laneBank?: string, laneSound?: string) => (
     <div className="step-chips">
       {cells.map((cell, idx) => {
         const isPlayingNow = activePlayheadStep === idx;
@@ -931,15 +969,19 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                   ? `Step ${idx + 1}, empty`
                   : `Step ${idx + 1}, ${display.main}, ${cell.active ? 'active' : 'muted'}`
             }
-            draggable
-            onDragStart={(e) => {
-              e.stopPropagation();
-              setStudioDragData(
-                e,
-                { kind: 'step', frameId: frame.id, cellId: cell.id, ...(laneId ? { laneId } : {}) },
-                cell.notes.join(',') || '~',
-              );
-            }}
+            draggable={!laneMode}
+            onDragStart={
+              !laneMode
+                ? (e) => {
+                    e.stopPropagation();
+                    setStudioDragData(
+                      e,
+                      { kind: 'step', frameId: frame.id, cellId: cell.id, ...(laneId ? { laneId } : {}) },
+                      cell.notes.join(',') || '~',
+                    );
+                  }
+                : undefined
+            }
             onDragOver={(e) => {
               if (hasStudioDragData(e)) {
                 e.preventDefault();
@@ -959,14 +1001,68 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
               onSelectCell(cell.id, laneId ?? null);
               onToggleCellActive(cell.id, laneId);
             }}
+            onPointerDown={
+              laneMode
+                ? (e) => {
+                    if (e.button !== 0) return;
+                    if ((e.target as HTMLElement).closest('.step-led-btn')) return;
+                    e.stopPropagation();
+                    if (e.altKey && isEmptySlot) {
+                      onStartTrial?.(cell.id, laneId ?? null);
+                      return;
+                    }
+                    const nextActive = !(cell.active && cell.notes.length > 0);
+                    const coalesceKey = `paint:${frame.id}:${laneId ?? ''}`;
+                    onBeginPaintGesture?.();
+                    paintRef.current = {
+                      laneId: laneId ?? '',
+                      targetActive: nextActive,
+                      touched: new Set([cell.id]),
+                      coalesceKey,
+                    };
+                    if (!isSelected) onSelectFrame();
+                    onSelectCell(cell.id, laneId ?? null);
+                    if (onSetCellActive) {
+                      onSetCellActive(cell.id, nextActive, laneId, coalesceKey);
+                    } else {
+                      onToggleCellActive(cell.id, laneId);
+                    }
+                    if (nextActive) {
+                      const hitNotes = cell.notes.length > 0 ? cell.notes : laneSound ? [laneSound] : [];
+                      auditionCellOnFrame(hitNotes, cell.variant ?? 0, laneBank);
+                    }
+                  }
+                : undefined
+            }
+            onPointerEnter={
+              laneMode
+                ? () => {
+                    const paint = paintRef.current;
+                    if (!paint || paint.laneId !== (laneId ?? '') || paint.touched.has(cell.id)) return;
+                    paint.touched.add(cell.id);
+                    onSetCellActive?.(cell.id, paint.targetActive, laneId, paint.coalesceKey);
+                    if (paint.targetActive) {
+                      const hitNotes = cell.notes.length > 0 ? cell.notes : laneSound ? [laneSound] : [];
+                      auditionCellOnFrame(hitNotes, cell.variant ?? 0, laneBank);
+                    }
+                  }
+                : undefined
+            }
             onKeyDown={(e) => {
               if (e.target !== e.currentTarget) return;
-              if (e.key === 'Enter') {
+              if (e.key === 'Enter' || (laneMode && e.key === ' ')) {
                 e.preventDefault();
                 e.stopPropagation();
                 if (!isSelected) onSelectFrame();
                 onSelectCell(cell.id, laneId ?? null);
-                if (cell.active && cell.notes.length > 0) {
+                if (laneMode) {
+                  const activating = !(cell.active && cell.notes.length > 0);
+                  onToggleCellActive(cell.id, laneId);
+                  if (activating) {
+                    const hitNotes = cell.notes.length > 0 ? cell.notes : laneSound ? [laneSound] : [];
+                    auditionCellOnFrame(hitNotes, cell.variant ?? 0, laneBank);
+                  }
+                } else if (cell.active && cell.notes.length > 0) {
                   auditionCellOnFrame(cell.notes, cell.variant ?? 0, laneBank);
                 }
               } else if (e.key === 'm' || e.key === 'M') {
@@ -979,12 +1075,17 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
             }}
             onClick={(e) => {
               e.stopPropagation();
+              if (laneMode) return;
+              if (e.altKey && isEmptySlot) {
+                onStartTrial?.(cell.id, null);
+                return;
+              }
               onSelectCell(cell.id, laneId ?? null);
               if (cell.active && cell.notes.length > 0) {
                 auditionCellOnFrame(cell.notes, cell.variant ?? 0, laneBank);
               }
             }}
-            className={`step-chip ${
+            className={`step-chip ${laneMode ? 'is-lane-step' : ''} ${
               isTrialCell
                 ? 'is-trial'
                 : isEmptySlot
@@ -998,9 +1099,13 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
             title={
               isTrialCell && trialState
                 ? `Trial (${trialState.candidate.label}) — ←/→ candidate, ↑/↓ variation, Enter Keep, Esc Cancel`
-                : isEmptySlot
-                  ? `Step ${idx + 1} (Empty) — Click to Trial, or drag any sound/pad here`
-                  : `Step ${idx + 1}: ${cell.notes.join(', ')} — Click to select/inspect · Click LED or Right-Click to mute · Drag to swap (Alt+Drag to copy)`
+                : laneMode
+                  ? isEmptySlot
+                    ? `Step ${idx + 1} (Empty) — Click or drag to paint hits · Alt+Click to Trial · Drop a sound here`
+                    : `Step ${idx + 1}: ${cell.notes.join(', ')} — Click or drag to toggle · Right-click to mute`
+                  : isEmptySlot
+                    ? `Step ${idx + 1} (Empty) — Click to select · Alt+Click to Trial · Drag any sound/pad here`
+                    : `Step ${idx + 1}: ${cell.notes.join(', ')} — Click to select/inspect · Click LED or Right-Click to mute · Drag to swap (Alt+Drag to copy)`
             }
           >
             <div className="step-top-bar">
@@ -1045,6 +1150,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
 
   return (
     <div
+      data-frame-id={frame.id}
       className={`track-row ${isSelected ? 'selected' : ''} ${frame.muted ? 'is-muted' : ''} ${
         collapsed ? 'is-collapsed' : ''
       } ${dropOverRow ? 'drop-over-row' : ''}`}
@@ -1086,7 +1192,13 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
               type="text"
               className="track-name-input"
               value={frame.name}
-              onClick={(e) => e.stopPropagation()}
+              onFocus={() => {
+                if (!isSelected) onSelectFrame();
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!isSelected) onSelectFrame();
+              }}
               onChange={(e) => {
                 const name = e.target.value;
                 onUpdateFrame((f) => ({ ...f, name }));
@@ -1732,7 +1844,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                           )}
                         </div>
 
-                        {renderCellGrid(lane.cells, lane.id, lane.bank)}
+                        {renderCellGrid(lane.cells, lane.id, lane.bank, lane.sound)}
                       </div>
                     );
                   })}
@@ -1793,6 +1905,15 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                   title="Duplicate current steps (×2)"
                 >
                   ×2
+                </button>
+                <button
+                  type="button"
+                  className={`mini-icon-btn ${trialState ? 'active' : ''}`}
+                  onClick={() => onStartTrial?.()}
+                  title="Trial candidate on next empty step (Tab or Alt+Click empty step)"
+                  aria-label="Trial candidate on empty step"
+                >
+                  <Sparkles size={13} />
                 </button>
                 <button
                   type="button"

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HelpCircle, Layers, Maximize2, Sliders, X } from 'lucide-react';
+import { HelpCircle, Layers, Sliders, X } from 'lucide-react';
 import { getMacrosForRole, getRoleMeta } from '../data/roleCatalog';
 import { DRUM_HITS } from '../data/soundCatalog';
 import {
@@ -85,6 +85,8 @@ export interface PerformModeViewProps {
   midiDeviceName?: string | null;
   sliceBank?: 0 | 1;
   docked?: boolean;
+  surfaceOverride?: 'auto' | MelodicSurface;
+  onChangeSurfaceOverride?: (surface: 'auto' | MelodicSurface) => void;
   onSliceBankChange?: (bank: 0 | 1) => void;
   onExit: () => void;
   onExpandStage?: () => void;
@@ -217,7 +219,7 @@ const PITCHED_SURFACE_ROLES: ReadonlySet<Frame['role']> = new Set([
   'arp',
 ]);
 
-type MelodicSurface = 'notes' | 'degrees' | 'chords';
+export type MelodicSurface = 'notes' | 'degrees' | 'chords';
 
 interface DrumPadSlot {
   padIndex: number;
@@ -248,8 +250,9 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
   inputBadgeLabel = 'Keyboard',
   midiDeviceName = null,
   docked = false,
+  surfaceOverride: surfaceOverrideProp,
+  onChangeSurfaceOverride,
   onExit,
-  onExpandStage,
   onOctaveChange,
   onSelectFrame,
   onSelectLane,
@@ -286,11 +289,17 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
   const [chordInvToggle, setChordInvToggle] = useState(false);
   const [shiftDown, setShiftDown] = useState(false);
   const [altDown, setAltDown] = useState(false);
-  const [surfaceOverride, setSurfaceOverride] = useState<'auto' | MelodicSurface>('auto');
+  const [localSurfaceOverride, setLocalSurfaceOverride] = useState<'auto' | MelodicSurface>('auto');
+  const surfaceOverride = surfaceOverrideProp ?? localSurfaceOverride;
+  const setSurfaceOverride = onChangeSurfaceOverride ?? setLocalSurfaceOverride;
+  const prevFrameIdRef = useRef(frame.id);
 
   useEffect(() => {
-    setSurfaceOverride('auto');
-  }, [frame.id]);
+    if (prevFrameIdRef.current !== frame.id) {
+      prevFrameIdRef.current = frame.id;
+      setSurfaceOverride('auto');
+    }
+  }, [frame.id, setSurfaceOverride]);
 
   // Auto-show Piano Keys when live MIDI notes arrive on a melodic track
   useEffect(() => {
@@ -301,7 +310,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
     ) {
       setSurfaceOverride('notes');
     }
-  }, [lastHit?.nonce, lastHit?.kind, frame.role, surfaceOverride]);
+  }, [lastHit?.nonce, lastHit?.kind, frame.role, surfaceOverride, setSurfaceOverride]);
 
   const glowTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
@@ -484,8 +493,9 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
 
   const handleSliceDown = (padIndex: number) => {
     const sliceCount = Math.max(1, Math.round(frame.sampler?.sliceCount ?? 16));
-    const activePadCount = Math.min(16, sliceCount);
-    if (padIndex >= activePadCount) return;
+    const bankOffset = sliceCount > 16 ? sliceBank * 16 : 0;
+    const sliceIdx = bankOffset + padIndex;
+    if (sliceIdx >= sliceCount) return;
     const hitKey = `pad:${padIndex}`;
     addPointerHold(hitKey);
     triggerGlow(hitKey);
@@ -493,7 +503,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
       onTriggerPad(padIndex, COMPUTER_KEYBOARD_VELOCITY);
     } else {
       void auditionFrame(frame, {
-        sliceIndex: padIndex,
+        sliceIndex: sliceIdx,
         sliceCount,
         velocity: COMPUTER_KEYBOARD_VELOCITY,
       });
@@ -1385,17 +1395,6 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
                 <span aria-hidden="true">{midiDeviceName ? 'MIDI' : 'KEYS'}</span>
                 <span>{midiDeviceName || inputBadgeLabel}</span>
               </span>
-              {docked && onExpandStage && (
-                <button
-                  type="button"
-                  className="mini-btn"
-                  onClick={onExpandStage}
-                  title="Expand to full-stage Focus view"
-                >
-                  <Maximize2 size={12} />
-                  <span>Focus</span>
-                </button>
-              )}
             </div>
           </div>
         </div>

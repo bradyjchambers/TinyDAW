@@ -111,16 +111,43 @@ const SECTION_SOURCE_TYPE: Record<
   noise: 'noise',
 };
 
+const ROLE_SECTION_ORDER: Record<Role, readonly SoundSection[]> = {
+  drums: ['kits', 'hits', 'samples', 'synths', 'noise'],
+  percussion: ['kits', 'hits', 'samples', 'synths', 'noise'],
+  custom: ['kits', 'hits', 'samples', 'synths', 'noise'],
+  bass: ['synths', 'samples', 'kits', 'hits', 'noise'],
+  lead: ['synths', 'samples', 'kits', 'hits', 'noise'],
+  chords: ['synths', 'samples', 'kits', 'hits', 'noise'],
+  pad: ['synths', 'samples', 'kits', 'hits', 'noise'],
+  arp: ['synths', 'samples', 'kits', 'hits', 'noise'],
+  sampler: ['samples', 'kits', 'hits', 'synths', 'noise'],
+  texture: ['noise', 'samples', 'synths', 'kits', 'hits'],
+};
+
+function getDefaultCollapsedSections(role: Role): Record<string, boolean> {
+  if (role === 'bass' || role === 'lead' || role === 'chords' || role === 'pad' || role === 'arp') {
+    return {
+      kits: true,
+      hits: true,
+      progressions: !HARMONY_ROLES.has(role),
+    };
+  }
+  if (role === 'texture') {
+    return {
+      kits: true,
+      hits: true,
+      progressions: true,
+    };
+  }
+  return {
+    progressions: true,
+  };
+}
+
 const TIER_HEADER_LABEL: Record<SoundTier, string> = {
   best: '★ Best fit',
   compatible: '○ Compatible',
   other: 'Other',
-};
-
-const TIER_RANK: Record<SoundTier, number> = {
-  best: 0,
-  compatible: 1,
-  other: 2,
 };
 
 const PROGRESSION_TEMPLATES: ReadonlyArray<{ id: string; roman: string; degrees: number[] }> = [
@@ -183,9 +210,9 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
   );
   const [showAll, setShowAll] = useState(false);
   const [variant, setVariant] = useState(0);
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() => ({
-    progressions: !(selectedFrame && HARMONY_ROLES.has(selectedFrame.role)),
-  }));
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() =>
+    getDefaultCollapsedSections(selectedFrame && selectedFrame.role !== 'custom' ? selectedFrame.role : 'drums'),
+  );
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const prevFrameKeyRef = useRef<string | undefined>(undefined);
@@ -212,11 +239,9 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
     const key = `${id}:${role}`;
     if (key === prevFrameKeyRef.current) return;
     prevFrameKeyRef.current = key;
-    setBrowseRole(role === 'custom' ? 'drums' : role);
-    setCollapsedSections((prev) => ({
-      ...prev,
-      progressions: !HARMONY_ROLES.has(role),
-    }));
+    const nextBrowseRole = role === 'custom' ? 'drums' : role;
+    setBrowseRole(nextBrowseRole);
+    setCollapsedSections(getDefaultCollapsedSections(nextBrowseRole));
   }, [selectedFrame?.id, selectedFrame?.role]);
 
   // Focus search input when `/` shortcut fires
@@ -509,21 +534,14 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
       pushProgressionsSection();
     }
 
-    // 2. Collapsible sound sections sorted by best tier present
-    const sortedSections = [...filtered.bySection].sort((a, b) => {
-      const bestA = a.items.reduce(
-        (min, item) => Math.min(min, TIER_RANK[getSoundTierForRole(item, browseRole)]),
-        2,
-      );
-      const bestB = b.items.reduce(
-        (min, item) => Math.min(min, TIER_RANK[getSoundTierForRole(item, browseRole)]),
-        2,
-      );
-      return bestA - bestB;
-    });
+    // 2. Collapsible sound sections sorted by primary role affinity
+    const sectionOrder = ROLE_SECTION_ORDER[browseRole] ?? ROLE_SECTION_ORDER.drums;
+    const sortedSections = [...filtered.bySection].sort(
+      (a, b) => sectionOrder.indexOf(a.section) - sectionOrder.indexOf(b.section),
+    );
 
     for (const group of sortedSections) {
-      const secCollapsed = Boolean(collapsedSections[group.section]);
+      const secCollapsed = q ? false : Boolean(collapsedSections[group.section]);
       const sectionTitle = group.section === 'noise' ? 'Noise / FX' : group.label;
       rows.push({
         kind: 'section-header',
@@ -920,7 +938,10 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
                 type="button"
                 className={`explorer-role-chip ${active ? 'active' : ''}`}
                 aria-pressed={active}
-                onClick={() => setBrowseRole(meta.id)}
+                onClick={() => {
+                  setBrowseRole(meta.id);
+                  setCollapsedSections(getDefaultCollapsedSections(meta.id));
+                }}
                 title={`Browse sounds ranked for ${meta.name}`}
               >
                 <span style={{ color: meta.colorToken }} className="explorer-role-chip-icon">

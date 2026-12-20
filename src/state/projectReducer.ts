@@ -51,6 +51,7 @@ export type ProjectAction =
   | { type: 'DELETE_LANE'; frameId: string; laneId: string }
   | { type: 'UPDATE_LANE'; frameId: string; laneId: string; updater: (lane: Lane) => Lane }
   | { type: 'TOGGLE_CELL_ACTIVE'; frameId: string; cellId: string; laneId?: string }
+  | { type: 'SET_CELL_ACTIVE'; frameId: string; cellId: string; laneId?: string; active: boolean }
   | { type: 'CLEAR_CELL'; frameId: string; cellId: string; laneId?: string }
   | {
       type: 'UPDATE_CELL';
@@ -68,6 +69,7 @@ export type ProjectAction =
 
 const NUMERIC_TRANSFORM_KEYS = new Set(['fast', 'slow', 'degradeBy', 'earlyLate']);
 const NUMERIC_ARP_KEYS = new Set(['rate', 'gate']);
+const STANDARD_GRID_STEPS_PER_BAR = new Set([4, 8, 12, 16, 24]);
 const DEFAULT_ARP_CONFIG: ArpConfig = {
   enabled: true,
   mode: 'up',
@@ -258,11 +260,17 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
       return {
         ...state,
         grid: action.grid,
-        frames: state.frames.map((frame) =>
-          frame.stepsPerBar !== undefined
-            ? frame
-            : resizeFrameCells(frame, state.loopBars, action.grid),
-        ),
+        frames: state.frames.map((frame) => {
+          if (frame.role === 'custom') return frame;
+          if (
+            frame.stepsPerBar !== undefined &&
+            !STANDARD_GRID_STEPS_PER_BAR.has(frame.stepsPerBar)
+          ) {
+            return frame;
+          }
+          const { stepsPerBar: _cleared, ...withoutOverride } = frame;
+          return resizeFrameCells(withoutOverride, state.loopBars, action.grid);
+        }),
       };
     }
 
@@ -373,6 +381,19 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
             ? { ...c, notes: fallbackCellNotes(f, lane), active: true }
             : { ...c, active: !c.active },
         ),
+      );
+
+    case 'SET_CELL_ACTIVE':
+      return updateFrameAt(state, action.frameId, (f) =>
+        updateCellOnFrame(f, action.cellId, action.laneId, (c, lane) => {
+          if (action.active) {
+            if (c.notes.length === 0) {
+              return { ...c, notes: fallbackCellNotes(f, lane), active: true };
+            }
+            return c.active ? c : { ...c, active: true };
+          }
+          return c.active ? { ...c, active: false } : c;
+        }),
       );
 
     case 'CLEAR_CELL':

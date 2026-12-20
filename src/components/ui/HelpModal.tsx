@@ -82,9 +82,11 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, onOpenStyle
                 the top bar to export a <code>.webm</code> audio file.
               </li>
               <li>
-                <strong>Trial (&ldquo;Try-it&rdquo;):</strong> Select any empty step (or press <kbd>Tab</kbd> in
-                Play) and use arrow keys (<kbd>←/→</kbd>, <kbd>↑/↓</kbd>) to audition candidates in context.
-                Press <kbd>Enter</kbd> to keep or <kbd>Esc</kbd> to cancel.
+                <strong>Trial (&ldquo;Try-it&rdquo;):</strong> Click drum steps (or drag across) to toggle
+                hits instantly. For Trial (&ldquo;Try-it&rdquo;), <kbd>Alt+Click</kbd> any empty step, click
+                the sparkle <strong>Try</strong> button on a track, or press <kbd>Tab</kbd> in Play. Use arrow
+                keys (<kbd>←/→</kbd>, <kbd>↑/↓</kbd>) to audition candidates in context, <kbd>Enter</kbd> to
+                keep, or <kbd>Esc</kbd> to cancel.
               </li>
             </ul>
           </section>

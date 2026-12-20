@@ -339,4 +339,41 @@ describe('historyReducer', () => {
     state = historyReducer(state, { type: 'UNDO' });
     expect(state.present.frames.find((f) => f.id === textureFrame.id)!.params.mods.lpf).toEqual(initialMod);
   });
+
+  it('coalesces multiple SET_CELL_ACTIVE drag-paint edits inside BEGIN_GESTURE..END_GESTURE into 1 undo step', () => {
+    const initial = makeProject();
+    const hats = initial.frames[1];
+    const hhLane = hats.lanes![0];
+    const coalesceKey = `paint:${hats.id}:${hhLane.id}`;
+    let state = createHistoryState(initial);
+
+    state = historyReducer(state, { type: 'BEGIN_GESTURE' });
+    for (const [idx, cell] of [hhLane.cells[1], hhLane.cells[3], hhLane.cells[5]].entries()) {
+      state = historyReducer(state, {
+        type: 'PROJECT_ACTION',
+        coalesceKey,
+        timestamp: 1000 + idx * 1000,
+        action: {
+          type: 'SET_CELL_ACTIVE',
+          frameId: hats.id,
+          laneId: hhLane.id,
+          cellId: cell.id,
+          active: true,
+        },
+      });
+    }
+    state = historyReducer(state, { type: 'END_GESTURE' });
+
+    expect(state.past).toHaveLength(1);
+    const paintedCells = state.present.frames[1].lanes![0].cells;
+    expect(paintedCells[1].active).toBe(true);
+    expect(paintedCells[3].active).toBe(true);
+    expect(paintedCells[5].active).toBe(true);
+
+    state = historyReducer(state, { type: 'UNDO' });
+    const revertedCells = state.present.frames[1].lanes![0].cells;
+    expect(revertedCells[1].active).toBe(false);
+    expect(revertedCells[3].active).toBe(false);
+    expect(revertedCells[5].active).toBe(false);
+  });
 });

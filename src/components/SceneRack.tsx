@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { computeFramePlayhead } from '../engine/playhead';
 import { isFrameSourceOffRole, type SoundIndex } from '../engine/soundIndex';
 import type { SampleLoadStatus } from '../engine/strudelRuntime';
@@ -41,7 +41,17 @@ interface SceneRackProps {
   onStepTrial?: (direction: TrialDirection) => void;
   onCommitTrial?: () => void;
   onCancelTrial?: () => void;
+  onStartTrial?: (frameId: string, cellId?: string | null, laneId?: string | null) => void;
   onToggleCellActive: (frameId: string, cellId: string, laneId?: string) => void;
+  onSetCellActive?: (
+    frameId: string,
+    cellId: string,
+    active: boolean,
+    laneId?: string,
+    coalesceKey?: string,
+  ) => void;
+  onBeginPaintGesture?: () => void;
+  onEndPaintGesture?: () => void;
   onUpdateFrame: (frameId: string, updater: (f: Frame) => Frame) => void;
   onAddFrame: (role: Role) => void;
   onAddFrameWithSound: (payload: ExplorerSoundDragPayload) => void;
@@ -74,7 +84,11 @@ export const SceneRack: React.FC<SceneRackProps> = ({
   onStepTrial,
   onCommitTrial,
   onCancelTrial,
+  onStartTrial,
   onToggleCellActive,
+  onSetCellActive,
+  onBeginPaintGesture,
+  onEndPaintGesture,
   onUpdateFrame,
   onAddFrame,
   onAddFrameWithSound,
@@ -88,6 +102,19 @@ export const SceneRack: React.FC<SceneRackProps> = ({
 }) => {
   const hasSolo = frames.some((f) => f.solo);
   const [dropOverFooter, setDropOverFooter] = useState(false);
+  const trackListRef = useRef<HTMLDivElement>(null);
+  const prevFrameIdsRef = useRef<Set<string>>(new Set(frames.map((f) => f.id)));
+
+  useEffect(() => {
+    const prevIds = prevFrameIdsRef.current;
+    const hasNewSelected = Boolean(selectedFrameId && !prevIds.has(selectedFrameId));
+    prevFrameIdsRef.current = new Set(frames.map((f) => f.id));
+    if (!hasNewSelected || !trackListRef.current) return;
+    const el = trackListRef.current.querySelector<HTMLElement>(
+      `[data-frame-id="${selectedFrameId}"]`,
+    );
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [frames, selectedFrameId]);
 
   const handleDropOnFooter = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -108,7 +135,7 @@ export const SceneRack: React.FC<SceneRackProps> = ({
         </span>
       </div>
 
-      <div className="track-list">
+      <div className="track-list" ref={trackListRef}>
         {frames.length === 0 ? (
           <div className="scene-empty-state" role="status">
             <p>
@@ -145,7 +172,13 @@ export const SceneRack: React.FC<SceneRackProps> = ({
                 onStepTrial={onStepTrial}
                 onCommitTrial={onCommitTrial}
                 onCancelTrial={onCancelTrial}
+                onStartTrial={(cellId, laneId) => onStartTrial?.(frame.id, cellId, laneId)}
                 onToggleCellActive={(cellId, laneId) => onToggleCellActive(frame.id, cellId, laneId)}
+                onSetCellActive={(cellId, active, laneId, coalesceKey) =>
+                  onSetCellActive?.(frame.id, cellId, active, laneId, coalesceKey)
+                }
+                onBeginPaintGesture={onBeginPaintGesture}
+                onEndPaintGesture={onEndPaintGesture}
                 onUpdateFrame={(updater) => onUpdateFrame(frame.id, updater)}
                 onApplyPreset={(presetId, useFallback) => onApplyPreset(frame.id, presetId, useFallback)}
                 onChangeFrameRole={(role, mode) => onChangeFrameRole(frame.id, role, mode)}

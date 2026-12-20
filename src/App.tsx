@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CodeInspectorDrawer } from './components/CodeInspectorDrawer';
 import { DeviceChainRack } from './components/DeviceChainRack';
-import { PerformModeView, type PerformHitSignal } from './components/PerformModeView';
+import { PerformModeView, type MelodicSurface, type PerformHitSignal } from './components/PerformModeView';
 import { PerformancePadStrip } from './components/PerformancePadStrip';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SoundBrowser } from './components/SoundBrowser';
@@ -111,6 +111,7 @@ export const App: React.FC = () => {
   performModeOpenRef.current = performModeOpen;
   const [metronomeEnabled, setMetronomeEnabled] = useState(false);
   const [performOctave, setPerformOctave] = useState(3);
+  const [performSurfaceOverride, setPerformSurfaceOverride] = useState<'auto' | MelodicSurface>('auto');
   const [performSliceBank, setPerformSliceBank] = useState<0 | 1>(0);
   const performSliceBankRef = useRef<0 | 1>(0);
   performSliceBankRef.current = performSliceBank;
@@ -216,6 +217,8 @@ export const App: React.FC = () => {
   const activeDockTab = panels.dockTab ?? 'sound';
   const dockOpen = panels.dockOpen !== false;
   const isPlaySurfaceActive = performModeOpen || (dockOpen && activeDockTab === 'play');
+  const isPlaySurfaceActiveRef = useRef(isPlaySurfaceActive);
+  isPlaySurfaceActiveRef.current = isPlaySurfaceActive;
 
   const setEvalErrorRef = useRef<(err: string | null) => void>(() => {});
   const handleProjectError = useCallback((err: string | null) => {
@@ -246,6 +249,8 @@ export const App: React.FC = () => {
     redo,
     canUndo,
     canRedo,
+    beginGesture,
+    endGesture,
     beginTake,
     updateLiveProject,
     commitTake,
@@ -276,6 +281,7 @@ export const App: React.FC = () => {
     updateCell,
     handleDeleteSelectedCell,
     handleToggleCellActive,
+    handleSetCellActive,
     handleClearSelectedCell,
     handleToggleOverride,
     handleChangeCustomCode,
@@ -539,9 +545,10 @@ export const App: React.FC = () => {
     return unsubscribe;
   }, []);
 
-  // Clear held-note/key visual state on window blur or Perform Mode exit
+  // Clear held-note/key visual state and cancel count-in when Play surface closes or window blurs
   useEffect(() => {
-    if (!performModeOpen) {
+    if (!isPlaySurfaceActive) {
+      cancelCountInTimers();
       clearHeldAndSustainedNotes();
       setActivePerformCodes((prev) => (prev.size === 0 ? prev : new Set()));
       setLastPerformHit(null);
@@ -553,14 +560,15 @@ export const App: React.FC = () => {
     };
     window.addEventListener('blur', onBlur);
     return () => window.removeEventListener('blur', onBlur);
-  }, [performModeOpen, clearHeldAndSustainedNotes]);
+  }, [isPlaySurfaceActive, cancelCountInTimers, clearHeldAndSustainedNotes]);
 
-  // Keep Perform octave & slice bank synced when switching frames
+  // Keep Perform octave, surface override & slice bank synced when switching frames
   useEffect(() => {
     if (!selectedFrame) return;
     setPerformOctave(
       Math.max(1, Math.min(6, selectedFrame.octave ?? selectedFrame.params.noteOctave ?? 3)),
     );
+    setPerformSurfaceOverride('auto');
     if ((selectedFrame.sampler?.sliceCount ?? 16) <= 16) {
       setPerformSliceBank(0);
     }
@@ -790,14 +798,22 @@ export const App: React.FC = () => {
     setPerformModeOpen(true);
   }, [project.frames, selectedFrame, setSelectedFrameId, setSelectedLaneId, setSelectedCellId, handleCancelTrial]);
 
+  const handleExitFocusStage = useCallback(() => {
+    setPerformModeOpen(false);
+  }, []);
+
   const handleExitPerform = useCallback(() => {
+    if (performModeOpenRef.current) {
+      handleExitFocusStage();
+      return;
+    }
     handleCancelTrial();
     disarmAndCommitTake();
     setActivePerformCodes(new Set());
     setLastPerformHit(null);
     setPerformModeOpen(false);
     setDockTab('sound');
-  }, [disarmAndCommitTake, handleCancelTrial, setDockTab]);
+  }, [handleExitFocusStage, disarmAndCommitTake, handleCancelTrial, setDockTab]);
 
   const handleTogglePerformMode = useCallback(() => {
     if (performModeOpen) {
@@ -929,7 +945,11 @@ export const App: React.FC = () => {
 
     if (!strudelRuntime.isPlaying()) {
       void strudelRuntime.ensureInitialized().then(() => {
-        if (myGen !== countInGenerationRef.current || !performModeOpenRef.current) {
+        if (myGen !== countInGenerationRef.current) {
+          return;
+        }
+        if (!isPlaySurfaceActiveRef.current) {
+          cancelCountInTimers();
           return;
         }
         const ctx = strudelRuntime.getAudioContextSafe();
@@ -940,7 +960,11 @@ export const App: React.FC = () => {
         }
         countInTimerRef.current = setTimeout(() => {
           countInTimerRef.current = null;
-          if (myGen !== countInGenerationRef.current || !performModeOpenRef.current) {
+          if (myGen !== countInGenerationRef.current) {
+            return;
+          }
+          if (!isPlaySurfaceActiveRef.current) {
+            cancelCountInTimers();
             return;
           }
           countInActiveRef.current = false;
@@ -956,7 +980,7 @@ export const App: React.FC = () => {
 
     let ciState = createCountInState(strudelRuntime.getCycleNow());
     countInIntervalRef.current = setInterval(() => {
-      if (myGen !== countInGenerationRef.current || !performModeOpenRef.current) {
+      if (myGen !== countInGenerationRef.current || !isPlaySurfaceActiveRef.current) {
         cancelCountInTimers();
         return;
       }
@@ -1568,13 +1592,34 @@ export const App: React.FC = () => {
     [selectedFrame, updateFrame, project.loopBars, project.grid],
   );
 
+  const effectivePerformPitchInput = useMemo(() => {
+    if (!selectedFrame) return 'none' as const;
+    const isPitchedRole =
+      selectedFrame.role === 'bass' ||
+      selectedFrame.role === 'lead' ||
+      selectedFrame.role === 'chords' ||
+      selectedFrame.role === 'pad' ||
+      selectedFrame.role === 'arp';
+    if (!isPitchedRole) return selectedFrame.pitchInput;
+    if (performSurfaceOverride !== 'auto') return performSurfaceOverride;
+    if (
+      selectedFrame.role === 'chords' ||
+      selectedFrame.role === 'pad' ||
+      selectedFrame.role === 'arp' ||
+      selectedFrame.pitchInput === 'chords'
+    ) {
+      return 'chords' as const;
+    }
+    return selectedFrame.pitchInput === 'degrees' ? ('degrees' as const) : ('notes' as const);
+  }, [selectedFrame, performSurfaceOverride]);
+
   useShortcuts({
     helpOpen: helpOpen || styleLabOpen || settingsOpen,
     modalOpen: helpOpen || styleLabOpen || settingsOpen,
     performModeOpen: isPlaySurfaceActive,
     trialActive: Boolean(trialState),
     performRole: selectedFrame?.role ?? 'drums',
-    performPitchInput: selectedFrame?.pitchInput ?? 'none',
+    performPitchInput: effectivePerformPitchInput,
     performOctave,
     hasSelectedCell: Boolean(selectedFrame && selectedCell),
     snapshotCount: project.snapshots.length,
@@ -1649,37 +1694,58 @@ export const App: React.FC = () => {
         setSelectedLaneId(null);
       }
 
-      if (!frame || !cellId || frame.role === 'custom') {
-        handleCancelTrial();
-        return;
-      }
-
-      let targetCell: Cell | undefined;
-      let resolvedLaneId: string | undefined;
-      if (isLaneRole(frame.role)) {
-        const targetLane = laneId
-          ? frame.lanes?.find((l) => l.id === laneId)
-          : frame.lanes?.find((l) => l.cells.some((c) => c.id === cellId));
-        resolvedLaneId = targetLane?.id;
-        targetCell = targetLane?.cells.find((c) => c.id === cellId);
-      } else {
-        targetCell = frame.cells?.find((c) => c.id === cellId);
-      }
-
-      if (!targetCell || !isEmptyRestCell(targetCell)) {
-        handleCancelTrial();
-        return;
-      }
-
       const cur = trialStateRef.current;
       if (
         cur &&
-        cur.frameId === frameId &&
-        cur.cellId === cellId &&
-        cur.laneId === resolvedLaneId
+        (cur.frameId !== frameId ||
+          cur.cellId !== cellId ||
+          (laneId !== undefined && cur.laneId !== (laneId ?? undefined)))
       ) {
-        return;
+        handleCancelTrial();
       }
+    },
+    [setSelectedFrameId, setSelectedCellId, setSelectedLaneId, handleCancelTrial],
+  );
+
+  const handleStartTrialAtCell = useCallback(
+    (frameId: string, cellId?: string | null, laneId?: string | null) => {
+      const frame = liveProjectRef.current.frames.find((f) => f.id === frameId);
+      if (!frame || frame.role === 'custom') return;
+
+      setSelectedFrameId(frameId);
+
+      let slot: { cellId: string; laneId?: string } | null = null;
+      if (cellId) {
+        let targetCell: Cell | undefined;
+        let resolvedLaneId: string | undefined;
+        if (isLaneRole(frame.role)) {
+          const targetLane = laneId
+            ? frame.lanes?.find((l) => l.id === laneId)
+            : frame.lanes?.find((l) => l.cells.some((c) => c.id === cellId));
+          resolvedLaneId = targetLane?.id;
+          targetCell = targetLane?.cells.find((c) => c.id === cellId);
+        } else {
+          targetCell = frame.cells?.find((c) => c.id === cellId);
+        }
+        if (!targetCell || !isEmptyRestCell(targetCell)) return;
+        slot = { cellId, laneId: resolvedLaneId };
+      } else {
+        const hasSolo = liveProjectRef.current.frames.some((f) => f.solo);
+        const ph = computeFramePlayhead(
+          frame,
+          strudelRuntime.getCycleNow(),
+          liveProjectRef.current.loopBars,
+          runtimeStatus.playing,
+          hasSolo,
+        );
+        slot = findNextEmptySlot(frame, {
+          playheadStep: ph.stepIndex,
+          laneId: laneId ?? (isLaneRole(frame.role) ? (selectedLaneId ?? frame.lanes?.[0]?.id ?? null) : null),
+          fallbackOtherLanes: true,
+        });
+      }
+
+      if (!slot) return;
 
       const next = createTrialState(
         {
@@ -1687,11 +1753,17 @@ export const App: React.FC = () => {
           projectKey: liveProjectRef.current.key,
           soundIndex,
         },
-        { cellId, laneId: resolvedLaneId },
+        { cellId: slot.cellId, laneId: slot.laneId },
       );
-      if (!next) {
-        handleCancelTrial();
-        return;
+      if (!next) return;
+
+      setSelectedCellId(slot.cellId);
+      if (slot.laneId) {
+        setSelectedLaneId(slot.laneId);
+      } else if (isLaneRole(frame.role)) {
+        setSelectedLaneId(frame.lanes?.[0]?.id ?? null);
+      } else {
+        setSelectedLaneId(null);
       }
       lastTrialStepAtRef.current = performance.now();
       setTrialState(next);
@@ -1701,7 +1773,8 @@ export const App: React.FC = () => {
       setSelectedFrameId,
       setSelectedCellId,
       setSelectedLaneId,
-      handleCancelTrial,
+      selectedLaneId,
+      runtimeStatus.playing,
       soundIndex,
       auditionTrial,
     ],
@@ -1910,7 +1983,11 @@ export const App: React.FC = () => {
             onStepTrial={handleStepTrial}
             onCommitTrial={handleCommitTrial}
             onCancelTrial={handleCancelTrial}
+            onStartTrial={handleStartTrialAtCell}
             onToggleCellActive={handleToggleCellActive}
+            onSetCellActive={handleSetCellActive}
+            onBeginPaintGesture={beginGesture}
+            onEndPaintGesture={endGesture}
             onUpdateFrame={updateFrame}
             onAddFrame={handleAddFrameWithAudition}
             onAddFrameWithSound={handleAddFrameWithExplorerSound}
@@ -1957,6 +2034,8 @@ export const App: React.FC = () => {
               selectedFrame ? (
                 <PerformModeView
                   docked
+                  surfaceOverride={performSurfaceOverride}
+                  onChangeSurfaceOverride={setPerformSurfaceOverride}
                   project={project}
                   frame={selectedFrame}
                   selectedLane={selectedLane}
@@ -2171,7 +2250,9 @@ export const App: React.FC = () => {
             midiDeviceName={midiState.status === 'connected' ? midiState.activeDeviceName : null}
             sliceBank={performSliceBank}
             onSliceBankChange={setPerformSliceBank}
-            onExit={() => setPerformModeOpen(false)}
+            onExit={handleExitFocusStage}
+            surfaceOverride={performSurfaceOverride}
+            onChangeSurfaceOverride={setPerformSurfaceOverride}
             onOctaveChange={setPerformOctave}
             onSelectFrame={handleSelectFrame}
             onSelectLane={(laneId) => {
