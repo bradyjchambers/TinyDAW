@@ -3,6 +3,7 @@ import { CodeInspectorDrawer } from './components/CodeInspectorDrawer';
 import { DeviceChainRack } from './components/DeviceChainRack';
 import { PerformModeView, type MelodicSurface, type PerformHitSignal } from './components/PerformModeView';
 import { SettingsDialog } from './components/SettingsDialog';
+import { SongStrip } from './components/SongStrip';
 import { SoundBrowser } from './components/SoundBrowser';
 import { StepInspectorPopover } from './components/StepInspectorPopover';
 import { StudioDock } from './components/StudioDock';
@@ -21,6 +22,7 @@ import {
   startLiveFrameNote,
 } from './engine/auditionHelper';
 import { compileProject } from './engine/compiler';
+import { buildDefaultSongBlocks } from './engine/edmRecipes';
 import {
   LOOP_BAR_OPTIONS,
   getEffectiveStepsPerBar,
@@ -101,6 +103,28 @@ export const App: React.FC = () => {
   const factoryProjects = useMemo(() => createFactoryProjects(), []);
   const [padMode] = useState<PadInteractionMode>('stamp');
   const [stepInspectorOpen, setStepInspectorOpen] = useState(false);
+  const [playMode, setPlayMode] = useState<'loop' | 'song'>('loop');
+  const [queuedSnapshotId, setQueuedSnapshotId] = useState<string | null>(null);
+  const [songBounceActive, setSongBounceActive] = useState(false);
+  const songBounceActiveRef = useRef(false);
+  songBounceActiveRef.current = songBounceActive;
+  const [activeSongBlockIndex, setActiveSongBlockIndex] = useState(0);
+  const [activeSongBlockBar, setActiveSongBlockBar] = useState(0);
+  const prevBarRef = useRef(-1);
+  const songStartBarRef = useRef<number | null>(null);
+  const jamBufferRef = useRef<
+    Array<{
+      frameId: string;
+      stepIndex: number;
+      notes: string[];
+      velocity: number;
+      laneId?: string;
+      laneSound?: string;
+      laneBank?: string;
+      capturedAt: number;
+    }>
+  >([]);
+  const [jamBufferCount, setJamBufferCount] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toastsPaused, setToastsPaused] = useState(false);
@@ -260,6 +284,7 @@ export const App: React.FC = () => {
     setProjectKey,
     setLoopBars,
     setGrid,
+    setSwing,
     setMasterGain,
     updateFrame,
     handleAddFrame,
@@ -287,6 +312,11 @@ export const App: React.FC = () => {
     handleLoadFactoryProject,
     handleTriggerSnapshot,
     handleCaptureSnapshot,
+    handleUpdateSnapshot,
+    handleRenameSnapshot,
+    handleDeleteSnapshot,
+    handleCreateRecipeSnapshot,
+    setSongBlocks,
     handleExportProject,
     handleImportProject,
   } = useProject({
@@ -408,6 +438,15 @@ export const App: React.FC = () => {
   const handleRuntimeStop = useCallback(() => {
     disarmAndCommitTake();
     clearPendingCells();
+    setQueuedSnapshotId(null);
+    songStartBarRef.current = null;
+    prevBarRef.current = -1;
+    setActiveSongBlockBar(0);
+    if (songBounceActiveRef.current) {
+      songBounceActiveRef.current = false;
+      setSongBounceActive(false);
+      void strudelRuntime.stopRecordingAndDownload(`${liveProjectRef.current.name}-song`);
+    }
   }, [disarmAndCommitTake, clearPendingCells]);
 
   const {
@@ -1128,6 +1167,225 @@ export const App: React.FC = () => {
     [finalizeHeldNoteEntry],
   );
 
+  const effectiveSongBlocks = useMemo(
+    () =>
+      project.songBlocks && project.songBlocks.length > 0
+        ? project.songBlocks
+        : buildDefaultSongBlocks(project.snapshots),
+    [project.songBlocks, project.snapshots],
+  );
+
+  const handleRequestTriggerSnapshot = useCallback(
+    (snapshotId: string) => {
+      if (!runtimeStatus.playing || playMode === 'song' || queuedSnapshotId === snapshotId) {
+        setQueuedSnapshotId(null);
+        handleTriggerSnapshot(snapshotId);
+        return;
+      }
+      setQueuedSnapshotId(snapshotId);
+    },
+    [runtimeStatus.playing, playMode, queuedSnapshotId, handleTriggerSnapshot],
+  );
+
+  // Bar-quantized Section switching (Loop mode) & Song Block advancement (Song mode)
+  const currentBarInt = Math.floor(Math.max(0, cycleNow));
+  useEffect(() => {
+    if (!runtimeStatus.playing) {
+      prevBarRef.current = -1;
+      songStartBarRef.current = null;
+      return;
+    }
+
+    if (playMode === 'song' && songStartBarRef.current === null) {
+      songStartBarRef.current = currentBarInt;
+      prevBarRef.current = currentBarInt;
+      setActiveSongBlockIndex(0);
+      setActiveSongBlockBar(0);
+      return;
+    }
+
+    if (prevBarRef.current === -1) {
+      prevBarRef.current = currentBarInt;
+      return;
+    }
+
+    if (currentBarInt <= prevBarRef.current) return;
+    prevBarRef.current = currentBarInt;
+
+    if (playMode === 'loop' && queuedSnapshotId) {
+      const nextId = queuedSnapshotId;
+      setQueuedSnapshotId(null);
+      handleTriggerSnapshot(nextId);
+      return;
+    }
+
+    if (playMode === 'song' && effectiveSongBlocks.length > 0 && songStartBarRef.current !== null) {
+      const elapsed = Math.max(0, currentBarInt - songStartBarRef.current);
+      const totalBars = effectiveSongBlocks.reduce((s, b) => s + b.bars, 0);
+      if (totalBars <= 0) return;
+
+      if (songBounceActiveRef.current && elapsed >= totalBars) {
+        songBounceActiveRef.current = false;
+        setSongBounceActive(false);
+        void strudelRuntime.stopRecordingAndDownload(`${liveProjectRef.current.name}-song`);
+        handleHush();
+        pushToast({
+          severity: 'info',
+          title: 'Song bounce complete',
+          message: `Exported ${totalBars}-bar arrangement.`,
+        });
+        return;
+      }
+
+      const pos = elapsed % totalBars;
+      let cursor = 0;
+      let nextIdx = 0;
+      let localBar = 0;
+      for (let i = 0; i < effectiveSongBlocks.length; i += 1) {
+        const blk = effectiveSongBlocks[i];
+        if (pos < cursor + blk.bars) {
+          nextIdx = i;
+          localBar = pos - cursor;
+          break;
+        }
+        cursor += blk.bars;
+      }
+
+      setActiveSongBlockIndex(nextIdx);
+      setActiveSongBlockBar(localBar);
+      const targetBlock = effectiveSongBlocks[nextIdx];
+      if (targetBlock && targetBlock.snapshotId !== liveProjectRef.current.activeSnapshotId) {
+        handleTriggerSnapshot(targetBlock.snapshotId);
+      }
+    }
+  }, [
+    currentBarInt,
+    runtimeStatus.playing,
+    playMode,
+    queuedSnapshotId,
+    effectiveSongBlocks,
+    handleTriggerSnapshot,
+    handleHush,
+    pushToast,
+  ]);
+
+  const handleBounceSong = useCallback(async () => {
+    if (songBounceActiveRef.current) {
+      songBounceActiveRef.current = false;
+      setSongBounceActive(false);
+      await strudelRuntime.stopRecordingAndDownload(`${liveProjectRef.current.name}-song`);
+      handleHush();
+      return;
+    }
+
+    const blocks = effectiveSongBlocks;
+    if (blocks.length === 0) return;
+    const totalBars = blocks.reduce((s, b) => s + b.bars, 0);
+
+    try {
+      await strudelRuntime.ensureInitialized();
+    } catch (err) {
+      pushToast({
+        severity: 'error',
+        title: 'Audio engine failed',
+        message: err instanceof Error ? err.message : 'Unable to initialize WebAudio.',
+      });
+      return;
+    }
+
+    setPlayMode('song');
+    setActiveSongBlockIndex(0);
+    setActiveSongBlockBar(0);
+    songStartBarRef.current = null;
+    prevBarRef.current = -1;
+    handleTriggerSnapshot(blocks[0].snapshotId);
+    strudelRuntime.stop();
+
+    const started = strudelRuntime.startRecording();
+    if (!started) {
+      pushToast({
+        severity: 'warn',
+        title: 'Recording unavailable',
+        message: 'Could not start MediaRecorder for Song Bounce.',
+      });
+      return;
+    }
+
+    songBounceActiveRef.current = true;
+    setSongBounceActive(true);
+    pushToast({
+      severity: 'info',
+      title: 'Bouncing full song',
+      message: `Recording ${totalBars} bars from the beginning...`,
+    });
+
+    const firstSnap = liveProjectRef.current.snapshots.find((s) => s.id === blocks[0].snapshotId);
+    const code = firstSnap
+      ? compileProject({
+          ...liveProjectRef.current,
+          bpm: firstSnap.bpm,
+          key: firstSnap.key,
+          loopBars: firstSnap.loopBars,
+          grid: firstSnap.grid,
+          ...(firstSnap.swing ? { swing: firstSnap.swing } : {}),
+          frames: firstSnap.frames,
+        })
+      : latestCompiledCodeRef.current;
+
+    const res = await strudelRuntime.playCode(code);
+    setEvalError(res.ok ? null : res.error || 'Evaluation error');
+  }, [effectiveSongBlocks, handleTriggerSnapshot, handleHush, pushToast, setEvalError]);
+
+  const handleCaptureLastJam = useCallback(() => {
+    if (!selectedFrame) return;
+    const now = Date.now();
+    const hits = jamBufferRef.current.filter(
+      (h) => h.frameId === selectedFrame.id && now - h.capturedAt < 25000,
+    );
+    if (hits.length === 0) return;
+
+    let wroteCount = 0;
+    const touched = new Set<string>();
+    beginTake();
+    updateLiveProject((latest) => {
+      let proj = latest;
+      for (const hit of hits) {
+        const res = applyRecordedNoteOn(
+          proj,
+          {
+            frameId: hit.frameId,
+            stepIndex: hit.stepIndex,
+            notes: hit.notes,
+            velocity: hit.velocity,
+            laneId: hit.laneId,
+            laneSound: hit.laneSound,
+            laneBank: hit.laneBank,
+          },
+          recordMode,
+          touched,
+        );
+        if (res.wrote) {
+          proj = res.project;
+          wroteCount += 1;
+        }
+      }
+      return proj;
+    });
+    commitTake();
+    jamBufferRef.current = [];
+    setJamBufferCount(0);
+
+    if (wroteCount > 0) {
+      const rec = createTakeRecord(selectedFrame.id, wroteCount);
+      setTakes((prev) => appendTakeRecord(prev, rec, 5));
+      pushToast({
+        severity: 'info',
+        title: 'Jam captured',
+        message: `Saved ${wroteCount} note${wroteCount === 1 ? '' : 's'} into ${selectedFrame.name}.`,
+      });
+    }
+  }, [selectedFrame, beginTake, updateLiveProject, commitTake, recordMode, pushToast]);
+
   const recordPerformHit = useCallback(
     (
       hit: {
@@ -1140,7 +1398,7 @@ export const App: React.FC = () => {
       holdKey?: string,
       eventTimeMs?: number,
     ) => {
-      if (!armedRef.current || !strudelRuntime.isPlaying() || !selectedFrame) return;
+      if (!strudelRuntime.isPlaying() || !selectedFrame) return;
       const timing = strudelRuntime.getTimingContext();
       if (!timing) return;
 
@@ -1155,6 +1413,27 @@ export const App: React.FC = () => {
       });
       const stepsPerBar = getEffectiveStepsPerBar(selectedFrame, curSnap.grid);
       const q = quantizeCycleToStep(cyclePos, curSnap.loopBars, stepsPerBar);
+
+      // Passive rolling Capture Last Jam buffer when NOT armed
+      if (!armedRef.current) {
+        const now = Date.now();
+        const filtered = jamBufferRef.current.filter(
+          (h) => h.frameId === selectedFrame.id && now - h.capturedAt < 25000,
+        );
+        filtered.push({
+          frameId: selectedFrame.id,
+          stepIndex: q.stepIndex,
+          notes: hit.notes,
+          velocity: hit.velocity,
+          laneId: hit.laneId,
+          laneSound: hit.laneSound,
+          laneBank: hit.laneBank,
+          capturedAt: now,
+        });
+        jamBufferRef.current = filtered.slice(-64);
+        setJamBufferCount(jamBufferRef.current.length);
+        return;
+      }
       const pendingUntilCycle = computePendingUntilCycle(
         q.roundedAbsStep,
         q.totalSteps,
@@ -1922,8 +2201,10 @@ export const App: React.FC = () => {
         onGridChange={setGrid}
         onMasterGainChange={setMasterGain}
         onLoadProject={handleLoadFactoryProject}
-        onTriggerSnapshot={handleTriggerSnapshot}
+        onTriggerSnapshot={handleRequestTriggerSnapshot}
         onCaptureSnapshot={handleCaptureSnapshot}
+        onBounceSong={() => void handleBounceSong()}
+        songBouncing={songBounceActive}
         onExportProject={handleExportProject}
         onImportProject={handleImportProject}
         onToggleBrowser={toggleBrowser}
@@ -1980,6 +2261,33 @@ export const App: React.FC = () => {
         )}
 
         <main id="scene-main" className="center-stage" tabIndex={-1} aria-hidden={performModeOpen}>
+          <SongStrip
+            snapshots={project.snapshots}
+            activeSnapshotId={project.activeSnapshotId}
+            queuedSnapshotId={queuedSnapshotId}
+            playMode={playMode}
+            songBlocks={effectiveSongBlocks}
+            activeSongBlockIndex={activeSongBlockIndex}
+            activeSongBlockBar={activeSongBlockBar}
+            isPlaying={runtimeStatus.playing}
+            bpm={project.bpm}
+            swing={project.swing ?? 0}
+            songBouncing={songBounceActive}
+            onChangePlayMode={(mode) => {
+              setPlayMode(mode);
+              setQueuedSnapshotId(null);
+              songStartBarRef.current = null;
+            }}
+            onTriggerSnapshot={handleRequestTriggerSnapshot}
+            onCaptureSnapshot={handleCaptureSnapshot}
+            onUpdateSnapshot={handleUpdateSnapshot}
+            onRenameSnapshot={handleRenameSnapshot}
+            onDeleteSnapshot={handleDeleteSnapshot}
+            onCreateRecipeSnapshot={handleCreateRecipeSnapshot}
+            onChangeSongBlocks={setSongBlocks}
+            onBounceSong={() => void handleBounceSong()}
+            onSwingChange={setSwing}
+          />
           <SceneRack
             frames={project.frames}
             selectedFrameId={selectedFrame?.id || ''}
@@ -1992,8 +2300,6 @@ export const App: React.FC = () => {
             projectKey={project.key}
             loopBars={project.loopBars}
             grid={project.grid}
-            snapshots={project.snapshots}
-            activeSnapshotId={project.activeSnapshotId}
             midiConnected={midiState.status === 'connected'}
             trialState={trialState}
             stepInspectorSlot={
@@ -2013,8 +2319,6 @@ export const App: React.FC = () => {
                 />
               ) : null
             }
-            onTriggerSnapshot={handleTriggerSnapshot}
-            onCaptureSnapshot={handleCaptureSnapshot}
             onSelectFrame={handleSelectFrame}
             onSelectCell={handleSelectCell}
             onSelectFrameCell={handleSelectFrameCell}
@@ -2105,6 +2409,8 @@ export const App: React.FC = () => {
                   trialCellId={trialState?.cellId ?? null}
                   trialState={trialState}
                   takes={takes}
+                  jamBufferCount={jamBufferCount}
+                  onCaptureJam={handleCaptureLastJam}
                   midiDeviceName={midiState.status === 'connected' ? midiState.activeDeviceName : null}
                   sliceBank={performSliceBank}
                   onSliceBankChange={setPerformSliceBank}
@@ -2276,6 +2582,8 @@ export const App: React.FC = () => {
             trialCellId={trialState?.cellId ?? null}
             trialState={trialState}
             takes={takes}
+            jamBufferCount={jamBufferCount}
+            onCaptureJam={handleCaptureLastJam}
             midiDeviceName={midiState.status === 'connected' ? midiState.activeDeviceName : null}
             sliceBank={performSliceBank}
             onSliceBankChange={setPerformSliceBank}

@@ -5570,3 +5570,338 @@ dialog.studio-dialog.settings-dialog {
   flex: 1;
   min-width: 0;
 }
+
+/* ---------- Phase 3: Song Strip & Arrangement Bar ---------- */
+.song-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px var(--space-3);
+  background: var(--raised);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 30;
+  overflow: visible;
+}
+
+.song-strip.is-collapsed {
+  min-height: 30px;
+  padding: 3px var(--space-3);
+}
+
+.song-strip-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.song-strip-summary {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.song-strip-center {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+}
+
+.song-chips-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.song-chips-row::-webkit-scrollbar {
+  display: none;
+}
+
+.song-section-chip-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--snapshot-color, var(--accent));
+  background: var(--surface);
+  flex-shrink: 0;
+  transition: border-color var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out);
+}
+
+.song-section-chip-wrap.is-active {
+  border-color: var(--select);
+  border-left-color: var(--snapshot-color, var(--accent));
+  background: var(--soft);
+}
+
+.song-section-chip-wrap.is-queued {
+  border-color: var(--accent-secondary);
+}
+
+.song-section-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.song-section-num {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.song-section-name {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.song-queued-tag {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--tint-cyan-14);
+  color: var(--accent-secondary);
+}
+
+.song-section-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+}
+
+.song-section-more-btn:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.song-block-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--snapshot-color, var(--accent));
+  background: var(--surface);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.song-block-chip.is-playing {
+  border-color: var(--select);
+  background: var(--soft);
+}
+
+.song-block-name {
+  font-weight: 600;
+  color: var(--text);
+  max-width: 96px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.song-block-bars {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--raised);
+  color: var(--accent-secondary);
+}
+
+.song-block-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.song-block-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-dim);
+}
+
+.song-block-mini-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.song-total-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.song-add-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.song-popover {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 85;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.song-popover-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  transition: background var(--motion-fast) var(--ease-out);
+}
+
+.song-popover-item:hover {
+  background: var(--hover);
+}
+
+.song-popover-item.is-danger {
+  color: var(--status-err);
+}
+
+.song-popover-item.is-danger:hover {
+  background: var(--tint-red-16);
+}
+
+.song-recipe-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.song-recipe-text small {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.song-rename-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+}
+
+.song-rename-row input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 2px 6px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11px;
+}
+
+.song-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.song-bounce-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.song-bounce-btn.is-bouncing {
+  border-color: var(--status-err);
+  color: var(--status-err);
+  background: var(--tint-red-16);
+}
+
+.song-strip-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.song-swing-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ---------- Phase 3: One-Knob PUMP Macro Divider ---------- */
+.sd-glue-divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 4px;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+
+.perform-capture-btn {
+  white-space: nowrap;
+}

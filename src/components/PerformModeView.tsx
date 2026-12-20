@@ -81,6 +81,8 @@ export interface PerformModeViewProps {
   trialCellId?: string | null;
   trialState?: TrialState | null;
   takes?: PerformTakeSummary[];
+  jamBufferCount?: number;
+  onCaptureJam?: () => void;
   inputBadgeLabel?: string;
   midiDeviceName?: string | null;
   sliceBank?: 0 | 1;
@@ -247,6 +249,8 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
   trialCellId = null,
   trialState = null,
   takes = [],
+  jamBufferCount = 0,
+  onCaptureJam,
   inputBadgeLabel = 'Keyboard',
   midiDeviceName = null,
   docked = false,
@@ -1322,6 +1326,17 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
                 <span className="perform-arm-dot" aria-hidden="true" />
                 <span>{armed ? 'REC ARMED' : countInActive ? 'COUNT-IN...' : 'Arm'}</span>
               </button>
+
+              {jamBufferCount > 0 && !armed && onCaptureJam && (
+                <button
+                  type="button"
+                  className="mini-btn accent perform-capture-btn"
+                  onClick={onCaptureJam}
+                  title="Save your recent unrecorded jam notes into this track loop"
+                >
+                  Capture Jam ({jamBufferCount})
+                </button>
+              )}
 
               <label className="perform-rec-field">
                 <span>Mode</span>

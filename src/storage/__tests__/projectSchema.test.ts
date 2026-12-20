@@ -825,4 +825,39 @@ describe('projectSchema', () => {
       movementCycles: 0.25,
     });
   });
+
+  it('round-trips swing, params.pump, and songBlocks and drops invalid songBlock references', () => {
+    const base = makeMinimalV3Project();
+    const snapId = 'snap-1';
+    const withPhase3 = {
+      ...base,
+      swing: 0.22,
+      frames: [
+        {
+          ...base.frames[0],
+          params: { ...base.frames[0].params, pump: 0.65 },
+        },
+      ],
+      snapshots: [
+        {
+          id: snapId,
+          name: 'Main Groove',
+          frames: base.frames,
+          swing: 0.18,
+        },
+      ],
+      songBlocks: [
+        { id: 'blk-1', snapshotId: snapId, bars: 8 },
+        { id: 'blk-bad', snapshotId: 'nonexistent', bars: 4 },
+      ],
+    };
+
+    const res = validateProject(withPhase3);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.project.swing).toBe(0.22);
+    expect(res.project.frames[0].params.pump).toBe(0.65);
+    expect(res.project.snapshots[0].swing).toBe(0.18);
+    expect(res.project.songBlocks).toEqual([{ id: 'blk-1', snapshotId: snapId, bars: 8 }]);
+  });
 });

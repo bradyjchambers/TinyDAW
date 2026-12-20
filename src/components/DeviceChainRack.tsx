@@ -708,6 +708,25 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       />
                     </div>
                   ))}
+                  {frame.role !== 'drums' && frame.role !== 'percussion' && frame.role !== 'custom' && (
+                    <>
+                      <span className="sd-glue-divider" aria-hidden="true" />
+                      <div className="macro-knob macro-knob-pump">
+                        <RotaryKnob
+                          label="PUMP"
+                          strudelMethod="sidechain duck"
+                          value={p.pump ?? 0}
+                          min={0}
+                          max={1}
+                          step={0.05}
+                          defaultValue={0}
+                          accentColor="var(--primary)"
+                          format={(v) => (v <= 0.01 ? 'OFF' : `${Math.round(v * 100)}%`)}
+                          onChange={(pump) => setParam('pump', pump > 0.01 ? pump : undefined)}
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             ) : (

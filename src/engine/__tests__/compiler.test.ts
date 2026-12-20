@@ -706,4 +706,32 @@ describe('compiler', () => {
     expect(hpfCode).toContain('s("white@16")');
     expect(hpfCode).toContain('.hpf(saw.range(200, 4500).slow(8))');
   });
+
+  it('compiles sidechain pump (.gain(saw.range(...).fast(4))) and global swing (.swingBy(..., 8))', () => {
+    const bassFrame = makeFrame({
+      id: 'pump_bass',
+      name: 'Pump Bass',
+      role: 'bass',
+      pitchInput: 'notes',
+      key: { mode: 'follow' },
+      source: { sound: 'sawtooth', bank: '' },
+      params: createDefaultParams({ sound: 'sawtooth', bank: '', gain: 0.8, pump: 0.5 }),
+      cells: [makeCell(['c2'], { length: 4 })],
+    });
+    const baseProj = makeProject([bassFrame]);
+    const pumped = compileProject(baseProj);
+    expect(pumped).toContain('.gain(saw.range(0.45, 0.8).fast(4))');
+    expect(pumped).not.toContain('.swingBy(');
+
+    const swung = compileProject({ ...baseProj, swing: 0.18 });
+    expect(swung).toContain('.swingBy(0.18, 8)');
+
+    const noPumpOrSwing = compileProject({
+      ...baseProj,
+      swing: 0,
+      frames: [{ ...bassFrame, params: { ...bassFrame.params, pump: 0 } }],
+    });
+    expect(noPumpOrSwing).not.toContain('saw.range(');
+    expect(noPumpOrSwing).not.toContain('.swingBy(');
+  });
 });

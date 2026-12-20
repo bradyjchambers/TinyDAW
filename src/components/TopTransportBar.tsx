@@ -52,6 +52,8 @@ interface TopTransportBarProps {
   onLoadProject: (projId: string) => void;
   onTriggerSnapshot?: (snapshotId: string) => void;
   onCaptureSnapshot?: () => void;
+  onBounceSong?: () => void;
+  songBouncing?: boolean;
   onExportProject: () => void;
   onImportProject: (file: File) => void;
   onToggleBrowser: () => void;
@@ -86,6 +88,8 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   onGridChange,
   onMasterGainChange,
   onLoadProject,
+  onBounceSong,
+  songBouncing = false,
   onExportProject,
   onImportProject,
   onToggleBrowser,
@@ -509,6 +513,20 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
                   <Circle size={12} aria-hidden="true" />
                   <span>Bounce Live Audio (.webm)</span>
                 </button>
+                {onBounceSong && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="export-popover-item"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      onBounceSong();
+                    }}
+                  >
+                    <Play size={12} aria-hidden="true" />
+                    <span>{songBouncing ? 'Stop Song Bounce' : 'Bounce Full Song'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"

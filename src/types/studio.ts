@@ -114,6 +114,7 @@ export interface FrameParams {
   delayFeedback: number;
   orbit: number;
   juxRev: boolean;
+  pump?: number;
 
   // Signal LFO Modulators
   mods: Partial<Record<ModTarget, ModConfig>>;
@@ -223,6 +224,12 @@ export interface Frame {
   customCode: string;
 }
 
+export interface SongBlock {
+  id: string;
+  snapshotId: string;
+  bars: number;
+}
+
 export interface Snapshot {
   id: string;
   name: string;
@@ -231,6 +238,7 @@ export interface Snapshot {
   key: ProjectKey;
   loopBars: LoopBars;
   grid: GridResolution;
+  swing?: number;
   frames: Frame[];
 }
 
@@ -243,8 +251,10 @@ export interface StudioProject {
   key: ProjectKey;
   loopBars: LoopBars;
   grid: GridResolution;
+  swing?: number;
   frames: Frame[];
   snapshots: Snapshot[];
+  songBlocks?: SongBlock[];
   activeSnapshotId: string | null;
   customCodeOverride: string | null;
 }

@@ -550,6 +550,73 @@ describe('projectReducer', () => {
     const disabled = projectReducer(edited, { type: 'TOGGLE_CODE_OVERRIDE', enabled: false });
     expect(disabled.customCodeOverride).toBeNull();
   });
+
+  it('handles SET_SWING, UPDATE_SNAPSHOT, RENAME_SNAPSHOT, DELETE_SNAPSHOT, CREATE_RECIPE_SNAPSHOT, and SET_SONG_BLOCKS', () => {
+    const proj = makeProject();
+
+    // SET_SWING
+    const swung = projectReducer(proj, { type: 'SET_SWING', swing: 0.18 });
+    expect(swung.swing).toBe(0.18);
+    const unswung = projectReducer(swung, { type: 'SET_SWING', swing: 0 });
+    expect(unswung.swing).toBeUndefined();
+
+    // RENAME_SNAPSHOT & UPDATE_SNAPSHOT
+    const targetSnapId = proj.snapshots[0].id;
+    const renamed = projectReducer(swung, {
+      type: 'RENAME_SNAPSHOT',
+      snapshotId: targetSnapId,
+      name: '1 · Intro Groove',
+    });
+    expect(renamed.snapshots[0].name).toBe('1 · Intro Groove');
+
+    const modifiedBpm = projectReducer(renamed, { type: 'SET_BPM', bpm: 140 });
+    const updatedSnap = projectReducer(modifiedBpm, {
+      type: 'UPDATE_SNAPSHOT',
+      snapshotId: targetSnapId,
+    });
+    expect(updatedSnap.snapshots[0].bpm).toBe(140);
+    expect(updatedSnap.snapshots[0].swing).toBe(0.18);
+
+    // SET_SONG_BLOCKS & DELETE_SNAPSHOT cleanup
+    const withBlocks = projectReducer(updatedSnap, {
+      type: 'SET_SONG_BLOCKS',
+      blocks: [
+        { id: 'b1', snapshotId: proj.snapshots[0].id, bars: 4 },
+        { id: 'b2', snapshotId: proj.snapshots[1].id, bars: 8 },
+      ],
+    });
+    expect(withBlocks.songBlocks).toHaveLength(2);
+
+    const afterDelete = projectReducer(withBlocks, {
+      type: 'DELETE_SNAPSHOT',
+      snapshotId: proj.snapshots[1].id,
+    });
+    expect(afterDelete.snapshots).toHaveLength(proj.snapshots.length - 1);
+    expect(afterDelete.songBlocks).toHaveLength(1);
+
+    // Cannot delete last remaining snapshot
+    let single = afterDelete;
+    while (single.snapshots.length > 1) {
+      single = projectReducer(single, {
+        type: 'DELETE_SNAPSHOT',
+        snapshotId: single.snapshots[single.snapshots.length - 1].id,
+      });
+    }
+    expect(
+      projectReducer(single, { type: 'DELETE_SNAPSHOT', snapshotId: single.snapshots[0].id }),
+    ).toBe(single);
+
+    // CREATE_RECIPE_SNAPSHOT
+    const withBuildup = projectReducer(withBlocks, {
+      type: 'CREATE_RECIPE_SNAPSHOT',
+      recipe: 'buildup',
+      id: 'sc_build_test',
+    });
+    expect(withBuildup.activeSnapshotId).toBe('sc_build_test');
+    expect(withBuildup.snapshots.some((s) => s.id === 'sc_build_test')).toBe(true);
+    expect(withBuildup.frames.some((f) => f.role === 'texture')).toBe(true);
+    expect(withBuildup.songBlocks?.some((b) => b.snapshotId === 'sc_build_test')).toBe(true);
+  });
 });
 
 describe('deriveCoalesceKey', () => {

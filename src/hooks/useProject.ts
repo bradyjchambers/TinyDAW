@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { compileProject } from '../engine/compiler';
+import type { EdmSectionRecipe } from '../engine/edmRecipes';
 import { isLaneRole, makeCell, makeEmptyCell } from '../engine/frameHelpers';
 import { expandChordSymbol } from '../engine/musicTheory';
 import {
@@ -33,6 +34,7 @@ import {
   type LoopBars,
   type PadInteractionMode,
   type Role,
+  type SongBlock,
   type StudioProject,
 } from '../types/studio';
 
@@ -252,6 +254,13 @@ export function useProject({
     dispatch({
       type: 'PROJECT_ACTION',
       action: { type: 'SET_GRID', grid },
+    });
+  }, []);
+
+  const setSwing = useCallback((swing: number) => {
+    dispatch({
+      type: 'PROJECT_ACTION',
+      action: { type: 'SET_SWING', swing },
     });
   }, []);
 
@@ -865,6 +874,41 @@ export function useProject({
     });
   }, []);
 
+  const handleUpdateSnapshot = useCallback((snapshotId: string) => {
+    dispatch({
+      type: 'PROJECT_ACTION',
+      action: { type: 'UPDATE_SNAPSHOT', snapshotId },
+    });
+  }, []);
+
+  const handleRenameSnapshot = useCallback((snapshotId: string, name: string) => {
+    dispatch({
+      type: 'PROJECT_ACTION',
+      action: { type: 'RENAME_SNAPSHOT', snapshotId, name },
+    });
+  }, []);
+
+  const handleDeleteSnapshot = useCallback((snapshotId: string) => {
+    dispatch({
+      type: 'PROJECT_ACTION',
+      action: { type: 'DELETE_SNAPSHOT', snapshotId },
+    });
+  }, []);
+
+  const handleCreateRecipeSnapshot = useCallback((recipe: EdmSectionRecipe) => {
+    dispatch({
+      type: 'PROJECT_ACTION',
+      action: { type: 'CREATE_RECIPE_SNAPSHOT', recipe },
+    });
+  }, []);
+
+  const setSongBlocks = useCallback((blocks: SongBlock[]) => {
+    dispatch({
+      type: 'PROJECT_ACTION',
+      action: { type: 'SET_SONG_BLOCKS', blocks },
+    });
+  }, []);
+
   const handleExportProject = useCallback(() => {
     const payload = { ...project, schemaVersion: CURRENT_SCHEMA_VERSION };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -930,6 +974,7 @@ export function useProject({
     setProjectKey,
     setLoopBars,
     setGrid,
+    setSwing,
     setMasterGain,
     updateFrame,
     handleAddFrame,
@@ -960,6 +1005,11 @@ export function useProject({
     handleLoadFactoryProject,
     handleTriggerSnapshot,
     handleCaptureSnapshot,
+    handleUpdateSnapshot,
+    handleRenameSnapshot,
+    handleDeleteSnapshot,
+    handleCreateRecipeSnapshot,
+    setSongBlocks,
     handleExportProject,
     handleImportProject,
   };

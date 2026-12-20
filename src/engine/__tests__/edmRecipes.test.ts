@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { createFactoryProjects } from '../../data/factoryProjects';
+import { compileProject } from '../compiler';
+import { applyEdmRecipeToFrames, buildDefaultSongBlocks } from '../edmRecipes';
+
+describe('edmRecipes', () => {
+  it('builds default 4-bar SongBlocks for every snapshot', () => {
+    const proj = createFactoryProjects()[0];
+    const blocks = buildDefaultSongBlocks(proj.snapshots);
+    expect(blocks).toHaveLength(proj.snapshots.length);
+    for (let i = 0; i < proj.snapshots.length; i++) {
+      expect(blocks[i].snapshotId).toBe(proj.snapshots[i].id);
+      expect(blocks[i].bars).toBe(4);
+    }
+  });
+
+  it('applies breakdown recipe non-mutatingly (mutes drums, softens bass, opens space)', () => {
+    const proj = createFactoryProjects()[0];
+    const origKickMuted = proj.frames[0].muted;
+    const origBassLpf = proj.frames[3].params.lpf;
+    const res = applyEdmRecipeToFrames(proj.frames, 'breakdown', proj.loopBars, proj.grid, proj.key);
+
+    expect(proj.frames[0].muted).toBe(origKickMuted);
+    expect(proj.frames[3].params.lpf).toBe(origBassLpf);
+
+    expect(res.name).toBe('Breakdown');
+    expect(res.frames.filter((f) => f.role === 'drums').every((f) => f.muted)).toBe(true);
+    const bass = res.frames.find((f) => f.role === 'bass')!;
+    expect(bass.params.lpf).toBeLessThanOrEqual(480);
+    const chords = res.frames.find((f) => f.role === 'chords')!;
+    expect(chords.params.room).toBeGreaterThanOrEqual(0.58);
+
+    const code = compileProject({ ...proj, frames: res.frames });
+    expect(code.length).toBeGreaterThan(0);
+  });
+
+  it('applies buildup recipe (adds HPF sweep, drum fast2 every(2), and riser texture if missing)', () => {
+    const proj = createFactoryProjects()[0];
+    const res = applyEdmRecipeToFrames(proj.frames, 'buildup', proj.loopBars, proj.grid, proj.key);
+
+    expect(res.name).toBe('Buildup');
+    const bass = res.frames.find((f) => f.role === 'bass')!;
+    expect(bass.params.mods.hpf?.enabled).toBe(true);
+    const kick = res.frames.find((f) => f.role === 'drums')!;
+    expect(kick.transforms.every).toEqual({ enabled: true, cycles: 2, action: 'fast2' });
+    const riser = res.frames.find((f) => f.role === 'texture');
+    expect(riser).toBeDefined();
+    expect(riser?.name).toBe('Build Riser');
+
+    const code = compileProject({ ...proj, frames: res.frames });
+    expect(code).toContain('.hpf(saw.range(160, 2200).slow(4))');
+  });
+
+  it('applies dropPeak recipe (unmutes drums/bass, clears HPF sweep, adds sidechain pump)', () => {
+    const proj = createFactoryProjects()[0];
+    const breakdown = applyEdmRecipeToFrames(proj.frames, 'breakdown', proj.loopBars, proj.grid, proj.key);
+    const buildup = applyEdmRecipeToFrames(breakdown.frames, 'buildup', proj.loopBars, proj.grid, proj.key);
+    const drop = applyEdmRecipeToFrames(buildup.frames, 'dropPeak', proj.loopBars, proj.grid, proj.key);
+
+    expect(drop.name).toBe('Drop Peak');
+    expect(drop.frames.filter((f) => f.role === 'drums').every((f) => !f.muted)).toBe(true);
+    const bass = drop.frames.find((f) => f.role === 'bass')!;
+    expect(bass.params.mods.hpf).toBeUndefined();
+    expect(bass.params.pump).toBeGreaterThanOrEqual(0.45);
+    const chords = drop.frames.find((f) => f.role === 'chords')!;
+    expect(chords.params.lpf).toBeGreaterThanOrEqual(3600);
+    expect(chords.params.pump).toBeGreaterThanOrEqual(0.45);
+
+    const code = compileProject({ ...proj, frames: drop.frames });
+    expect(code).toContain('.gain(saw.range(');
+  });
+});

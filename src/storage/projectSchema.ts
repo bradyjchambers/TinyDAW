@@ -36,6 +36,7 @@ import {
   type SamplerConfig,
   type SamplerMode,
   type Snapshot,
+  type SongBlock,
   type SometimesAction,
   type StudioProject,
   type TextureConfig,
@@ -372,6 +373,7 @@ function sanitizeFrameParams(raw: unknown): FrameParams {
       : defaults.delayFeedback,
     orbit: isFiniteNumber(raw.orbit) ? raw.orbit : defaults.orbit,
     juxRev: typeof raw.juxRev === 'boolean' ? raw.juxRev : defaults.juxRev,
+    ...(isFiniteNumber(raw.pump) && raw.pump > 0 ? { pump: clamp(raw.pump, 0, 1) } : {}),
 
     mods: sanitizeMods(raw.mods),
   });
@@ -747,6 +749,22 @@ function validateFrame(
   return { ok: true, frame };
 }
 
+function sanitizeSongBlocks(
+  rawBlocks: unknown,
+  validSnapshotIds: Set<string>,
+): SongBlock[] | undefined {
+  if (!Array.isArray(rawBlocks)) return undefined;
+  const blocks: SongBlock[] = [];
+  for (const item of rawBlocks) {
+    if (!isPlainObject(item)) continue;
+    if (typeof item.id !== 'string' || item.id.trim().length === 0) continue;
+    if (typeof item.snapshotId !== 'string' || !validSnapshotIds.has(item.snapshotId)) continue;
+    const bars = isFiniteNumber(item.bars) ? clamp(Math.round(item.bars), 1, 32) : 4;
+    blocks.push({ id: item.id, snapshotId: item.snapshotId, bars });
+  }
+  return blocks.length > 0 ? blocks : undefined;
+}
+
 function sanitizeSnapshots(rawSnapshots: unknown): Snapshot[] {
   if (!Array.isArray(rawSnapshots)) return [];
   const snapshots: Snapshot[] = [];
@@ -781,6 +799,9 @@ function sanitizeSnapshots(rawSnapshots: unknown): Snapshot[] {
       key: sanitizeProjectKey(rawSnapshot.key),
       loopBars: sanitizeLoopBars(rawSnapshot.loopBars),
       grid: sanitizeGrid(rawSnapshot.grid),
+      ...(isFiniteNumber(rawSnapshot.swing) && rawSnapshot.swing > 0
+        ? { swing: clamp(rawSnapshot.swing, 0, 0.45) }
+        : {}),
       frames,
     });
   }
@@ -1193,6 +1214,10 @@ export function validateProject(input: unknown): ValidationResult {
     frames.push(frameRes.frame);
   }
 
+  const snapshots = sanitizeSnapshots(input.snapshots);
+  const validSnapshotIds = new Set(snapshots.map((s) => s.id));
+  const songBlocks = sanitizeSongBlocks(input.songBlocks, validSnapshotIds);
+
   return {
     ok: true,
     project: {
@@ -1204,8 +1229,12 @@ export function validateProject(input: unknown): ValidationResult {
       key: sanitizeProjectKey(input.key),
       loopBars: sanitizeLoopBars(input.loopBars),
       grid: sanitizeGrid(input.grid),
+      ...(isFiniteNumber(input.swing) && input.swing > 0
+        ? { swing: clamp(input.swing, 0, 0.45) }
+        : {}),
       frames,
-      snapshots: sanitizeSnapshots(input.snapshots),
+      snapshots,
+      ...(songBlocks ? { songBlocks } : {}),
       activeSnapshotId:
         typeof input.activeSnapshotId === 'string' ? input.activeSnapshotId : null,
       customCodeOverride:

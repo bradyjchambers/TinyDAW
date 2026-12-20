@@ -2,6 +2,10 @@ import { applyPresetToFrame, buildStarterFrame, changeFrameRole } from '../data/
 import { FRAME_COLORS } from '../data/soundCatalog';
 import { compileProject } from '../engine/compiler';
 import {
+  applyEdmRecipeToFrames,
+  type EdmSectionRecipe,
+} from '../engine/edmRecipes';
+import {
   getTargetCellCount,
   isLaneRole,
   makeEmptyCell,
@@ -21,6 +25,7 @@ import type {
   Role,
   SamplerConfig,
   Snapshot,
+  SongBlock,
   StudioProject,
   TextureConfig,
 } from '../types/studio';
@@ -31,6 +36,7 @@ export type ProjectAction =
   | { type: 'SET_PROJECT_KEY'; root: string; scale: string }
   | { type: 'SET_LOOP_BARS'; loopBars: LoopBars }
   | { type: 'SET_GRID'; grid: GridResolution }
+  | { type: 'SET_SWING'; swing: number }
   | { type: 'SET_MASTER_GAIN'; masterGain: number }
   | { type: 'ADD_FRAME'; frame: Frame }
   | { type: 'DUPLICATE_FRAME'; copy: Frame }
@@ -64,6 +70,11 @@ export type ProjectAction =
   | { type: 'REMOVE_LAST_CELL'; frameId: string; laneId?: string }
   | { type: 'TRIGGER_SNAPSHOT'; snapshotId: string }
   | { type: 'CAPTURE_SNAPSHOT'; id?: string }
+  | { type: 'UPDATE_SNAPSHOT'; snapshotId: string }
+  | { type: 'RENAME_SNAPSHOT'; snapshotId: string; name: string }
+  | { type: 'DELETE_SNAPSHOT'; snapshotId: string }
+  | { type: 'CREATE_RECIPE_SNAPSHOT'; recipe: EdmSectionRecipe; id?: string }
+  | { type: 'SET_SONG_BLOCKS'; blocks: SongBlock[] }
   | { type: 'TOGGLE_CODE_OVERRIDE'; enabled: boolean }
   | { type: 'SET_CUSTOM_CODE'; code: string };
 
@@ -274,6 +285,17 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
       };
     }
 
+    case 'SET_SWING': {
+      const nextSwing = Math.max(0, Math.min(0.45, Number.isFinite(action.swing) ? action.swing : 0));
+      const curSwing = state.swing ?? 0;
+      if (Math.abs(curSwing - nextSwing) < 0.0001) return state;
+      if (nextSwing <= 0.001) {
+        const { swing: _cleared, ...rest } = state;
+        return rest;
+      }
+      return { ...state, swing: nextSwing };
+    }
+
     case 'SET_MASTER_GAIN':
       return state.masterGain === action.masterGain
         ? state
@@ -474,12 +496,14 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
       const snap = state.snapshots.find((s) => s.id === action.snapshotId);
       if (!snap) return state;
       const clonedFrames = JSON.parse(JSON.stringify(snap.frames)) as Frame[];
+      const { swing: _oldSwing, ...rest } = state;
       return {
-        ...state,
+        ...rest,
         bpm: snap.bpm,
         key: { ...snap.key },
         loopBars: snap.loopBars,
         grid: snap.grid,
+        ...(snap.swing && snap.swing > 0 ? { swing: snap.swing } : {}),
         frames: clonedFrames,
         activeSnapshotId: snap.id,
         customCodeOverride: null,
@@ -497,6 +521,7 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
         key: { ...state.key },
         loopBars: state.loopBars,
         grid: state.grid,
+        ...(state.swing && state.swing > 0 ? { swing: state.swing } : {}),
         frames: JSON.parse(JSON.stringify(state.frames)) as Frame[],
       };
       return {
@@ -505,6 +530,92 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
         activeSnapshotId: id,
       };
     }
+
+    case 'UPDATE_SNAPSHOT': {
+      const idx = state.snapshots.findIndex((s) => s.id === action.snapshotId);
+      if (idx === -1) return state;
+      const prevSnap = state.snapshots[idx];
+      const updated: Snapshot = {
+        ...prevSnap,
+        bpm: state.bpm,
+        key: { ...state.key },
+        loopBars: state.loopBars,
+        grid: state.grid,
+        ...(state.swing && state.swing > 0 ? { swing: state.swing } : { swing: undefined }),
+        frames: JSON.parse(JSON.stringify(state.frames)) as Frame[],
+      };
+      const snapshots = state.snapshots.slice();
+      snapshots[idx] = updated;
+      return { ...state, snapshots, activeSnapshotId: updated.id };
+    }
+
+    case 'RENAME_SNAPSHOT': {
+      const trimmed = action.name.trim();
+      if (!trimmed) return state;
+      const idx = state.snapshots.findIndex((s) => s.id === action.snapshotId);
+      if (idx === -1 || state.snapshots[idx].name === trimmed) return state;
+      const snapshots = state.snapshots.slice();
+      snapshots[idx] = { ...snapshots[idx], name: trimmed };
+      return { ...state, snapshots };
+    }
+
+    case 'DELETE_SNAPSHOT': {
+      if (state.snapshots.length <= 1) return state;
+      if (!state.snapshots.some((s) => s.id === action.snapshotId)) return state;
+      const snapshots = state.snapshots.filter((s) => s.id !== action.snapshotId);
+      const nextActive =
+        state.activeSnapshotId === action.snapshotId
+          ? snapshots[0]?.id ?? null
+          : state.activeSnapshotId;
+      const nextBlocks = state.songBlocks?.filter((b) => b.snapshotId !== action.snapshotId);
+      return {
+        ...state,
+        snapshots,
+        activeSnapshotId: nextActive,
+        ...(state.songBlocks !== undefined ? { songBlocks: nextBlocks } : {}),
+      };
+    }
+
+    case 'CREATE_RECIPE_SNAPSHOT': {
+      const res = applyEdmRecipeToFrames(
+        state.frames,
+        action.recipe,
+        state.loopBars,
+        state.grid,
+        state.key,
+      );
+      const idx = Math.min(6, state.snapshots.length + 1);
+      const id = action.id ?? `sc_rec_${Date.now()}`;
+      const newSnapshot: Snapshot = {
+        id,
+        name: `${idx} · ${res.name}`,
+        color: res.color,
+        bpm: state.bpm,
+        key: { ...state.key },
+        loopBars: state.loopBars,
+        grid: state.grid,
+        ...(state.swing && state.swing > 0 ? { swing: state.swing } : {}),
+        frames: JSON.parse(JSON.stringify(res.frames)) as Frame[],
+      };
+      const nextSnapshots = [...state.snapshots.slice(0, 5), newSnapshot];
+      const nextBlocks = state.songBlocks
+        ? [...state.songBlocks, { id: `blk_${Date.now()}`, snapshotId: id, bars: 4 }]
+        : undefined;
+      return {
+        ...state,
+        frames: res.frames,
+        snapshots: nextSnapshots,
+        activeSnapshotId: id,
+        customCodeOverride: null,
+        ...(nextBlocks !== undefined ? { songBlocks: nextBlocks } : {}),
+      };
+    }
+
+    case 'SET_SONG_BLOCKS':
+      return {
+        ...state,
+        songBlocks: action.blocks,
+      };
 
     case 'TOGGLE_CODE_OVERRIDE': {
       const nextOverride = action.enabled
@@ -544,6 +655,8 @@ export function deriveCoalesceKey(
   switch (action.type) {
     case 'SET_BPM':
       return 'bpm';
+    case 'SET_SWING':
+      return 'swing';
     case 'SET_MASTER_GAIN':
       return 'masterGain';
     case 'SET_CUSTOM_CODE':
@@ -638,6 +751,13 @@ export function deriveCoalesceKey(
             return `frame:${prevFrame.id}:param:mods:${String(changedMods[0])}`;
           }
           return `frame:${prevFrame.id}:param:mods`;
+        }
+        if (
+          paramKey === 'pump' &&
+          (typeof prevFrame.params.pump === 'number' || prevFrame.params.pump === undefined) &&
+          (typeof nextFrame.params.pump === 'number' || nextFrame.params.pump === undefined)
+        ) {
+          return `frame:${prevFrame.id}:param:pump`;
         }
         if (
           (paramKey === 'crush' || paramKey === 'coarse') &&

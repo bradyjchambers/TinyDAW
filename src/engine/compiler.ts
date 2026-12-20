@@ -769,12 +769,18 @@ function appendParamsAndTransforms(
       ? overrides.gainMult
       : 1;
   const effGain = Math.max(0, Math.min(1.5, p.gain * gainMult));
-  const gainExpr = getParamOrMod(
-    'gain',
-    Math.abs(effGain - 0.8) > 0.02 ? fmt(effGain, 2) : null,
-    p.mods,
-  );
-  if (gainExpr) chains.push(`.gain(${gainExpr})`);
+  if (typeof p.pump === 'number' && p.pump > 0.01 && !p.mods.gain?.enabled) {
+    const pumpAmt = Math.max(0, Math.min(1, p.pump));
+    const duckFloor = Math.max(0.04, effGain * (1 - pumpAmt * 0.88));
+    chains.push(`.gain(saw.range(${fmt(duckFloor, 2)}, ${fmt(effGain, 2)}).fast(4))`);
+  } else {
+    const gainExpr = getParamOrMod(
+      'gain',
+      Math.abs(effGain - 0.8) > 0.02 ? fmt(effGain, 2) : null,
+      p.mods,
+    );
+    if (gainExpr) chains.push(`.gain(${gainExpr})`);
+  }
 
   if (p.orbit !== 1) {
     chains.push(`.orbit(${Math.max(1, Math.round(p.orbit))})`);
@@ -1034,13 +1040,18 @@ export function compileProject(
     return `setcpm(${fmt(cpm, 2)})\nsilence`;
   }
 
+  const swingSuffix =
+    typeof project.swing === 'number' && project.swing > 0.005
+      ? `.swingBy(${fmt(Math.min(0.45, project.swing), 2)}, 8)`
+      : '';
+
   if (compiledFrames.length === 1) {
-    return `setcpm(${fmt(cpm, 2)})\n\n// ${compiledFrames[0].frame.name}\n${compiledFrames[0].code.replace(/\n    /g, '\n  ')}`;
+    return `setcpm(${fmt(cpm, 2)})\n\n// ${compiledFrames[0].frame.name}\n${compiledFrames[0].code.replace(/\n    /g, '\n  ')}${swingSuffix ? `\n  ${swingSuffix}` : ''}`;
   }
 
   const body = compiledFrames
     .map(({ frame, code }) => `  // ${frame.name}\n  ${code}`)
     .join(',\n\n');
 
-  return `setcpm(${fmt(cpm, 2)})\n\nstack(\n${body}\n)`;
+  return `setcpm(${fmt(cpm, 2)})\n\nstack(\n${body}\n)${swingSuffix}`;
 }

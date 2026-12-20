@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
 import { computeFramePlayhead } from '../engine/playhead';
 import { isFrameSourceOffRole, type SoundIndex } from '../engine/soundIndex';
 import type { SampleLoadStatus } from '../engine/strudelRuntime';
@@ -11,7 +10,6 @@ import type {
   LoopBars,
   ProjectKey,
   Role,
-  Snapshot,
 } from '../types/studio';
 import {
   getStudioDragData,
@@ -35,13 +33,9 @@ interface SceneRackProps {
   projectKey: ProjectKey;
   loopBars: LoopBars;
   grid: GridResolution;
-  snapshots?: Snapshot[];
-  activeSnapshotId?: string | null;
   midiConnected?: boolean;
   trialState?: TrialState | null;
   stepInspectorSlot?: React.ReactNode;
-  onTriggerSnapshot?: (snapshotId: string) => void;
-  onCaptureSnapshot?: () => void;
   onSelectFrame: (frameId: string) => void;
   onSelectCell: (cellId: string | null, laneId?: string | null) => void;
   onSelectFrameCell?: (frameId: string, cellId: string | null, laneId?: string | null) => void;
@@ -84,13 +78,9 @@ export const SceneRack: React.FC<SceneRackProps> = ({
   projectKey,
   loopBars,
   grid,
-  snapshots = [],
-  activeSnapshotId = null,
   midiConnected = false,
   trialState = null,
   stepInspectorSlot,
-  onTriggerSnapshot,
-  onCaptureSnapshot,
   onSelectFrame,
   onSelectCell,
   onSelectFrameCell,
@@ -149,35 +139,6 @@ export const SceneRack: React.FC<SceneRackProps> = ({
             {frames.length} {frames.length === 1 ? 'track' : 'tracks'}
           </span>
         </div>
-
-        {(snapshots.length > 0 || onCaptureSnapshot) && (
-          <div className="scene-pills" title="Sections (Keys 1–6) — switch song sections">
-            <span className="lcd-label">SECTIONS</span>
-            {snapshots.slice(0, 6).map((sc, idx) => (
-              <button
-                key={sc.id}
-                type="button"
-                className={`scene-pill ${activeSnapshotId === sc.id ? 'active' : ''}`}
-                style={{ '--snapshot-color': sc.color } as React.CSSProperties}
-                onClick={() => onTriggerSnapshot?.(sc.id)}
-                title={`${sc.name} (Key ${idx + 1})`}
-              >
-                {idx + 1}
-              </button>
-            ))}
-            {onCaptureSnapshot && (
-              <button
-                type="button"
-                className="scene-pill add"
-                onClick={onCaptureSnapshot}
-                title="Save current mix as a new Section"
-                aria-label="Save Section"
-              >
-                <Plus size={12} />
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
       <div className="track-list" ref={trackListRef}>
