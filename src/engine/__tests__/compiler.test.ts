@@ -366,7 +366,7 @@ describe('compiler', () => {
 
   it('compiles all factory projects and snapshots cleanly without undefined or NaN', () => {
     const factory = createFactoryProjects();
-    expect(factory).toHaveLength(6);
+    expect(factory).toHaveLength(8);
 
     for (const proj of factory) {
       const code = compileProject(proj);

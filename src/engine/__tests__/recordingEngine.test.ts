@@ -330,7 +330,8 @@ describe('recordingEngine', () => {
     it('omits .velocity() for default velocities and emits aligned .velocity() before .slow()', () => {
       const proj = makeBaseProject();
       const bassFrame = proj.frames.find((f) => f.role === 'bass')!;
-      expect(compileVelocityMini(bassFrame.cells!)).toBeNull();
+      bassFrame.cells = bassFrame.cells!.map((c) => ({ ...c, velocity: undefined }));
+      expect(compileVelocityMini(bassFrame.cells)).toBeNull();
 
       bassFrame.cells = [
         { id: 'c0', notes: ['c2'], length: 2, active: true, velocity: 0.8 },

@@ -17,11 +17,11 @@ describe('edmRecipes', () => {
   it('applies breakdown recipe non-mutatingly (mutes drums, softens bass, opens space)', () => {
     const proj = createFactoryProjects()[0];
     const origKickMuted = proj.frames[0].muted;
-    const origBassLpf = proj.frames[3].params.lpf;
+    const origBassLpf = proj.frames.find((f) => f.role === 'bass')!.params.lpf;
     const res = applyEdmRecipeToFrames(proj.frames, 'breakdown', proj.loopBars, proj.grid, proj.key);
 
     expect(proj.frames[0].muted).toBe(origKickMuted);
-    expect(proj.frames[3].params.lpf).toBe(origBassLpf);
+    expect(proj.frames.find((f) => f.role === 'bass')!.params.lpf).toBe(origBassLpf);
 
     expect(res.name).toBe('Breakdown');
     expect(res.frames.filter((f) => f.role === 'drums').every((f) => f.muted)).toBe(true);
@@ -36,7 +36,8 @@ describe('edmRecipes', () => {
 
   it('applies buildup recipe (adds HPF sweep, drum fast2 every(2), and riser texture if missing)', () => {
     const proj = createFactoryProjects()[0];
-    const res = applyEdmRecipeToFrames(proj.frames, 'buildup', proj.loopBars, proj.grid, proj.key);
+    const withoutTexture = proj.frames.filter((f) => f.role !== 'texture');
+    const res = applyEdmRecipeToFrames(withoutTexture, 'buildup', proj.loopBars, proj.grid, proj.key);
 
     expect(res.name).toBe('Buildup');
     const bass = res.frames.find((f) => f.role === 'bass')!;

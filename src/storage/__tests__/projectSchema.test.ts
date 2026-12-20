@@ -410,9 +410,9 @@ describe('projectSchema', () => {
     expect(res.project.frames[0].role).toBe('drums');
   });
 
-  it('validates all 6 native v3 factory projects and 8 snapshots losslessly with identical compiled output', () => {
+  it('validates all 8 native v3 factory projects and 37 snapshots losslessly with identical compiled output', () => {
     const factories = createFactoryProjects();
-    expect(factories).toHaveLength(6);
+    expect(factories).toHaveLength(8);
 
     let totalSnapshots = 0;
     for (const factory of factories) {
@@ -423,14 +423,15 @@ describe('projectSchema', () => {
 
       expect(res.migratedFrom).toBe(3);
       expect(res.project.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-      expect(res.project.loopBars).toBe(1);
-      expect(res.project.grid).toBe('1/16');
+      expect(res.project.loopBars).toBe(factory.loopBars);
+      expect(res.project.grid).toBe(factory.grid);
       expect(res.project.frames).toHaveLength(factory.frames.length);
       expect(res.project.snapshots).toHaveLength(factory.snapshots.length);
+      expect(res.project.songBlocks).toEqual(factory.songBlocks);
       expect(compileProject(res.project)).toBe(compileProject(factory));
     }
 
-    expect(totalSnapshots).toBe(8);
+    expect(totalSnapshots).toBe(37);
   });
 
   it('auto-migrates strudel_studio_project_v2 to _v3 on loadStoredProject while keeping _v2 intact', () => {

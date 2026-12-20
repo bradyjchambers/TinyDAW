@@ -45,7 +45,7 @@ describe('createFrameForRole & duplicateFrameItem', () => {
 
   it('duplicates a frame deeply with new frame, lane, and cell IDs', () => {
     const proj = makeProject();
-    const srcDrum = proj.frames[1]; // Offbeat Hats (2 lanes)
+    const srcDrum = proj.frames[0]; // 909 Drum Rack (4 lanes)
     const copyDrum = duplicateFrameItem(srcDrum, proj.frames.length);
 
     expect(copyDrum.id).not.toBe(srcDrum.id);
@@ -60,7 +60,7 @@ describe('createFrameForRole & duplicateFrameItem', () => {
       });
     });
 
-    const srcBass = proj.frames[3];
+    const srcBass = proj.frames[1];
     const copyBass = duplicateFrameItem(srcBass, proj.frames.length);
     expect(copyBass.cells).toHaveLength(srcBass.cells!.length);
     copyBass.cells!.forEach((c, ci) => {
@@ -110,10 +110,9 @@ describe('projectReducer', () => {
     const proj = makeProject();
     const resized4 = projectReducer(proj, { type: 'SET_LOOP_BARS', loopBars: 4 });
     expect(resized4.loopBars).toBe(4);
-    // Techno frame 0 has stepsPerBar: 4 => 4 * 4 = 16 cells
-    expect(resized4.frames[0].lanes![0].cells).toHaveLength(16);
-    // Techno frame 3 (bass) has stepsPerBar: 8 => 4 * 8 = 32 cells
-    expect(resized4.frames[3].cells).toHaveLength(32);
+    // Techno frame 0 (909 Drum Rack) and frame 1 (303 Acid Bass) have stepsPerBar: 16 => 4 * 16 = 64 cells
+    expect(resized4.frames[0].lanes![0].cells).toHaveLength(64);
+    expect(resized4.frames[1].cells).toHaveLength(64);
 
     // Frame without explicit stepsPerBar resizes on SET_GRID, and caps at 256
     const freshLead = createFrameForRole('lead', 0, 1, '1/16');
@@ -130,16 +129,16 @@ describe('projectReducer', () => {
 
   it('SET_GRID clears standard stepsPerBar overrides on factory frames while preserving polyrhythmic overrides', () => {
     const techno = makeProject();
-    // Berlin Techno frame 0 has stepsPerBar: 4, frame 3 has stepsPerBar: 8
-    expect(techno.frames[0].stepsPerBar).toBe(4);
-    expect(techno.frames[3].stepsPerBar).toBe(8);
+    // Berlin Techno frame 0 (909 Drum Rack) and frame 1 (303 Acid Bass) have stepsPerBar: 16
+    expect(techno.frames[0].stepsPerBar).toBe(16);
+    expect(techno.frames[1].stepsPerBar).toBe(16);
 
     const atEighth = projectReducer(techno, { type: 'SET_GRID', grid: '1/8' });
     expect(atEighth.grid).toBe('1/8');
     expect(atEighth.frames[0].stepsPerBar).toBeUndefined();
     expect(atEighth.frames[0].lanes![0].cells).toHaveLength(8);
-    expect(atEighth.frames[3].stepsPerBar).toBeUndefined();
-    expect(atEighth.frames[3].cells).toHaveLength(8);
+    expect(atEighth.frames[1].stepsPerBar).toBeUndefined();
+    expect(atEighth.frames[1].cells).toHaveLength(8);
 
     const idm = createFactoryProjects().find((p) => p.id === 'proj_idm')!;
     // IDM frame 0 has polyrhythmic stepsPerBar: 5
@@ -151,18 +150,18 @@ describe('projectReducer', () => {
 
   it('handles SET_CELL_ACTIVE idempotently and revives empty cells via fallback notes', () => {
     const proj = makeProject();
-    const hats = proj.frames[1];
-    const hhLane = hats.lanes![0];
+    const drums = proj.frames[0];
+    const hhLane = drums.lanes!.find((l) => l.sound === 'hh')!;
     const emptyCell = hhLane.cells[1];
 
     const activated = projectReducer(proj, {
       type: 'SET_CELL_ACTIVE',
-      frameId: hats.id,
+      frameId: drums.id,
       laneId: hhLane.id,
       cellId: emptyCell.id,
       active: true,
     });
-    expect(activated.frames[1].lanes![0].cells[1]).toMatchObject({
+    expect(activated.frames[0].lanes!.find((l) => l.sound === 'hh')!.cells[1]).toMatchObject({
       notes: ['hh'],
       active: true,
     });
@@ -170,7 +169,7 @@ describe('projectReducer', () => {
     expect(
       projectReducer(activated, {
         type: 'SET_CELL_ACTIVE',
-        frameId: hats.id,
+        frameId: drums.id,
         laneId: hhLane.id,
         cellId: emptyCell.id,
         active: true,
@@ -179,17 +178,17 @@ describe('projectReducer', () => {
 
     const deactivated = projectReducer(activated, {
       type: 'SET_CELL_ACTIVE',
-      frameId: hats.id,
+      frameId: drums.id,
       laneId: hhLane.id,
       cellId: emptyCell.id,
       active: false,
     });
-    expect(deactivated.frames[1].lanes![0].cells[1].active).toBe(false);
+    expect(deactivated.frames[0].lanes!.find((l) => l.sound === 'hh')!.cells[1].active).toBe(false);
     // Setting active false again is a no-op
     expect(
       projectReducer(deactivated, {
         type: 'SET_CELL_ACTIVE',
-        frameId: hats.id,
+        frameId: drums.id,
         laneId: hhLane.id,
         cellId: emptyCell.id,
         active: false,
@@ -197,7 +196,7 @@ describe('projectReducer', () => {
     ).toBe(deactivated);
 
     // Melodic frame revival
-    const bass = proj.frames[3];
+    const bass = proj.frames[1];
     const clearedBass = projectReducer(proj, {
       type: 'CLEAR_CELL',
       frameId: bass.id,
@@ -209,7 +208,7 @@ describe('projectReducer', () => {
       cellId: bass.cells![0].id,
       active: true,
     });
-    expect(revivedBass.frames[3].cells![0]).toMatchObject({ notes: ['0'], active: true });
+    expect(revivedBass.frames[1].cells![0]).toMatchObject({ notes: ['0'], active: true });
   });
 
   it('handles ADD_FRAME, DUPLICATE_FRAME, and DELETE_FRAME with last-frame guard', () => {
@@ -236,7 +235,7 @@ describe('projectReducer', () => {
   it('handles UPDATE_FRAME including per-frame key updates', () => {
     const proj = makeProject();
     const id = proj.frames[0].id;
-    const bassId = proj.frames[3].id;
+    const bassId = proj.frames[1].id;
 
     expect(
       projectReducer(proj, {
@@ -259,32 +258,42 @@ describe('projectReducer', () => {
       frameId: bassId,
       updater: (f) => ({ ...f, key: { mode: 'custom', root: 'F#', scale: 'dorian' } }),
     });
-    expect(updated.frames[3].key).toEqual({ mode: 'custom', root: 'F#', scale: 'dorian' });
-    expect(proj.frames[3].key).toEqual({ mode: 'follow' });
+    expect(updated.frames[1].key).toEqual({ mode: 'custom', root: 'F#', scale: 'dorian' });
+    expect(proj.frames[1].key).toEqual({ mode: 'follow' });
   });
 
   it('handles ADD_LANE, DELETE_LANE (>= 1 guard), and UPDATE_LANE', () => {
     const proj = makeProject();
-    const kickFrame = proj.frames[0]; // 1 lane, 4 cells
-    expect(kickFrame.lanes).toHaveLength(1);
+    const kickFrame = proj.frames[0]; // 4 lanes, 16 cells
+    const initLaneCount = kickFrame.lanes!.length;
+    expect(initLaneCount).toBe(4);
 
     // Cannot delete the last lane
-    expect(
-      projectReducer(proj, {
+    let reduced = proj;
+    for (let i = initLaneCount - 1; i >= 1; i -= 1) {
+      reduced = projectReducer(reduced, {
         type: 'DELETE_LANE',
         frameId: kickFrame.id,
-        laneId: kickFrame.lanes![0].id,
+        laneId: reduced.frames[0].lanes![i].id,
+      });
+    }
+    expect(reduced.frames[0].lanes).toHaveLength(1);
+    expect(
+      projectReducer(reduced, {
+        type: 'DELETE_LANE',
+        frameId: kickFrame.id,
+        laneId: reduced.frames[0].lanes![0].id,
       }),
-    ).toBe(proj);
+    ).toBe(reduced);
 
     const withLane = projectReducer(proj, {
       type: 'ADD_LANE',
       frameId: kickFrame.id,
-      sound: 'cp',
+      sound: 'rim',
     });
-    expect(withLane.frames[0].lanes).toHaveLength(2);
-    expect(withLane.frames[0].lanes![1].sound).toBe('cp');
-    expect(withLane.frames[0].lanes![1].cells).toHaveLength(4);
+    expect(withLane.frames[0].lanes).toHaveLength(initLaneCount + 1);
+    expect(withLane.frames[0].lanes![initLaneCount].sound).toBe('rim');
+    expect(withLane.frames[0].lanes![initLaneCount].cells).toHaveLength(16);
 
     const secondLaneId = withLane.frames[0].lanes![1].id;
     const mutedLane = projectReducer(withLane, {
@@ -300,7 +309,7 @@ describe('projectReducer', () => {
       frameId: kickFrame.id,
       laneId: secondLaneId,
     });
-    expect(deletedLane.frames[0].lanes).toHaveLength(1);
+    expect(deletedLane.frames[0].lanes).toHaveLength(initLaneCount);
   });
 
   it('handles TOGGLE_CELL_ACTIVE including ~ revival across lane and melodic roles', () => {
@@ -337,7 +346,7 @@ describe('projectReducer', () => {
     });
 
     // Degrees frame revival
-    const bassFrame = proj.frames[3];
+    const bassFrame = proj.frames[1];
     const clearedBass = projectReducer(proj, {
       type: 'CLEAR_CELL',
       frameId: bassFrame.id,
@@ -348,10 +357,10 @@ describe('projectReducer', () => {
       frameId: bassFrame.id,
       cellId: bassFrame.cells![0].id,
     });
-    expect(revivedBass.frames[3].cells![0]).toMatchObject({ notes: ['0'], active: true });
+    expect(revivedBass.frames[1].cells![0]).toMatchObject({ notes: ['0'], active: true });
 
     // Chords frame revival
-    const chordFrame = proj.frames[4];
+    const chordFrame = proj.frames[2];
     const clearedChord = projectReducer(proj, {
       type: 'CLEAR_CELL',
       frameId: chordFrame.id,
@@ -362,22 +371,23 @@ describe('projectReducer', () => {
       frameId: chordFrame.id,
       cellId: chordFrame.cells![0].id,
     });
-    expect(revivedChord.frames[4].cells![0]).toMatchObject({ notes: ['Cm7'], active: true });
+    expect(revivedChord.frames[2].cells![0]).toMatchObject({ notes: ['Cm7'], active: true });
   });
 
   it('handles CLEAR_CELL, UPDATE_CELL, REMOVE_LAST_CELL, and DELETE_CELL guards', () => {
     const proj = makeProject();
-    const hats = proj.frames[1];
-    const hhLane = hats.lanes![0];
-    const targetCell = hhLane.cells[2];
+    const drums = proj.frames[0];
+    const hhLane = drums.lanes!.find((l) => l.sound === 'hh')!;
+    const hhIdx = drums.lanes!.findIndex((l) => l.sound === 'hh');
+    const targetCell = hhLane.cells[3];
 
     const cleared = projectReducer(proj, {
       type: 'CLEAR_CELL',
-      frameId: hats.id,
+      frameId: drums.id,
       laneId: hhLane.id,
       cellId: targetCell.id,
     });
-    expect(cleared.frames[1].lanes![0].cells[2]).toEqual({
+    expect(cleared.frames[0].lanes![hhIdx].cells[3]).toEqual({
       id: targetCell.id,
       notes: [],
       length: 1,
@@ -386,7 +396,7 @@ describe('projectReducer', () => {
     expect(
       projectReducer(cleared, {
         type: 'CLEAR_CELL',
-        frameId: hats.id,
+        frameId: drums.id,
         laneId: hhLane.id,
         cellId: targetCell.id,
       }),
@@ -394,12 +404,12 @@ describe('projectReducer', () => {
 
     const updatedCell = projectReducer(proj, {
       type: 'UPDATE_CELL',
-      frameId: hats.id,
+      frameId: drums.id,
       laneId: hhLane.id,
       cellId: targetCell.id,
       updater: (c) => ({ ...c, notes: ['cp'] }),
     });
-    expect(updatedCell.frames[1].lanes![0].cells[2].notes).toEqual(['cp']);
+    expect(updatedCell.frames[0].lanes![hhIdx].cells[3].notes).toEqual(['cp']);
 
     // Remove & delete cells keeping at least 1 cell
     let cur = proj;
@@ -433,17 +443,17 @@ describe('projectReducer', () => {
   it('APPLY_BANK and APPLY_SYNTH update source & params ONLY and NEVER switch frame.role (D4 / G5)', () => {
     const proj = makeProject();
     const drumFrame = proj.frames[0];
-    const bassFrame = proj.frames[3];
-    const chordFrame = proj.frames[4];
+    const bassFrame = proj.frames[1];
+    const chordFrame = proj.frames[2];
 
     const withBank = projectReducer(proj, {
       type: 'APPLY_BANK',
       frameId: bassFrame.id,
       bank: 'RolandTR808',
     });
-    expect(withBank.frames[3].role).toBe('bass'); // Never switched to drums!
-    expect(withBank.frames[3].source.bank).toBe('RolandTR808');
-    expect(withBank.frames[3].params.bank).toBe('RolandTR808');
+    expect(withBank.frames[1].role).toBe('bass'); // Never switched to drums!
+    expect(withBank.frames[1].source.bank).toBe('RolandTR808');
+    expect(withBank.frames[1].params.bank).toBe('RolandTR808');
 
     const drumWithSynth = projectReducer(proj, {
       type: 'APPLY_SYNTH',
@@ -459,9 +469,9 @@ describe('projectReducer', () => {
       frameId: chordFrame.id,
       sound: 'triangle',
     });
-    expect(chordToSynth.frames[4].role).toBe('chords');
-    expect(chordToSynth.frames[4].source.sound).toBe('triangle');
-    expect(chordToSynth.frames[4].params.sound).toBe('triangle');
+    expect(chordToSynth.frames[2].role).toBe('chords');
+    expect(chordToSynth.frames[2].source.sound).toBe('triangle');
+    expect(chordToSynth.frames[2].params.sound).toBe('triangle');
 
     // APPLY_BANK and APPLY_SYNTH clear stale presetId
     const withPreset = projectReducer(proj, {
@@ -469,13 +479,13 @@ describe('projectReducer', () => {
       frameId: bassFrame.id,
       presetId: 'bass-moog-sample',
     });
-    expect(withPreset.frames[3].presetId).toBe('bass-moog-sample');
+    expect(withPreset.frames[1].presetId).toBe('bass-moog-sample');
     const clearedBySynth = projectReducer(withPreset, {
       type: 'APPLY_SYNTH',
       frameId: bassFrame.id,
       sound: 'sawtooth',
     });
-    expect(clearedBySynth.frames[3].presetId).toBeUndefined();
+    expect(clearedBySynth.frames[1].presetId).toBeUndefined();
 
     const drumWithPreset = projectReducer(proj, {
       type: 'APPLY_PRESET',
@@ -513,17 +523,18 @@ describe('projectReducer', () => {
 
     const triggered = projectReducer(overrideProj, {
       type: 'TRIGGER_SNAPSHOT',
-      snapshotId: 'sc_tech_2',
+      snapshotId: 'sc_tech_break',
     });
-    expect(triggered.activeSnapshotId).toBe('sc_tech_2');
+    expect(triggered.activeSnapshotId).toBe('sc_tech_break');
     expect(triggered.customCodeOverride).toBeNull();
     expect(triggered.frames[0].muted).toBe(true);
-    expect(triggered.key).toEqual(triggered.snapshots[1].key);
-    expect(triggered.loopBars).toBe(triggered.snapshots[1].loopBars);
-    expect(triggered.grid).toBe(triggered.snapshots[1].grid);
-    expect(triggered.frames).not.toBe(triggered.snapshots[1].frames);
+    const breakSnap = triggered.snapshots.find((s) => s.id === 'sc_tech_break')!;
+    expect(triggered.key).toEqual(breakSnap.key);
+    expect(triggered.loopBars).toBe(breakSnap.loopBars);
+    expect(triggered.grid).toBe(breakSnap.grid);
+    expect(triggered.frames).not.toBe(breakSnap.frames);
     triggered.frames[0].name = 'Modified';
-    expect(triggered.snapshots[1].frames[0].name).not.toBe('Modified');
+    expect(breakSnap.frames[0].name).not.toBe('Modified');
 
     expect(projectReducer(proj, { type: 'TRIGGER_SNAPSHOT', snapshotId: 'unknown' })).toBe(proj);
 
