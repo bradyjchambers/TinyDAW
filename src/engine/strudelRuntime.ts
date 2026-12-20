@@ -48,6 +48,29 @@ export const SAMPLE_MANIFEST_URLS = [
   `${DOUGH_SAMPLES_BASE}/EmuSP12.json`,
 ] as const;
 
+export type CustomPackStatus = 'loading' | 'ready' | 'error';
+
+/**
+ * Validates and normalizes a user-supplied custom sample pack manifest URL.
+ * Allows valid `https://...` URLs or `github:<owner>/<repo>(/<path>)?` shorthands.
+ */
+export function normalizeSamplePackUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^github:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_./-]+)?$/.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 /** Returns true if `sound` is a built-in WebAudio synth/noise source requiring no external sample fetch. */
 export function isBuiltInSynthSound(sound: string): boolean {
   return BUILT_IN_SYNTH_SET.has(sound.trim().toLowerCase());
@@ -98,6 +121,7 @@ class StrudelRuntimeService {
   private loadedPackCount = 0;
   private readonly totalPackCount = SAMPLE_MANIFEST_URLS.length;
   private soundMapVersion = 0;
+  private customPackStatuses = new Map<string, CustomPackStatus>();
 
   // Audio Tap (Analyser + MediaRecorder)
   private analyser: AnalyserNode | null = null;
@@ -190,6 +214,50 @@ class StrudelRuntimeService {
     });
 
     return this.preloadPromise;
+  }
+
+  public getCustomPackStatuses(): Record<string, CustomPackStatus> {
+    const out: Record<string, CustomPackStatus> = {};
+    this.customPackStatuses.forEach((status, url) => {
+      out[url] = status;
+    });
+    return out;
+  }
+
+  public async loadCustomSamplePack(
+    rawUrl: string,
+  ): Promise<{ ok: boolean; url?: string; error?: string }> {
+    const url = normalizeSamplePackUrl(rawUrl);
+    if (!url) {
+      return {
+        ok: false,
+        error: 'Enter a valid https:// JSON manifest URL or github:user/repo path.',
+      };
+    }
+
+    const wasReady = this.customPackStatuses.get(url) === 'ready';
+    this.customPackStatuses.set(url, 'loading');
+    this.emit();
+
+    try {
+      await samples(url);
+      this.customPackStatuses.set(url, 'ready');
+      if (!wasReady) {
+        this.loadedPackCount += 1;
+      }
+      this.soundMapVersion += 1;
+      this.sampleStatus = 'ready';
+      this.emit();
+      return { ok: true, url };
+    } catch (err) {
+      this.customPackStatuses.set(url, 'error');
+      this.emit();
+      return {
+        ok: false,
+        url,
+        error: err instanceof Error ? err.message : 'Failed to load sample pack manifest.',
+      };
+    }
   }
 
   private emit(): void {

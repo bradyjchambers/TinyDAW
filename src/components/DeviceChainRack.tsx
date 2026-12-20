@@ -714,7 +714,7 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       <div className="macro-knob macro-knob-pump">
                         <RotaryKnob
                           label="PUMP"
-                          strudelMethod="sidechain duck"
+                          strudelMethod=".gain()"
                           value={p.pump ?? 0}
                           min={0}
                           max={1}

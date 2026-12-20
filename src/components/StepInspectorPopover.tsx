@@ -4,6 +4,7 @@ import { DRUM_HITS } from '../data/soundCatalog';
 import { auditionFrame } from '../engine/auditionHelper';
 import { isLaneRole, resolveEffectiveKey } from '../engine/frameHelpers';
 import {
+  SCALE_INTERVALS,
   expandChordSymbol,
   getDiatonicChords,
   resolveScaleDegreeLabel,
@@ -43,16 +44,25 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
 }) => {
   const selectedNotesKey = selectedCell.notes.join(',');
   const [notesDraft, setNotesDraft] = useState(selectedNotesKey);
+  const [activeAltIdx, setActiveAltIdx] = useState(0);
+  const [showAllChromatic, setShowAllChromatic] = useState(false);
 
   useEffect(() => {
     setNotesDraft(selectedNotesKey);
   }, [selectedCell.id, selectedNotesKey]);
+
+  useEffect(() => {
+    setActiveAltIdx(0);
+  }, [selectedCell.id]);
 
   const laneMode = isLaneRole(frame.role);
   const resolvedKey = resolveEffectiveKey(frame.key, projectKey);
   const effectiveKey = resolvedKey ?? projectKey;
   const octave = frame.octave ?? frame.params.noteOctave;
   const diatonicChords = getDiatonicChords(effectiveKey.root, effectiveKey.scale);
+  const scaleLen = (SCALE_INTERVALS[effectiveKey.scale.toLowerCase()] ?? SCALE_INTERVALS.minor).length;
+  const altValues = selectedCell.altValues && selectedCell.altValues.length > 1 ? selectedCell.altValues : null;
+  const safeAltIdx = altValues ? Math.min(activeAltIdx, altValues.length - 1) : 0;
 
   const auditionToken = (val: string) => {
     if (val === '~') return;
@@ -113,6 +123,18 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
 
   const applyQuickToken = (val: string) => {
     auditionToken(val);
+    if (altValues) {
+      const nextAlts = [...altValues];
+      nextAlts[safeAltIdx] = val;
+      const firstActive = nextAlts.find((t) => t && t !== '~');
+      onUpdateCell((c) => ({
+        ...c,
+        altValues: nextAlts,
+        notes: firstActive ? [firstActive] : c.notes,
+        active: nextAlts.some((t) => t && t !== '~'),
+      }));
+      return;
+    }
     onUpdateCell((c) => ({
       ...c,
       notes: val === '~' ? [] : [val],
@@ -120,7 +142,89 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
     }));
   };
 
-  const currentPrimary = selectedCell.notes.length === 1 ? selectedCell.notes[0] : '';
+  const setSplitCount = (count: number) => {
+    const defaultTok = laneMode
+      ? (selectedLane?.sound || 'bd')
+      : frame.role === 'sampler'
+        ? '0'
+        : frame.role === 'texture'
+          ? (frame.source.sound || frame.params.sound || 'pink')
+          : frame.pitchInput === 'chords'
+            ? (diatonicChords[0]?.symbol || 'Cm7')
+            : frame.pitchInput === 'degrees'
+              ? '0'
+              : resolveScaleDegreeStrudelNote(0, effectiveKey.root, effectiveKey.scale, octave);
+    if (count <= 1) {
+      onUpdateCell((c) => {
+        const keep = c.altValues?.find((t) => t && t !== '~') ?? c.notes[0] ?? defaultTok;
+        return {
+          ...c,
+          altValues: undefined,
+          notes: keep === '~' ? [] : [keep],
+          active: keep !== '~',
+        };
+      });
+      setActiveAltIdx(0);
+      return;
+    }
+    onUpdateCell((c) => {
+      const current = c.altValues && c.altValues.length > 1
+        ? c.altValues
+        : [c.notes[0] || defaultTok];
+      const next: string[] = [];
+      for (let i = 0; i < count; i += 1) {
+        if (i < current.length) {
+          next.push(current[i]);
+        } else if (i === 1 && laneMode && current[0] === 'hh') {
+          next.push('oh');
+        } else {
+          next.push(current[0] || defaultTok);
+        }
+      }
+      return {
+        ...c,
+        altValues: next,
+        notes: [next.find((t) => t && t !== '~') || defaultTok],
+        active: true,
+      };
+    });
+    setActiveAltIdx((prev) => Math.min(prev, count - 1));
+  };
+
+  const nudgeCellOctave = (delta: number) => {
+    if (frame.pitchInput === 'degrees') {
+      const step = delta * scaleLen;
+      onUpdateCell((c) => ({
+        ...c,
+        notes: c.notes.map((tok) => {
+          const n = Number(tok);
+          return Number.isFinite(n) ? String(n + step) : tok;
+        }),
+        altValues: c.altValues?.map((tok) => {
+          const n = Number(tok);
+          return Number.isFinite(n) ? String(n + step) : tok;
+        }),
+      }));
+      return;
+    }
+    if (frame.pitchInput === 'notes') {
+      const shift = (tok: string) => {
+        const m = /^([a-g][#b]?)(-?\d+)$/i.exec(tok.trim());
+        if (!m) return tok;
+        const oct = Math.max(0, Math.min(7, Number(m[2]) + delta));
+        return `${m[1].toLowerCase()}${oct}`;
+      };
+      onUpdateCell((c) => ({
+        ...c,
+        notes: c.notes.map(shift),
+        altValues: c.altValues?.map(shift),
+      }));
+    }
+  };
+
+  const currentPrimary = altValues
+    ? (altValues[safeAltIdx] ?? '')
+    : (selectedCell.notes.length === 1 ? selectedCell.notes[0] : '');
 
   return (
     <div
@@ -252,15 +356,16 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
             [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((deg) => {
               const label = resolveScaleDegreeLabel(deg, effectiveKey.root, effectiveKey.scale, octave);
               const tok = String(deg);
+              const isChordTone = deg % scaleLen === 0 || deg % scaleLen === 2 || deg % scaleLen === 4;
               return (
                 <button
                   key={deg}
                   type="button"
-                  className={`mini-pill step-pick-chip ${selectedCell.active && currentPrimary === tok ? 'active' : ''}`}
+                  className={`mini-pill step-pick-chip ${isChordTone ? 'is-chord-tone' : ''} ${selectedCell.active && currentPrimary === tok ? 'active' : ''}`}
                   onClick={() => applyQuickToken(tok)}
-                  title={`Scale degree ${deg + 1} (${label})`}
+                  title={`Scale degree ${deg + 1} (${label})${isChordTone ? ' — Chord Tone' : ''}`}
                 >
-                  <span>{label}</span>
+                  <span>{isChordTone ? `★${label}` : label}</span>
                   <span className="step-pick-sub">°{deg + 1}</span>
                 </button>
               );
@@ -268,20 +373,70 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
 
           {frame.role !== 'custom' &&
             frame.pitchInput === 'notes' &&
-            CHROMATIC_NOTES.map((note) => {
-              const tok = `${note}${octave}`;
-              return (
-                <button
-                  key={tok}
-                  type="button"
-                  className={`mini-pill step-pick-chip ${selectedCell.active && currentPrimary === tok ? 'active' : ''}`}
-                  onClick={() => applyQuickToken(tok)}
-                >
-                  {note.toUpperCase()}
-                  {octave}
-                </button>
-              );
-            })}
+            (showAllChromatic
+              ? CHROMATIC_NOTES.map((note) => {
+                  const tok = `${note}${octave}`;
+                  return (
+                    <button
+                      key={tok}
+                      type="button"
+                      className={`mini-pill step-pick-chip ${selectedCell.active && currentPrimary === tok ? 'active' : ''}`}
+                      onClick={() => applyQuickToken(tok)}
+                    >
+                      {note.toUpperCase()}
+                      {octave}
+                    </button>
+                  );
+                })
+              : Array.from({ length: scaleLen + 1 }, (_, deg) => {
+                  const tok = resolveScaleDegreeStrudelNote(deg, effectiveKey.root, effectiveKey.scale, octave);
+                  const label = resolveScaleDegreeLabel(deg, effectiveKey.root, effectiveKey.scale, octave);
+                  const isChordTone = deg % scaleLen === 0 || deg % scaleLen === 2 || deg % scaleLen === 4;
+                  return (
+                    <button
+                      key={`${deg}-${tok}`}
+                      type="button"
+                      className={`mini-pill step-pick-chip ${isChordTone ? 'is-chord-tone' : ''} ${selectedCell.active && currentPrimary === tok ? 'active' : ''}`}
+                      onClick={() => applyQuickToken(tok)}
+                      title={`${label} (in ${effectiveKey.root} ${effectiveKey.scale})${isChordTone ? ' — Chord Tone' : ''}`}
+                    >
+                      <span>{isChordTone ? `★${label}` : label}</span>
+                      <span className="step-pick-sub">°{(deg % scaleLen) + 1}</span>
+                    </button>
+                  );
+                }))}
+
+          {frame.role !== 'custom' && frame.pitchInput === 'notes' && (
+            <button
+              type="button"
+              className={`mini-pill step-pick-chip ${showAllChromatic ? 'active' : ''}`}
+              onClick={() => setShowAllChromatic((prev) => !prev)}
+              title="Toggle between in-key scale notes and all 12 chromatic notes"
+            >
+              {showAllChromatic ? 'In Key' : 'All 12'}
+            </button>
+          )}
+
+          {frame.role !== 'custom' && (frame.pitchInput === 'notes' || frame.pitchInput === 'degrees') && (
+            <span className="step-oct-btns" role="group" aria-label="Shift step octave">
+              <button
+                type="button"
+                className="mini-pill step-pick-chip"
+                onClick={() => nudgeCellOctave(-1)}
+                title="Shift step down 1 octave"
+              >
+                Oct −
+              </button>
+              <button
+                type="button"
+                className="mini-pill step-pick-chip"
+                onClick={() => nudgeCellOctave(1)}
+                title="Shift step up 1 octave"
+              >
+                Oct +
+              </button>
+            </span>
+          )}
 
           {frame.role !== 'custom' &&
             frame.pitchInput === 'chords' &&
@@ -393,24 +548,51 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
             />
           </label>
 
-          <label className="insp-field wide" title="Cycle alternation <a b c> (comma-separated)">
-            <span>Alt &lt;a,b&gt;</span>
+          <label className="insp-field" title="Step loudness / accent (15%–100%)">
+            <span>Vel {Math.round((selectedCell.velocity ?? 1) * 100)}%</span>
             <input
-              type="text"
-              placeholder="e.g. bd,rim"
-              value={(selectedCell.altValues || []).join(',')}
+              type="range"
+              min={0.15}
+              max={1}
+              step={0.05}
+              value={selectedCell.velocity ?? 1}
               onChange={(e) => {
-                const list = e.target.value
-                  .split(',')
-                  .map((x) => x.trim())
-                  .filter(Boolean);
-                onUpdateCell((c) => ({
-                  ...c,
-                  altValues: list.length > 1 ? list : undefined,
-                }));
+                const v = Number(e.target.value);
+                onUpdateCell((c) => ({ ...c, velocity: v >= 0.99 ? undefined : v }));
               }}
             />
           </label>
+
+          <div className="insp-field wide" title="Alternate this step every loop cycle (<a b>)">
+            <span>Cycle Split &lt;a b&gt;</span>
+            <div className="step-split-bar" role="group" aria-label="Cycle Split Alternates">
+              {[1, 2, 3, 4].map((count) => {
+                const activeCount = altValues ? altValues.length : 1;
+                return (
+                  <button
+                    key={count}
+                    type="button"
+                    className={`mini-pill ${activeCount === count ? 'active' : ''}`}
+                    onClick={() => setSplitCount(count)}
+                  >
+                    {count === 1 ? 'Single' : `${count}-Way`}
+                  </button>
+                );
+              })}
+              {altValues &&
+                altValues.map((tok, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`mini-pill step-alt-pill ${safeAltIdx === i ? 'active' : ''}`}
+                    onClick={() => setActiveAltIdx(i)}
+                    title={`Select Cycle ${i + 1}, then click any quick-pick above to assign`}
+                  >
+                    C{i + 1}: {tok || '~'}
+                  </button>
+                ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>

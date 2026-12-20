@@ -5905,3 +5905,255 @@ dialog.studio-dialog.settings-dialog {
 .perform-capture-btn {
   white-space: nowrap;
 }
+
+/* ---------- Phase 4: Velocity Drag & Visual Split-Step Alternates ---------- */
+.step-vel-handle {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  margin-top: auto;
+  border-radius: 3px;
+  background: var(--bg-step-led-off);
+  cursor: ns-resize;
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+.step-vel-handle::after {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+}
+
+.step-vel-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--frame-color, var(--accent-secondary));
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.step-vel-readout {
+  position: absolute;
+  bottom: 8px;
+  right: 0;
+  z-index: 6;
+  padding: 1px 4px;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-popover);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow-popover);
+}
+
+.step-alt-slots {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: 100%;
+  gap: 0;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--bg-input-dark);
+  overflow: hidden;
+  margin: 1px 0;
+}
+
+.step-alt-seg {
+  padding: 1px 2px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.step-alt-seg + .step-alt-seg {
+  border-left: 1px solid var(--border);
+}
+
+.step-split-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.step-alt-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.step-pick-chip.is-chord-tone {
+  border-color: var(--border-gold-55);
+}
+
+.step-oct-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* ---------- Phase 4: Code Highlight on Knob Hover ---------- */
+.code-learn-banner {
+  margin: 0 10px 6px;
+  padding: 5px 8px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-yellow-35);
+  background: var(--tint-yellow-12);
+  color: var(--text-primary);
+  font-size: 11px;
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
+.code-learn-banner code {
+  font-family: var(--font-mono);
+  color: var(--accent-amber);
+}
+
+.code-line {
+  display: block;
+  padding: 0 4px;
+  border-left: 2px solid transparent;
+}
+
+.code-line.is-highlighted {
+  background: var(--tint-yellow-12);
+  border-left-color: var(--accent-amber);
+}
+
+/* ---------- Phase 4: Custom Sample Packs in Settings ---------- */
+.settings-packs-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-pack-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--bg-input-dark);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.settings-pack-input:focus {
+  outline: none;
+  border-color: var(--border-strong);
+}
+
+.settings-pack-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.settings-pack-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.settings-pack-url {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Phase 4: strudel.cc/# URL Importer Dialog ---------- */
+.strudel-url-dialog .dialog-card {
+  width: min(560px, 92vw);
+}
+
+.strudel-url-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.strudel-url-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.strudel-url-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--bg-input-dark);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.strudel-url-input:focus {
+  outline: none;
+  border-color: var(--border-strong);
+}
+
+.strudel-url-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.strudel-url-preview {
+  margin: 0;
+  padding: 10px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--bg-code-editor);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.strudel-url-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Phase 4: EDM Presets in Sound Library ---------- */
+.explorer-preset-row {
+  gap: 8px;
+}

@@ -71,6 +71,8 @@ interface FrameRowProps {
   canDelete: boolean;
   isOffRole?: boolean;
   midiConnected?: boolean;
+  canFollowChords?: boolean;
+  onFollowChords?: () => void;
   trialState?: TrialState | null;
   onSelectFrame: () => void;
   onSelectCell: (cellId: string | null, laneId?: string | null) => void;
@@ -192,6 +194,8 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
   canDelete,
   isOffRole = false,
   midiConnected = false,
+  canFollowChords = false,
+  onFollowChords,
   trialState = null,
   onSelectFrame,
   onSelectCell,
@@ -232,6 +236,46 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
     touched: Set<string>;
     coalesceKey: string;
   } | null>(null);
+  const velDragRef = useRef<{
+    cellId: string;
+    laneId?: string;
+    startY: number;
+    startVel: number;
+    lastVel: number;
+    notes: string[];
+    variant: number;
+    laneBank?: string;
+  } | null>(null);
+  const [velDragReadout, setVelDragReadout] = useState<{ cellId: string; pct: number } | null>(null);
+
+  const setCellVelocity = useCallback(
+    (cellId: string, velocity: number | undefined, laneId?: string) => {
+      onUpdateFrame((f) => {
+        if (isLaneRole(f.role) && f.lanes && laneId) {
+          return {
+            ...f,
+            lanes: f.lanes.map((lane) =>
+              lane.id === laneId
+                ? {
+                    ...lane,
+                    cells: lane.cells.map((c) =>
+                      c.id === cellId ? { ...c, velocity } : c,
+                    ),
+                  }
+                : lane,
+            ),
+          };
+        }
+        return {
+          ...f,
+          cells: (f.cells ?? []).map((c) =>
+            c.id === cellId ? { ...c, velocity } : c,
+          ),
+        };
+      });
+    },
+    [onUpdateFrame],
+  );
 
   useEffect(() => {
     if (!moreMenuOpen) return;
@@ -1027,7 +1071,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
               laneMode
                 ? (e) => {
                     if (e.button !== 0) return;
-                    if ((e.target as HTMLElement).closest('.step-led-btn')) return;
+                    if ((e.target as HTMLElement).closest('.step-led-btn, .step-vel-handle')) return;
                     e.stopPropagation();
                     if (e.altKey && isEmptySlot) {
                       onStartTrial?.(cell.id, laneId ?? null);
@@ -1160,8 +1204,20 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
               )}
             </div>
 
-            <span className="step-val">{display.main}</span>
-            {display.sub ? <span className="step-sub">{display.sub}</span> : null}
+            {displayCell.altValues && displayCell.altValues.length > 1 ? (
+              <span className="step-alt-slots" aria-label={`Alternates: ${displayCell.altValues.join(', ')}`}>
+                {displayCell.altValues.slice(0, 4).map((altTok, altIdx) => (
+                  <span key={altIdx} className="step-alt-seg">
+                    {altTok === '~' ? '·' : altTok}
+                  </span>
+                ))}
+              </span>
+            ) : (
+              <>
+                <span className="step-val">{display.main}</span>
+                {display.sub ? <span className="step-sub">{display.sub}</span> : null}
+              </>
+            )}
 
             <span className="step-badges">
               {displayCell.length > 1 ? <em className="step-len-badge">×{displayCell.length}</em> : null}
@@ -1170,10 +1226,80 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
               {displayCell.probability && displayCell.probability < 0.99 ? (
                 <em className="badge-prob">?{Math.round(displayCell.probability * 100)}</em>
               ) : null}
-              {displayCell.altValues && displayCell.altValues.length > 1 ? (
-                <em className="badge-alt">&lt;&gt;</em>
-              ) : null}
             </span>
+
+            {cell.active && !isEmptySlot && (
+              <div
+                className="step-vel-handle"
+                role="slider"
+                aria-label={`Step ${idx + 1} velocity`}
+                aria-valuemin={15}
+                aria-valuemax={100}
+                aria-valuenow={Math.round((cell.velocity ?? 1) * 100)}
+                title={`Velocity ${Math.round((cell.velocity ?? 1) * 100)}% — drag vertically to adjust`}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.stopPropagation();
+                  e.preventDefault();
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  onBeginPaintGesture?.();
+                  const startVel = cell.velocity ?? 1;
+                  velDragRef.current = {
+                    cellId: cell.id,
+                    laneId,
+                    startY: e.clientY,
+                    startVel,
+                    lastVel: startVel,
+                    notes: cell.notes,
+                    variant: cell.variant ?? 0,
+                    laneBank,
+                  };
+                  setVelDragReadout({ cellId: cell.id, pct: Math.round(startVel * 100) });
+                }}
+                onPointerMove={(e) => {
+                  const drag = velDragRef.current;
+                  if (!drag || drag.cellId !== cell.id) return;
+                  e.stopPropagation();
+                  const dy = drag.startY - e.clientY;
+                  const nextRaw = Math.max(0.15, Math.min(1, drag.startVel + dy / 100));
+                  const rounded = Number(nextRaw.toFixed(2));
+                  drag.lastVel = rounded;
+                  setVelDragReadout({ cellId: cell.id, pct: Math.round(rounded * 100) });
+                  setCellVelocity(cell.id, rounded >= 0.99 ? undefined : rounded, laneId);
+                }}
+                onPointerUp={(e) => {
+                  const drag = velDragRef.current;
+                  if (!drag || drag.cellId !== cell.id) return;
+                  e.stopPropagation();
+                  velDragRef.current = null;
+                  setVelDragReadout(null);
+                  try {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  } catch {
+                    // ignore
+                  }
+                  onEndPaintGesture?.();
+                  if (drag.notes.length > 0) {
+                    auditionCellOnFrame(drag.notes, drag.variant, drag.laneBank);
+                  }
+                }}
+                onPointerCancel={(e) => {
+                  if (!velDragRef.current || velDragRef.current.cellId !== cell.id) return;
+                  e.stopPropagation();
+                  velDragRef.current = null;
+                  setVelDragReadout(null);
+                  onEndPaintGesture?.();
+                }}
+              >
+                <span
+                  className="step-vel-fill"
+                  style={{ width: `${Math.round((cell.velocity ?? 1) * 100)}%` }}
+                />
+                {velDragReadout?.cellId === cell.id && (
+                  <span className="step-vel-readout">{velDragReadout.pct}%</span>
+                )}
+              </div>
+            )}
           </div>
         );
       })}
@@ -1513,6 +1639,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
 
           <RotaryKnob
             label="VOL"
+            strudelMethod=".gain()"
             size="sm"
             value={frame.params.gain}
             min={0}
@@ -1805,6 +1932,16 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                     <Plus size={11} /> Lane
                   </button>
                 )}
+                {canFollowChords && onFollowChords && (frame.role === 'bass' || frame.role === 'arp') && (
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    onClick={onFollowChords}
+                    title="Generate a driving groove locked to your Chords track"
+                  >
+                    Follow Chords
+                  </button>
+                )}
                 <button
                   type="button"
                   className="mini-btn"
@@ -1882,6 +2019,20 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                         <Code2 size={12} aria-hidden="true" />
                         <span>Mini-Notation Bar {miniVisible ? '(On)' : ''}</span>
                       </button>
+                      {canFollowChords && onFollowChords && (frame.role === 'bass' || frame.role === 'arp') && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="track-more-item"
+                          onClick={() => {
+                            onFollowChords();
+                            setMoreMenuOpen(false);
+                          }}
+                        >
+                          <Sparkles size={12} aria-hidden="true" />
+                          <span>Follow Chords</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         role="menuitem"

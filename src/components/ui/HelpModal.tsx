@@ -65,9 +65,19 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, onOpenStyle
                 and cycle alternates.
               </li>
               <li>
-                <strong>Sound Library &amp; Sections:</strong> Browse kits, synths, and samples ranked{' '}
-                <strong>★ Best fit</strong> or <strong>○ Compatible</strong> for the selected track, pin{' '}
-                <strong>♥ Favorites</strong>, and switch song arrangements with <strong>Sections 1–6</strong>.
+                <strong>Sound Library &amp; Sections:</strong> Browse curated <strong>EDM Presets</strong>, kits,
+                synths, and samples ranked <strong>★ Best fit</strong> or <strong>○ Compatible</strong> for the
+                selected track, pin <strong>♥ Favorites</strong>, and arrange full tracks in the{' '}
+                <strong>Song Strip</strong> (Loop or Song mode).
+              </li>
+              <li>
+                <strong>Expressive Craft &amp; Ecosystem:</strong> Drag vertically on the bottom strip of any
+                active step to shape velocity (louder accents / soft ghost notes). Open the{' '}
+                <strong>Step Inspector</strong> for visual <strong>2/3/4-Way Cycle Splits</strong>{' '}
+                (<code>&lt;a b&gt;</code>) and in-key chord-tone picks (★). Use <strong>Follow Chords</strong>{' '}
+                on Bass or Arp tracks, hover any knob with the <strong>Code</strong> drawer open to highlight its
+                Strudel method, import/copy <strong>strudel.cc/#</strong> links from <strong>Export</strong>, and
+                add custom <code>samples()</code> packs inside <strong>Studio Settings</strong>.
               </li>
             </ul>
           </section>

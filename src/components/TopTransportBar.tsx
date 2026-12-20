@@ -9,6 +9,7 @@ import {
   Code2,
   Download,
   HelpCircle,
+  Link2,
   PanelLeft,
   Play,
   Redo2,
@@ -56,6 +57,8 @@ interface TopTransportBarProps {
   songBouncing?: boolean;
   onExportProject: () => void;
   onImportProject: (file: File) => void;
+  onOpenImportStrudelUrl?: () => void;
+  onCopyStrudelUrl?: () => void;
   onToggleBrowser: () => void;
   onToggleCode: () => void;
   onTogglePerformMode?: () => void;
@@ -92,6 +95,8 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   songBouncing = false,
   onExportProject,
   onImportProject,
+  onOpenImportStrudelUrl,
+  onCopyStrudelUrl,
   onToggleBrowser,
   onToggleCode,
   onToggleMetronome,
@@ -551,6 +556,34 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
                   <Upload size={12} aria-hidden="true" />
                   <span>Open Project (.json)</span>
                 </button>
+                {onOpenImportStrudelUrl && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="export-popover-item"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      onOpenImportStrudelUrl();
+                    }}
+                  >
+                    <Link2 size={12} aria-hidden="true" />
+                    <span>Import strudel.cc URL…</span>
+                  </button>
+                )}
+                {onCopyStrudelUrl && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="export-popover-item"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      onCopyStrudelUrl();
+                    }}
+                  >
+                    <Code2 size={12} aria-hidden="true" />
+                    <span>Copy strudel.cc Link</span>
+                  </button>
+                )}
               </div>
             )}
           </div>

@@ -105,8 +105,8 @@ describe('ROLE_PRESETS', () => {
   const dirtSet = new Set<string>(DIRT_SAMPLES.map((s) => s.id));
   const drumHitSet = new Set<string>(DRUM_HITS.map((h) => h.id));
 
-  it('ships 31 presets with at least 3 presets for each of the 9 non-custom roles', () => {
-    expect(ROLE_PRESETS).toHaveLength(31);
+  it('ships 52 presets with at least 3 presets for each of the 9 non-custom roles', () => {
+    expect(ROLE_PRESETS).toHaveLength(52);
     for (const role of ROLE_IDS) {
       const presets = getPresetsForRole(role);
       expect(presets.length).toBeGreaterThanOrEqual(3);

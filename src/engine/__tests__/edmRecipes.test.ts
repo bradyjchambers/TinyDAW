@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFactoryProjects } from '../../data/factoryProjects';
 import { compileProject } from '../compiler';
-import { applyEdmRecipeToFrames, buildDefaultSongBlocks } from '../edmRecipes';
+import { applyEdmRecipeToFrames, buildDefaultSongBlocks, generateBassFromChords } from '../edmRecipes';
 
 describe('edmRecipes', () => {
   it('builds default 4-bar SongBlocks for every snapshot', () => {
@@ -68,5 +68,58 @@ describe('edmRecipes', () => {
 
     const code = compileProject({ ...proj, frames: drop.frames });
     expect(code).toContain('.gain(saw.range(');
+  });
+
+  it('generates bass cells locked to chords track roots in notes and degrees modes', () => {
+    const proj = createFactoryProjects()[0];
+    const chords = proj.frames.find((f) => f.role === 'chords')!;
+    const bass = proj.frames.find((f) => f.role === 'bass')!;
+
+    const bass16 = {
+      ...bass,
+      pitchInput: 'notes' as const,
+      octave: 1,
+      cells: Array.from({ length: 16 }, (_, i) => ({
+        id: `b${i}`,
+        notes: [],
+        length: 1,
+        active: false,
+      })),
+    };
+    const bassNotes = generateBassFromChords(
+      bass16,
+      {
+        ...chords,
+        cells: [
+          { id: 'c1', notes: ['Cm7'], length: 2, active: true },
+          { id: 'c2', notes: [], length: 1, active: false },
+          { id: 'c3', notes: ['Abmaj7'], length: 2, active: true },
+          { id: 'c4', notes: [], length: 1, active: false },
+        ],
+      },
+      { root: 'C', scale: 'minor' },
+    );
+
+    expect(bassNotes).toHaveLength(16);
+    expect(bassNotes[0].active).toBe(true);
+    expect(bassNotes[0].notes).toEqual(['c1']);
+    expect(bassNotes[6].active).toBe(true);
+    expect(bassNotes[6].notes).toEqual(['c2']);
+    expect(bassNotes[8].notes).toEqual(['ab1']);
+    expect(bassNotes[1].active).toBe(false);
+
+    const bassDegrees = generateBassFromChords(
+      { ...bass16, pitchInput: 'degrees' },
+      {
+        ...chords,
+        cells: [
+          { id: 'c1', notes: ['Cm7'], length: 2, active: true },
+          { id: 'c2', notes: ['Fm7'], length: 2, active: true },
+        ],
+      },
+      { root: 'C', scale: 'minor' },
+    );
+    expect(bassDegrees[0].notes).toEqual(['0']);
+    expect(bassDegrees[8].notes).toEqual(['3']);
   });
 });

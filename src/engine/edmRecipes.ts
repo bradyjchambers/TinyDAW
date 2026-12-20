@@ -1,6 +1,8 @@
 import { applyPresetToFrame, buildStarterFrame } from '../data/roleCatalog';
-import { roleColorToken } from './frameHelpers';
+import { makeCell, makeEmptyCell, resolveEffectiveKey, roleColorToken } from './frameHelpers';
+import { expandChordSymbol, midiToNearestScaleDegree } from './musicTheory';
 import type {
+  Cell,
   Frame,
   GridResolution,
   LoopBars,
@@ -183,4 +185,91 @@ export function applyEdmRecipeToFrames(
     color: roleColorToken('lead'),
     frames: nextFrames,
   };
+}
+
+const ROOT_TO_MIDI_PC: Record<string, number> = {
+  c: 0, 'c#': 1, db: 1, d: 2, 'd#': 3, eb: 3, e: 4, f: 5,
+  'f#': 6, gb: 6, g: 7, 'g#': 8, ab: 8, a: 9, 'a#': 10, bb: 10, b: 11,
+};
+
+function extractRootStrudel(rawToken: string): string | null {
+  const clean = rawToken.trim().replace(/^\[|\]$/g, '');
+  if (!clean || clean === '~') return null;
+  const first = clean.split(',')[0].trim();
+  const match = /^([A-Ga-g])([#b]?)/.exec(first);
+  if (!match) return null;
+  const raw = `${match[1].toLowerCase()}${match[2].toLowerCase()}`;
+  const flatMap: Record<string, string> = {
+    'c#': 'db', 'd#': 'eb', 'f#': 'gb', 'g#': 'ab', 'a#': 'bb',
+  };
+  return flatMap[raw] ?? raw;
+}
+
+/**
+ * Generates an energetic EDM bassline (`Cell[]`) locked to the root notes of a Chords/Pad track.
+ * Supports both `notes` and `degrees` pitchInput modes.
+ */
+export function generateBassFromChords(
+  bassFrame: Frame,
+  chordsFrame: Frame,
+  projectKey: ProjectKey,
+): Cell[] {
+  const targetCount = Math.max(4, bassFrame.cells?.length || 16);
+  const chordCells = chordsFrame.cells ?? [];
+  const effKey = resolveEffectiveKey(bassFrame.key, projectKey) ?? projectKey;
+  const octave = Math.max(0, Math.min(4, Math.round(bassFrame.octave ?? bassFrame.params.noteOctave ?? 1)));
+
+  // Build proportional chord-root timeline across targetCount steps, holding across rests
+  let lastRoot: string | null = extractRootStrudel(effKey.root) ?? 'c';
+  const timeline: string[] = [];
+
+  if (chordCells.length === 0) {
+    for (let i = 0; i < targetCount; i += 1) {
+      timeline.push(lastRoot);
+    }
+  } else {
+    for (let i = 0; i < targetCount; i += 1) {
+      const srcIdx = Math.min(chordCells.length - 1, Math.floor((i * chordCells.length) / targetCount));
+      const cCell = chordCells[srcIdx];
+      if (cCell && cCell.active && cCell.notes.length > 0) {
+        const expanded = expandChordSymbol(cCell.notes[0], octave);
+        const extracted = extractRootStrudel(expanded) ?? extractRootStrudel(cCell.notes[0]);
+        if (extracted) {
+          lastRoot = extracted;
+        }
+      }
+      timeline.push(lastRoot);
+    }
+  }
+
+  const GROOVE_VELS: Record<number, number> = {
+    0: 1.0,
+    2: 0.72,
+    3: 0.88,
+    6: 0.78,
+  };
+
+  return Array.from({ length: targetCount }, (_, i) => {
+    const pos = i % 8;
+    const isHit = targetCount <= 4 ? true : pos in GROOVE_VELS;
+    if (!isHit) return makeEmptyCell();
+
+    const root = timeline[i];
+    const isOctaveBounce = targetCount > 4 && pos === 6;
+    const noteOct = isOctaveBounce ? octave + 1 : octave;
+    const vel = targetCount <= 4 ? 1.0 : GROOVE_VELS[pos];
+
+    let token: string;
+    if (bassFrame.pitchInput === 'degrees') {
+      const pc = ROOT_TO_MIDI_PC[root] ?? 0;
+      const midi = (noteOct + 1) * 12 + pc;
+      token = String(midiToNearestScaleDegree(midi, effKey.root, effKey.scale, octave));
+    } else {
+      token = `${root}${noteOct}`;
+    }
+
+    return makeCell([token], {
+      ...(vel < 0.99 ? { velocity: vel } : {}),
+    });
+  });
 }

@@ -419,4 +419,34 @@ describe('prefs storage', () => {
     expect('themePalette' in cleared).toBe(false);
     expect(loadPrefs(storage).themePalette).toBeUndefined();
   });
+
+  it('round-trips, deduplicates, sanitizes, and clears customSampleUrls', () => {
+    const storage = createMemoryStorage();
+    const updated = updatePrefs(
+      {
+        customSampleUrls: [
+          'https://example.com/kit.json',
+          'github:tidalcycles/Dirt-Samples',
+          'https://example.com/kit.json',
+          'http://insecure.example.com/a.json',
+          'not-a-url',
+        ],
+      },
+      storage,
+    );
+    expect(updated.customSampleUrls).toEqual([
+      'https://example.com/kit.json',
+      'github:tidalcycles/Dirt-Samples',
+    ]);
+    expect(loadPrefs(storage).customSampleUrls).toEqual(updated.customSampleUrls);
+
+    // Preserved across unrelated updates
+    const afterPanelPatch = updatePrefs({ panels: { codeOpen: true } }, storage);
+    expect(afterPanelPatch.customSampleUrls).toEqual(updated.customSampleUrls);
+
+    // Clearing to [] removes key cleanly
+    const cleared = updatePrefs({ customSampleUrls: [] }, storage);
+    expect(cleared.customSampleUrls).toBeUndefined();
+    expect('customSampleUrls' in cleared).toBe(false);
+  });
 });

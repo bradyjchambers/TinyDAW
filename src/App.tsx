@@ -6,11 +6,13 @@ import { SettingsDialog } from './components/SettingsDialog';
 import { SongStrip } from './components/SongStrip';
 import { SoundBrowser } from './components/SoundBrowser';
 import { StepInspectorPopover } from './components/StepInspectorPopover';
+import { StrudelUrlModal } from './components/StrudelUrlModal';
 import { StudioDock } from './components/StudioDock';
 import { TopTransportBar } from './components/TopTransportBar';
 import { SceneRack } from './components/SceneRack';
 import { StyleLab } from './components/StyleLab';
 import { HelpModal } from './components/ui/HelpModal';
+import { KnobHoverContext, type KnobHoverInfo } from './components/ui/RotaryKnob';
 import { ToastRegion } from './components/ui/ToastRegion';
 import { createFactoryProjects } from './data/factoryProjects';
 import { getDefaultPresetForRole } from './data/roleCatalog';
@@ -22,7 +24,8 @@ import {
   startLiveFrameNote,
 } from './engine/auditionHelper';
 import { compileProject } from './engine/compiler';
-import { buildDefaultSongBlocks } from './engine/edmRecipes';
+import { buildDefaultSongBlocks, generateBassFromChords } from './engine/edmRecipes';
+import { encodeStrudelUrl } from './engine/strudelUrl';
 import {
   LOOP_BAR_OPTIONS,
   getEffectiveStepsPerBar,
@@ -188,6 +191,80 @@ export const App: React.FC = () => {
   );
   const [favorites, setFavorites] = useState<string[]>(() => loadPrefs().favorites);
   const [focusExplorerSearchNonce, setFocusExplorerSearchNonce] = useState(0);
+  const [strudelUrlModalOpen, setStrudelUrlModalOpen] = useState(false);
+  const [hoveredKnob, setHoveredKnob] = useState<KnobHoverInfo | null>(null);
+  const [customSampleUrls, setCustomSampleUrls] = useState<string[]>(
+    () => loadPrefs().customSampleUrls ?? [],
+  );
+  const [customPackStatuses, setCustomPackStatuses] = useState<
+    Record<string, 'loading' | 'ready' | 'error'>
+  >(() => strudelRuntime.getCustomPackStatuses());
+
+  useEffect(() => {
+    const initial = loadPrefs().customSampleUrls ?? [];
+    if (initial.length === 0) return;
+    let cancelled = false;
+    initial.forEach((url) => {
+      void strudelRuntime.loadCustomSamplePack(url).then(() => {
+        if (!cancelled) {
+          setCustomPackStatuses(strudelRuntime.getCustomPackStatuses());
+        }
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleAddCustomSampleUrl = useCallback(
+    async (url: string) => {
+      setCustomSampleUrls((prev) => {
+        if (prev.includes(url)) return prev;
+        const next = [...prev, url].slice(0, 12);
+        updatePrefs({ customSampleUrls: next });
+        return next;
+      });
+      setCustomPackStatuses((prev) => ({ ...prev, [url]: 'loading' }));
+      const res = await strudelRuntime.loadCustomSamplePack(url);
+      setCustomPackStatuses(strudelRuntime.getCustomPackStatuses());
+      if (res.ok) {
+        pushToast({
+          severity: 'info',
+          title: 'Sample pack loaded',
+          message: `Added ${url}`,
+        });
+      } else {
+        pushToast({
+          severity: 'warn',
+          title: 'Sample pack failed to load',
+          message: res.error || url,
+        });
+      }
+    },
+    [pushToast],
+  );
+
+  const handleRemoveCustomSampleUrl = useCallback((url: string) => {
+    setCustomSampleUrls((prev) => {
+      const next = prev.filter((u) => u !== url);
+      updatePrefs({ customSampleUrls: next });
+      return next;
+    });
+  }, []);
+
+  const handleReloadCustomSampleUrl = useCallback(
+    async (url: string) => {
+      setCustomPackStatuses((prev) => ({ ...prev, [url]: 'loading' }));
+      const res = await strudelRuntime.loadCustomSamplePack(url);
+      setCustomPackStatuses(strudelRuntime.getCustomPackStatuses());
+      pushToast({
+        severity: res.ok ? 'info' : 'warn',
+        title: res.ok ? 'Sample pack reloaded' : 'Sample pack reload failed',
+        message: res.ok ? url : (res.error || url),
+      });
+    },
+    [pushToast],
+  );
 
   const handleToggleFavorite = useCallback((soundKey: string) => {
     setFavorites((prev) => {
@@ -2207,6 +2284,27 @@ export const App: React.FC = () => {
         songBouncing={songBounceActive}
         onExportProject={handleExportProject}
         onImportProject={handleImportProject}
+        onOpenImportStrudelUrl={() => setStrudelUrlModalOpen(true)}
+        onCopyStrudelUrl={() => {
+          const code = project.customCodeOverride ?? effectiveCompiledCode;
+          const url = encodeStrudelUrl(code);
+          void navigator.clipboard
+            ?.writeText(url)
+            .then(() => {
+              pushToast({
+                severity: 'info',
+                title: 'Copied strudel.cc link',
+                message: 'Shareable URL copied to clipboard.',
+              });
+            })
+            .catch(() => {
+              pushToast({
+                severity: 'warn',
+                title: 'Clipboard unavailable',
+                message: 'Copy the pattern from the Code drawer instead.',
+              });
+            });
+        }}
         onToggleBrowser={toggleBrowser}
         onToggleCode={toggleCode}
         onTogglePerformMode={handleTogglePerformMode}
@@ -2217,6 +2315,7 @@ export const App: React.FC = () => {
         onNotify={pushToast}
       />
 
+      <KnobHoverContext.Provider value={setHoveredKnob}>
       <div
         className={`workspace-main ${isCompactViewport ? 'is-compact' : ''} ${resizingPanel ? 'is-resizing' : ''} ${performModeOpen ? 'is-perform-open' : ''}`}
       >
@@ -2239,6 +2338,10 @@ export const App: React.FC = () => {
             onToggleOpen={toggleBrowser}
             onToggleFavorite={handleToggleFavorite}
             onApplyExplorerSound={handleApplyExplorerSound}
+            onApplyPreset={(presetId, useFallback) => {
+              if (!selectedFrame) return;
+              handleApplyPreset(selectedFrame.id, presetId, useFallback);
+            }}
             onApplyProgression={handleApplyProgression}
             onStampToken={(token, variant) => {
               handleCancelTrial();
@@ -2338,6 +2441,20 @@ export const App: React.FC = () => {
             onChangeFrameRole={handleChangeFrameRoleWithFallback}
             onDuplicateFrame={handleDuplicateFrame}
             onDeleteFrame={handleDeleteFrame}
+            onFollowChords={(frameId) => {
+              const target = project.frames.find((f) => f.id === frameId);
+              const source = project.frames.find(
+                (f) => f.id !== frameId && (f.role === 'chords' || f.role === 'pad'),
+              );
+              if (!target || !source) return;
+              const nextCells = generateBassFromChords(target, source, project.key);
+              updateFrame(frameId, (f) => ({ ...f, cells: nextCells }));
+              pushToast({
+                severity: 'info',
+                title: `Locked ${target.name} to ${source.name}`,
+                message: 'Generated rhythmic root pattern from chords.',
+              });
+            }}
             onAddLane={addLane}
             onDeleteLane={deleteLane}
             onUpdateLane={updateLane}
@@ -2556,10 +2673,14 @@ export const App: React.FC = () => {
             compiledCode={effectiveCompiledCode}
             customCodeOverride={project.customCodeOverride}
             evalError={evalError || runtimeStatus.lastError}
+            highlightedHint={
+              hoveredKnob ? { ...hoveredKnob, frameName: selectedFrame?.name } : null
+            }
             onToggleOpen={toggleCode}
             onToggleOverride={handleToggleOverride}
             onChangeCustomCode={handleChangeCustomCode}
             onEvalCustomNow={handleEvalCustomNow}
+            onOpenImportStrudelUrl={() => setStrudelUrlModalOpen(true)}
           />
         </div>
 
@@ -2708,6 +2829,7 @@ export const App: React.FC = () => {
           />
         )}
       </div>
+      </KnobHoverContext.Provider>
 
       <HelpModal
         open={helpOpen}
@@ -2721,6 +2843,8 @@ export const App: React.FC = () => {
         recordMode={recordMode}
         countIn={countIn}
         midiState={midiState}
+        customSampleUrls={customSampleUrls}
+        customPackStatuses={customPackStatuses}
         onClose={() => setSettingsOpen(false)}
         onChangeLatencyMs={handleChangeLatencyMs}
         onResetLatencyMs={handleResetLatencyMs}
@@ -2728,6 +2852,37 @@ export const App: React.FC = () => {
         onToggleCountIn={handleToggleCountIn}
         onConnectMidi={handleConnectMidi}
         onSelectMidiDevice={handleSelectMidiDevice}
+        onAddCustomSampleUrl={handleAddCustomSampleUrl}
+        onRemoveCustomSampleUrl={handleRemoveCustomSampleUrl}
+        onReloadCustomSampleUrl={handleReloadCustomSampleUrl}
+      />
+
+      <StrudelUrlModal
+        open={strudelUrlModalOpen}
+        onClose={() => setStrudelUrlModalOpen(false)}
+        onAddCustomTrack={(code) => {
+          const created = handleAddFrame('custom');
+          updateFrame(created.id, (f) => ({
+            ...f,
+            name: 'Strudel Import',
+            customCode: code,
+          }));
+          pushToast({
+            severity: 'info',
+            title: 'Imported Strudel pattern',
+            message: 'Added as a new Custom track.',
+          });
+        }}
+        onLoadOverride={(code) => {
+          handleToggleOverride(true);
+          handleChangeCustomCode(code);
+          if (!panels.codeOpen) toggleCode();
+          pushToast({
+            severity: 'info',
+            title: 'Loaded in Live Code Override',
+            message: 'Edit or press Eval (Ctrl+Enter) in the Code drawer.',
+          });
+        }}
       />
 
       <ToastRegion

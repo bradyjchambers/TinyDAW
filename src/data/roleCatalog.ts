@@ -127,7 +127,7 @@ export interface RolePreset {
   texture?: Partial<TextureConfig>;
 }
 
-/** All 31 built-in presets across the 9 non-custom roles. */
+/** All 52 built-in presets across the 9 non-custom roles. */
 export const ROLE_PRESETS: readonly RolePreset[] = [
   // drums
   {
@@ -174,6 +174,28 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
     fallbackSound: 'triangle',
     params: { gain: 0.78, crush: 8, lpf: 5000, room: 0.15 },
   },
+  {
+    id: 'drums-tech-house-punch',
+    role: 'drums',
+    name: 'Tech House Punch',
+    description: 'Tight club-ready TR-909 punch with subtle saturation',
+    sound: 'bd',
+    bank: 'RolandTR909',
+    requiresSample: true,
+    fallbackSound: 'sine',
+    params: { gain: 0.85, clip: 0.72, shape: 0.16, hpf: 35, lpf: 14500 },
+  },
+  {
+    id: 'drums-warehouse-rave',
+    role: 'drums',
+    name: 'Warehouse Rave',
+    description: 'Driven 909 kick and room ambience for peak-time techno',
+    sound: 'bd',
+    bank: 'RolandTR909',
+    requiresSample: true,
+    fallbackSound: 'sine',
+    params: { gain: 0.84, distort: 0.14, shape: 0.2, room: 0.18, lpf: 12000 },
+  },
 
   // percussion
   {
@@ -208,6 +230,28 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
     requiresSample: true,
     fallbackSound: 'square',
     params: { gain: 0.72, hpf: 600, room: 0.2 },
+  },
+  {
+    id: 'perc-tribal-groove',
+    role: 'percussion',
+    name: 'Tribal Groove',
+    description: 'Bouncing 808 percussion with dotted echo tail',
+    sound: 'rim',
+    bank: 'RolandTR808',
+    requiresSample: true,
+    fallbackSound: 'triangle',
+    params: { gain: 0.76, hpf: 420, delay: 0.22, delayTime: 0.1875, room: 0.12 },
+  },
+  {
+    id: 'perc-industrial-clang',
+    role: 'percussion',
+    name: 'Industrial Clang',
+    description: 'Crushed metallic DMX hits for dark techno grooves',
+    sound: 'rim',
+    bank: 'OberheimDMX',
+    requiresSample: true,
+    fallbackSound: 'square',
+    params: { gain: 0.74, crush: 9, hpf: 750, shape: 0.2, room: 0.28 },
   },
 
   // bass
@@ -249,6 +293,50 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
     fallbackSound: 'sawtooth',
     params: { lpf: 1400, release: 0.2, gain: 0.82 },
   },
+  {
+    id: 'bass-fm-donk',
+    role: 'bass',
+    name: 'FM Donk / House',
+    description: 'Bouncy FM sine house bass with tight woody decay',
+    sound: 'sine',
+    octave: 1,
+    params: { fm: 4.5, fmh: 2, decay: 0.18, sustain: 0, release: 0.1, lpf: 2400, gain: 0.84 },
+  },
+  {
+    id: 'bass-ukg-wobble',
+    role: 'bass',
+    name: 'UKG Wobble',
+    description: 'Syncopated LFO-modulated garage bassline wobble',
+    sound: 'sawtooth',
+    octave: 1,
+    params: {
+      lpf: 750,
+      lpq: 6,
+      sustain: 0.75,
+      release: 0.18,
+      shape: 0.16,
+      gain: 0.8,
+      mods: { lpf: { enabled: true, wave: 'sine', min: 180, max: 1600, cycles: 0.5 } },
+    },
+  },
+  {
+    id: 'bass-melodic-rolling',
+    role: 'bass',
+    name: 'Melodic Rolling',
+    description: 'Driving 16th-note melodic techno rolling saw bass',
+    sound: 'sawtooth',
+    octave: 1,
+    params: { lpf: 900, lpq: 3.5, lpenv: 2.5, decay: 0.16, sustain: 0.15, release: 0.1, shape: 0.12, gain: 0.82 },
+  },
+  {
+    id: 'bass-808-punch',
+    role: 'bass',
+    name: '808 Sub Punch',
+    description: 'Saturated modern 808 sub bass with warm weight',
+    sound: 'sine',
+    octave: 1,
+    params: { decay: 0.55, sustain: 0.35, release: 0.28, shape: 0.22, lpf: 460, gain: 0.88 },
+  },
 
   // lead
   {
@@ -286,6 +374,33 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
     sound: 'supersaw',
     octave: 4,
     params: { detune: 0.2, lpf: 5000, release: 0.22, room: 0.2, gain: 0.68 },
+  },
+  {
+    id: 'lead-festival-supersaw',
+    role: 'lead',
+    name: 'Festival Supersaw',
+    description: 'Wide detuned mainstage supersaw lead with echo',
+    sound: 'supersaw',
+    octave: 4,
+    params: { detune: 0.38, lpf: 8500, hpf: 180, release: 0.26, room: 0.35, delay: 0.25, gain: 0.7 },
+  },
+  {
+    id: 'lead-trance-pluck',
+    role: 'lead',
+    name: 'Trance Pluck',
+    description: 'Snappy resonant pluck lead swimming in delay',
+    sound: 'sawtooth',
+    octave: 4,
+    params: { lpf: 1200, lpq: 3, lpenv: 5, lpd: 0.18, decay: 0.22, sustain: 0, release: 0.16, delay: 0.38, room: 0.3, gain: 0.74 },
+  },
+  {
+    id: 'lead-acid-scream',
+    role: 'lead',
+    name: 'Acid Scream',
+    description: 'Overdriven resonant square acid lead line',
+    sound: 'square',
+    octave: 4,
+    params: { lpf: 950, lpq: 14, lpenv: 4.5, distort: 0.22, decay: 0.2, sustain: 0.25, delay: 0.25, gain: 0.68 },
   },
 
   // chords
@@ -329,6 +444,33 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
     fallbackSound: 'supersaw',
     params: { lpf: 4200, release: 0.2, room: 0.25, gain: 0.7 },
   },
+  {
+    id: 'chords-future-bass-saw',
+    role: 'chords',
+    name: 'Future Bass Stack',
+    description: 'Wide pumping supersaw chord stack with clean low end',
+    sound: 'supersaw',
+    octave: 3,
+    params: { detune: 0.35, lpf: 4800, hpf: 160, attack: 0.04, decay: 0.45, sustain: 0.4, release: 0.3, room: 0.32, pump: 0.55, gain: 0.66 },
+  },
+  {
+    id: 'chords-deep-house-organ',
+    role: 'chords',
+    name: 'Deep House Organ',
+    description: 'Classic FM house organ chords with warm echo',
+    sound: 'sine',
+    octave: 3,
+    params: { fm: 1.4, fmh: 3, decay: 0.28, sustain: 0.15, release: 0.18, lpf: 2600, room: 0.25, delay: 0.22, gain: 0.74 },
+  },
+  {
+    id: 'chords-dub-echo-stab',
+    role: 'chords',
+    name: 'Dub Echo Stab',
+    description: 'Filtered saw chord stabs with spacious dub delay',
+    sound: 'sawtooth',
+    octave: 3,
+    params: { lpf: 1600, lpq: 4, decay: 0.18, sustain: 0, release: 0.15, delay: 0.52, delayTime: 0.375, delayFeedback: 0.58, room: 0.4, gain: 0.68 },
+  },
 
   // pad
   {
@@ -357,6 +499,24 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
     sound: 'sawtooth',
     octave: 2,
     params: { lpf: 600, detune: 0.25, attack: 1.2, release: 1.5, sustain: 0.9, room: 0.5, gain: 0.55 },
+  },
+  {
+    id: 'pad-euphoric-shimmer',
+    role: 'pad',
+    name: 'Euphoric Shimmer',
+    description: 'Wide stereo supersaw pad with sidechain pump',
+    sound: 'supersaw',
+    octave: 3,
+    params: { detune: 0.32, hpf: 220, lpf: 3600, attack: 0.9, release: 1.8, sustain: 0.85, room: 0.72, size: 4.5, juxRev: true, pump: 0.4, gain: 0.54 },
+  },
+  {
+    id: 'pad-cyber-choir',
+    role: 'pad',
+    name: 'Cyber Vowel Pad',
+    description: 'Formant-filtered saw pad for atmospheric breakdowns',
+    sound: 'sawtooth',
+    octave: 3,
+    params: { vowel: 'a', lpf: 2200, attack: 0.7, release: 1.4, sustain: 0.85, room: 0.6, size: 3.5, gain: 0.56 },
   },
 
   // arp
@@ -389,6 +549,26 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
     octave: 3,
     params: { release: 0.3, decay: 0.25, sustain: 0.2, room: 0.3, gain: 0.72 },
     arp: { enabled: true, mode: 'up', rate: 0.5, rateDivision: '1/8', octaves: 1, gate: 1 },
+  },
+  {
+    id: 'arp-melodic-techno',
+    role: 'arp',
+    name: 'Melodic Techno Arp',
+    description: 'Plucky 2-octave up-down saw arp with resonant echo',
+    sound: 'sawtooth',
+    octave: 3,
+    params: { lpf: 1400, lpq: 4, lpenv: 3.2, decay: 0.16, sustain: 0, release: 0.12, delay: 0.35, room: 0.25, gain: 0.7 },
+    arp: { enabled: true, mode: 'updown', rate: 1, rateDivision: '1/16', octaves: 2, gate: 0.85 },
+  },
+  {
+    id: 'arp-trance-gate',
+    role: 'arp',
+    name: 'Trance Gate Arp',
+    description: 'Wide converging supersaw trance arp sequence',
+    sound: 'supersaw',
+    octave: 3,
+    params: { detune: 0.28, lpf: 4200, decay: 0.14, sustain: 0.05, release: 0.1, delay: 0.4, room: 0.35, gain: 0.66 },
+    arp: { enabled: true, mode: 'converge', rate: 1, rateDivision: '1/16', octaves: 2, gate: 0.75 },
   },
 
   // sampler
@@ -476,6 +656,63 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
       mods: { hpf: { enabled: true, wave: 'saw', min: 200, max: 4500, cycles: 4 } },
     },
     texture: { filterMode: 'hpf', movementCycles: 4 },
+  },
+  {
+    id: 'texture-downlifter',
+    role: 'texture',
+    name: 'Downlifter Sweep',
+    description: 'Falling pink-noise filter sweep for drop transitions',
+    sound: 'pink',
+    bank: '',
+    params: {
+      lpf: 3500,
+      lpq: 3.5,
+      attack: 0.1,
+      release: 1.4,
+      room: 0.65,
+      size: 4.0,
+      gain: 0.44,
+      mods: { lpf: { enabled: true, wave: 'saw', min: 6500, max: 250, cycles: 4 } },
+    },
+    texture: { filterMode: 'lpf', movementCycles: 4 },
+  },
+  {
+    id: 'texture-sub-impact',
+    role: 'texture',
+    name: 'Sub Drop Impact',
+    description: 'Booming sub sine impact hit for beat 1 of the drop',
+    sound: 'sine',
+    octave: 1,
+    bank: '',
+    params: {
+      attack: 0.005,
+      decay: 1.4,
+      sustain: 0,
+      release: 0.8,
+      shape: 0.25,
+      lpf: 420,
+      room: 0.5,
+      gain: 0.72,
+    },
+    texture: { filterMode: 'lpf', movementCycles: 4 },
+  },
+  {
+    id: 'texture-festival-uplifter',
+    role: 'texture',
+    name: 'Festival Uplifter',
+    description: 'Wide stereo bandpass white-noise riser sweep',
+    sound: 'white',
+    bank: '',
+    params: {
+      bpf: 1200,
+      attack: 0.8,
+      release: 0.5,
+      room: 0.55,
+      juxRev: true,
+      gain: 0.42,
+      mods: { bpf: { enabled: true, wave: 'saw', min: 300, max: 6500, cycles: 4 } },
+    },
+    texture: { filterMode: 'bpf', movementCycles: 4 },
   },
 ] as const;
 

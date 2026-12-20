@@ -38,6 +38,7 @@ export interface StudioPrefs {
   favorites: string[];
   input: InputPrefs;
   themePalette?: StudioPalette;
+  customSampleUrls?: string[];
 }
 
 export type PrefsStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -47,6 +48,7 @@ export interface StudioPrefsPatch {
   favorites?: string[];
   input?: Partial<InputPrefs>;
   themePalette?: StudioPalette | null;
+  customSampleUrls?: string[];
 }
 
 const MIN_LATENCY_MS = -200;
@@ -202,6 +204,33 @@ function sanitizeInput(raw: unknown): InputPrefs {
   return input;
 }
 
+function sanitizeCustomSampleUrls(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    let valid = false;
+    if (/^github:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_./-]+)?$/.test(trimmed)) {
+      valid = true;
+    } else {
+      try {
+        const parsed = new URL(trimmed);
+        valid = parsed.protocol === 'https:';
+      } catch {
+        valid = false;
+      }
+    }
+    if (!valid || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    result.push(trimmed);
+    if (result.length >= 12) break;
+  }
+  return result;
+}
+
 function sanitizePrefs(raw: unknown): StudioPrefs {
   if (!isPlainObject(raw)) return cloneDefaultPrefs();
   const sanitized: StudioPrefs = {
@@ -212,6 +241,10 @@ function sanitizePrefs(raw: unknown): StudioPrefs {
   };
   if (isPlainObject(raw.themePalette)) {
     sanitized.themePalette = sanitizePalette(raw.themePalette);
+  }
+  const customUrls = sanitizeCustomSampleUrls(raw.customSampleUrls);
+  if (customUrls.length > 0) {
+    sanitized.customSampleUrls = customUrls;
   }
   return sanitized;
 }
@@ -274,12 +307,19 @@ export function updatePrefs(patch: StudioPrefsPatch, storage?: PrefsStorage): St
         ? undefined
         : patch.themePalette
       : current.themePalette;
+  const nextCustomSampleUrls =
+    patch.customSampleUrls !== undefined
+      ? patch.customSampleUrls
+      : current.customSampleUrls;
   const next = sanitizePrefs({
     version: 1,
     panels: patch.panels ? { ...current.panels, ...patch.panels } : current.panels,
     favorites: patch.favorites !== undefined ? patch.favorites : current.favorites,
     input: patch.input ? { ...current.input, ...patch.input } : current.input,
     ...(nextThemePalette !== undefined ? { themePalette: nextThemePalette } : {}),
+    ...(nextCustomSampleUrls && nextCustomSampleUrls.length > 0
+      ? { customSampleUrls: nextCustomSampleUrls }
+      : {}),
   });
   savePrefs(next, storage);
   return next;

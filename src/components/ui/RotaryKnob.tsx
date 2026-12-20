@@ -1,5 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import type { ModConfig, ModWave } from '../../types/studio';
+
+export interface KnobHoverInfo {
+  label: string;
+  method: string;
+}
+
+export const KnobHoverContext = React.createContext<((info: KnobHoverInfo | null) => void) | null>(null);
 
 interface RotaryKnobProps {
   label: string;
@@ -84,6 +91,8 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
   const [modOpen, setModOpen] = useState(false);
   const dragRef = useRef<{ startY: number; startNorm: number } | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const notifyHover = useContext(KnobHoverContext);
+  const isHoveringRef = useRef(false);
 
   const norm = valueToNorm(value, min, max, logarithmic);
   const minAngle = -135;
@@ -151,6 +160,9 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
     if (!dragRef.current) return;
     dragRef.current = null;
     setDragging(false);
+    if (!isHoveringRef.current) {
+      notifyHover?.(null);
+    }
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
@@ -190,6 +202,20 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
     <div
       className={`knob-wrap ${size} ${dragging ? 'is-dragging' : ''} ${modConfig?.enabled ? 'has-mod' : ''}`}
       title={strudelMethod ? `${label} — Strudel ${strudelMethod} (Double-click to reset, Shift+drag for fine tune)` : label}
+      onPointerEnter={() => {
+        isHoveringRef.current = true;
+        if (strudelMethod) notifyHover?.({ label, method: strudelMethod });
+      }}
+      onPointerLeave={() => {
+        isHoveringRef.current = false;
+        if (!dragging) notifyHover?.(null);
+      }}
+      onFocus={() => {
+        if (strudelMethod) notifyHover?.({ label, method: strudelMethod });
+      }}
+      onBlur={() => {
+        if (!dragging) notifyHover?.(null);
+      }}
     >
       <div className="knob-top-row">
         <span className="knob-label">{label}</span>

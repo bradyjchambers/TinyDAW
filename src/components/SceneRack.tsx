@@ -61,6 +61,7 @@ interface SceneRackProps {
   onChangeFrameRole: (frameId: string, role: Role, mode: 'apply-defaults' | 'keep-sound') => void;
   onDuplicateFrame: (frameId: string) => void;
   onDeleteFrame: (frameId: string) => void;
+  onFollowChords?: (frameId: string) => void;
   onAddLane: (frameId: string, sound?: string) => void;
   onDeleteLane: (frameId: string, laneId: string) => void;
   onUpdateLane: (frameId: string, laneId: string, updater: (lane: Lane) => Lane) => void;
@@ -100,6 +101,7 @@ export const SceneRack: React.FC<SceneRackProps> = ({
   onChangeFrameRole,
   onDuplicateFrame,
   onDeleteFrame,
+  onFollowChords,
   onAddLane,
   onDeleteLane,
   onUpdateLane,
@@ -168,6 +170,8 @@ export const SceneRack: React.FC<SceneRackProps> = ({
                 canDelete={frames.length > 1}
                 isOffRole={isFrameSourceOffRole(frame, soundIndex)}
                 midiConnected={midiConnected}
+                canFollowChords={Boolean(onFollowChords && frames.some((other) => other.id !== frame.id && (other.role === 'chords' || other.role === 'pad')))}
+                onFollowChords={onFollowChords ? () => onFollowChords(frame.id) : undefined}
                 trialState={trialState && trialState.frameId === frame.id ? trialState : null}
                 onSelectFrame={() => onSelectFrame(frame.id)}
                 onSelectCell={(cellId, laneId) =>

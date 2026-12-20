@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Cable, RotateCcw, Sliders, Timer, X } from 'lucide-react';
-import { strudelRuntime } from '../engine/strudelRuntime';
+import { Cable, PackagePlus, RefreshCw, RotateCcw, Sliders, Timer, Trash2, X } from 'lucide-react';
+import {
+  normalizeSamplePackUrl,
+  strudelRuntime,
+  type CustomPackStatus,
+} from '../engine/strudelRuntime';
 import {
   MIDI_UNSUPPORTED_MESSAGE,
   computeMedianLatencyOffsetMs,
@@ -14,6 +18,8 @@ export interface SettingsDialogProps {
   recordMode: RecordMode;
   countIn: boolean;
   midiState: MidiConnectionState;
+  customSampleUrls?: string[];
+  customPackStatuses?: Record<string, CustomPackStatus>;
   onClose: () => void;
   onChangeLatencyMs: (latencyMs: number) => void;
   onResetLatencyMs: () => void;
@@ -21,6 +27,9 @@ export interface SettingsDialogProps {
   onToggleCountIn: () => void;
   onConnectMidi: () => void;
   onSelectMidiDevice: (deviceId: string | null) => void;
+  onAddCustomSampleUrl?: (url: string) => Promise<void>;
+  onRemoveCustomSampleUrl?: (url: string) => void;
+  onReloadCustomSampleUrl?: (url: string) => Promise<void>;
 }
 
 const TAP_TEST_BPM = 100;
@@ -49,6 +58,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   recordMode,
   countIn,
   midiState,
+  customSampleUrls = [],
+  customPackStatuses = {},
   onClose,
   onChangeLatencyMs,
   onResetLatencyMs,
@@ -56,6 +67,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onToggleCountIn,
   onConnectMidi,
   onSelectMidiDevice,
+  onAddCustomSampleUrl,
+  onRemoveCustomSampleUrl,
+  onReloadCustomSampleUrl,
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingId = useId();
@@ -63,6 +77,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const [tapBeatIdx, setTapBeatIdx] = useState<number>(-1);
   const [tapCount, setTapCount] = useState(0);
   const [tapResultText, setTapResultText] = useState<string | null>(null);
+  const [packInput, setPackInput] = useState('');
+  const [packError, setPackError] = useState<string | null>(null);
 
   const tapSessionRef = useRef<TapTestSession | null>(null);
   const tapIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -275,7 +291,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     >
       <div className="dialog-card">
         <div className="dialog-head">
-          <h2 id={headingId}>Input &amp; Latency Settings</h2>
+          <h2 id={headingId}>Studio Settings</h2>
           <button
             type="button"
             className="icon-btn"
@@ -464,6 +480,102 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               </label>
             </div>
           </section>
+
+          {/* Custom Sample Packs */}
+          {onAddCustomSampleUrl && (
+            <section className="settings-section" aria-label="Custom Sample Packs">
+              <div className="settings-section-head">
+                <h3>
+                  <PackagePlus size={12} /> Custom Sample Packs (samples())
+                </h3>
+                <span className="settings-readout">{customSampleUrls.length} / 12</span>
+              </div>
+
+              <form
+                className="settings-packs-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const normalized = normalizeSamplePackUrl(packInput);
+                  if (!normalized) {
+                    setPackError('Enter a valid https:// JSON manifest URL or github:user/repo path.');
+                    return;
+                  }
+                  setPackError(null);
+                  setPackInput('');
+                  void onAddCustomSampleUrl(normalized);
+                }}
+              >
+                <input
+                  type="text"
+                  className="settings-pack-input"
+                  placeholder="https://.../strudel.json or github:user/repo"
+                  value={packInput}
+                  onChange={(e) => {
+                    setPackInput(e.target.value);
+                    if (packError) setPackError(null);
+                  }}
+                  aria-label="Custom sample pack URL"
+                />
+                <button type="submit" className="mini-btn accent">
+                  Add Pack
+                </button>
+              </form>
+
+              {packError && (
+                <div className="eval-error-banner" role="alert">
+                  {packError}
+                </div>
+              )}
+
+              {customSampleUrls.length === 0 ? (
+                <p className="muted-hint">
+                  Add community Strudel sample manifests (JSON) to expand TinyDAW with custom EDM kits &amp; one-shots.
+                </p>
+              ) : (
+                <ul className="settings-pack-list">
+                  {customSampleUrls.map((url) => {
+                    const status = customPackStatuses[url] ?? 'ready';
+                    return (
+                      <li key={url} className="settings-pack-row">
+                        <span className="settings-pack-url" title={url}>
+                          {url}
+                        </span>
+                        <span
+                          className={`settings-status-badge ${
+                            status === 'ready' ? 'is-ok' : status === 'error' ? 'is-err' : 'is-idle'
+                          }`}
+                        >
+                          {status}
+                        </span>
+                        {onReloadCustomSampleUrl && (
+                          <button
+                            type="button"
+                            className="mini-icon-btn"
+                            onClick={() => void onReloadCustomSampleUrl(url)}
+                            title="Reload sample pack"
+                            aria-label={`Reload ${url}`}
+                          >
+                            <RefreshCw size={12} />
+                          </button>
+                        )}
+                        {onRemoveCustomSampleUrl && (
+                          <button
+                            type="button"
+                            className="mini-icon-btn danger"
+                            onClick={() => onRemoveCustomSampleUrl(url)}
+                            title="Remove sample pack"
+                            aria-label={`Remove ${url}`}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
         </div>
       </div>
     </dialog>

@@ -3,12 +3,19 @@ import {
   Check,
   Copy,
   FileCode2,
+  Link2,
   PanelRightClose,
   PanelRightOpen,
   Play,
   RotateCcw,
 } from 'lucide-react';
 import { tokenizeStrudel, type SyntaxToken } from '../engine/syntaxHighlight';
+
+export interface CodeHighlightHint {
+  frameName?: string;
+  label: string;
+  method: string;
+}
 
 interface CodeInspectorDrawerProps {
   open: boolean;
@@ -17,10 +24,12 @@ interface CodeInspectorDrawerProps {
   compiledCode: string;
   customCodeOverride: string | null;
   evalError: string | null;
+  highlightedHint?: CodeHighlightHint | null;
   onToggleOpen: () => void;
   onToggleOverride: (enabled: boolean) => void;
   onChangeCustomCode: (code: string) => void;
   onEvalCustomNow: () => void;
+  onOpenImportStrudelUrl?: () => void;
 }
 
 const REFERENCE_SNIPPETS = [
@@ -51,17 +60,53 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
   compiledCode,
   customCodeOverride,
   evalError,
+  highlightedHint = null,
   onToggleOpen,
   onToggleOverride,
   onChangeCustomCode,
   onEvalCustomNow,
+  onOpenImportStrudelUrl,
 }) => {
   const [copied, setCopied] = useState(false);
-  const highlightedCode = useMemo(() => tokenizeStrudel(compiledCode), [compiledCode]);
   const highlightedSnippets = useMemo(
     () => REFERENCE_SNIPPETS.map((item) => ({ ...item, tokens: tokenizeStrudel(item.fn) })),
     [],
   );
+  const hintMethods = useMemo(() => {
+    if (!highlightedHint?.method) return [];
+    const found: string[] = [];
+    const re = /\.([a-zA-Z]+)\s*\(/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(highlightedHint.method)) !== null) {
+      found.push(m[1].toLowerCase());
+    }
+    return found;
+  }, [highlightedHint]);
+  const highlightedLines = useMemo(() => {
+    const lines = compiledCode.split('\n');
+    const targetName = highlightedHint?.frameName?.trim().toLowerCase() ?? '';
+    let currentFrame = '';
+    const lineMeta = lines.map((line) => {
+      const commentMatch = /^\s*\/\/\s*(.+?)\s*$/.exec(line);
+      if (commentMatch) {
+        currentFrame = commentMatch[1].toLowerCase();
+      }
+      const matchesMethod =
+        hintMethods.length > 0 &&
+        hintMethods.some((fn) => new RegExp(`\\.${fn}\\s*\\(`, 'i').test(line));
+      return {
+        line,
+        tokens: tokenizeStrudel(line),
+        inTargetFrame: Boolean(targetName && currentFrame === targetName),
+        matchesMethod,
+      };
+    });
+    const anyInTarget = lineMeta.some((l) => l.inTargetFrame && l.matchesMethod);
+    return lineMeta.map((l) => ({
+      ...l,
+      isHighlighted: l.matchesMethod && (anyInTarget ? l.inTargetFrame : true),
+    }));
+  }, [compiledCode, highlightedHint?.frameName, hintMethods]);
 
   if (!open) {
     if (isOverlay) return null;
@@ -114,6 +159,17 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
       <div className="drawer-head">
         <span className="panel-title">CODE</span>
         <div className="drawer-actions">
+          {onOpenImportStrudelUrl && (
+            <button
+              type="button"
+              className="mini-btn"
+              onClick={onOpenImportStrudelUrl}
+              title="Import a strudel.cc/# URL"
+            >
+              <Link2 size={12} />
+              <span>Import URL</span>
+            </button>
+          )}
           <button type="button" className="mini-btn" onClick={handleCopy} title="Copy for strudel.cc">
             {copied ? <Check size={12} /> : <Copy size={12} />}
             <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -162,6 +218,12 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
 
       {evalError && <div className="eval-error-banner">{evalError}</div>}
 
+      {!isOverride && highlightedHint && (
+        <div className="code-learn-banner" role="status">
+          Learning: <strong>{highlightedHint.label}</strong> → <code>{highlightedHint.method}</code>
+        </div>
+      )}
+
       {isOverride ? (
         <textarea
           className="code-editor"
@@ -177,7 +239,17 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
         />
       ) : (
         <pre className="code-readonly">
-          <code>{renderHighlightedTokens(highlightedCode)}</code>
+          <code>
+            {highlightedLines.map((entry, idx) => (
+              <span
+                key={idx}
+                className={entry.isHighlighted ? 'code-line is-highlighted' : 'code-line'}
+              >
+                {renderHighlightedTokens(entry.tokens)}
+                {idx < highlightedLines.length - 1 ? '\n' : ''}
+              </span>
+            ))}
+          </code>
         </pre>
       )}
 

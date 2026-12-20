@@ -13,10 +13,11 @@ import {
   PanelLeftOpen,
   Play,
   Search,
+  Sparkles,
   Wind,
   X,
 } from 'lucide-react';
-import { ROLE_CATALOG } from '../data/roleCatalog';
+import { getPresetsForRole, ROLE_CATALOG, type RolePreset } from '../data/roleCatalog';
 import { COMMON_CHORDS } from '../data/soundCatalog';
 import { isLaneRole, resolveEffectiveKey } from '../engine/frameHelpers';
 import { expandChordSymbol, getDiatonicChords } from '../engine/musicTheory';
@@ -49,6 +50,7 @@ export interface SoundBrowserProps {
   onToggleOpen: () => void;
   onToggleFavorite: (soundKey: string) => void;
   onApplyExplorerSound: (item: IndexedSound) => void;
+  onApplyPreset?: (presetId: string, useFallback?: boolean) => void;
   onApplyProgression: (chords: string[]) => void;
   onStampToken: (token: string, variant?: number, targetRole?: Role) => void;
 }
@@ -83,6 +85,11 @@ type ExplorerRow =
       item: IndexedSound;
       tier: SoundTier;
       sectionKey: string;
+    }
+  | {
+      kind: 'preset';
+      key: string;
+      preset: RolePreset;
     }
   | {
       kind: 'progression';
@@ -200,6 +207,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
   onToggleOpen,
   onToggleFavorite,
   onApplyExplorerSound,
+  onApplyPreset,
   onApplyProgression,
   onStampToken,
 }) => {
@@ -480,6 +488,38 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
       }
     }
 
+    const matchingPresets =
+      browseRole !== 'custom'
+        ? getPresetsForRole(browseRole).filter(
+            (p) =>
+              !q ||
+              p.name.toLowerCase().includes(q) ||
+              p.description.toLowerCase().includes(q) ||
+              p.sound.toLowerCase().includes(q),
+          )
+        : [];
+
+    if (matchingPresets.length > 0 && onApplyPreset) {
+      const presetsCollapsed = q ? false : Boolean(collapsedSections.presets);
+      rows.push({
+        kind: 'section-header',
+        key: 'sec:presets',
+        sectionKey: 'presets',
+        title: 'EDM Presets',
+        count: matchingPresets.length,
+        collapsed: presetsCollapsed,
+      });
+      if (!presetsCollapsed) {
+        for (const preset of matchingPresets) {
+          rows.push({
+            kind: 'preset',
+            key: `preset:${preset.id}`,
+            preset,
+          });
+        }
+      }
+    }
+
     const matchingProgressions = progressions.filter(
       (p) =>
         !q ||
@@ -601,6 +641,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
     effectiveKey.root,
     effectiveKey.scale,
     selectedFrame,
+    onApplyPreset,
   ]);
 
   const estimateRowSize = useCallback((row: ExplorerRow): number => {
@@ -609,6 +650,8 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
         return 34;
       case 'tier-subheader':
         return 24;
+      case 'preset':
+        return 50;
       case 'sound':
         return 54;
       case 'progression':
@@ -645,6 +688,65 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
           <div className={`explorer-tier-header is-${row.tier}`}>
             <span>{row.label}</span>
             <span className="explorer-tier-count">{row.count}</span>
+          </div>
+        );
+      }
+
+      if (row.kind === 'preset') {
+        const { preset } = row;
+        const isCurrent = selectedFrame?.presetId === preset.id;
+        const useFallback = Boolean(
+          preset.requiresSample &&
+            (soundIndex.sampleStatus === 'offline-synths-only' ||
+              !strudelRuntime.isSoundAvailable(preset.sound, preset.bank)),
+        );
+        const canApply = Boolean(selectedFrame && selectedFrame.role === preset.role);
+        return (
+          <div
+            className={`browser-item explorer-row explorer-preset-row ${isCurrent ? 'selected' : ''}`}
+            onClick={() => {
+              if (preset.requiresSample && useFallback && preset.fallbackSound) {
+                void strudelRuntime.audition({ note: `${effectiveKey.root.toLowerCase()}${preset.octave ?? 3}`, s: preset.fallbackSound, gain: 0.55 }, 0.35);
+              } else if (isLaneRole(preset.role)) {
+                void strudelRuntime.audition({ s: preset.sound, ...(preset.bank ? { bank: preset.bank } : {}), gain: 0.65 }, 0.35);
+              } else if (preset.role === 'texture') {
+                void strudelRuntime.audition({ s: preset.sound, gain: 0.45 }, 0.45);
+              } else {
+                void strudelRuntime.audition(
+                  {
+                    note: `${effectiveKey.root.toLowerCase()}${preset.octave ?? 3}`,
+                    s: preset.sound,
+                    gain: 0.55,
+                    ...(typeof preset.params.lpf === 'number' ? { lpf: preset.params.lpf } : {}),
+                  },
+                  0.4,
+                );
+              }
+            }}
+            title={preset.description}
+          >
+            <Sparkles size={12} className="explorer-source-icon" aria-hidden="true" />
+            <div className="browser-item-main">
+              <div className="browser-item-top">
+                <strong>{preset.name}</strong>
+              </div>
+              <div className="browser-item-sub">{preset.description}</div>
+            </div>
+            {onApplyPreset && canApply && (
+              <div
+                className="browser-item-actions"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  className="mini-btn accent"
+                  onClick={() => onApplyPreset(preset.id, useFallback)}
+                  title={`Apply ${preset.name} preset to ${selectedFrame?.name ?? 'track'}`}
+                >
+                  Use
+                </button>
+              </div>
+            )}
           </div>
         );
       }
