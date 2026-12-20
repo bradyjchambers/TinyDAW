@@ -3,6 +3,7 @@ import {
   expandChordSymbol,
   generateEuclidean,
   getDiatonicChords,
+  midiToNearestScaleDegree,
   resolveScaleDegreeLabel,
   resolveScaleDegreeStrudelNote,
 } from '../musicTheory';
@@ -39,5 +40,18 @@ describe('musicTheory', () => {
     expect(cMinor).toHaveLength(7);
     expect(cMinor[0].symbol).toBe('Cm7');
     expect(cMinor[2].symbol).toBe('Ebmaj7');
+  });
+
+  it('maps MIDI notes to the nearest integer scale degree for degree-mode recording', () => {
+    // C3 = 48 in C minor (baseOctave 3) -> degree 0
+    expect(midiToNearestScaleDegree(48, 'C', 'minor', 3)).toBe(0);
+    // Eb3 = 51 -> degree 2
+    expect(midiToNearestScaleDegree(51, 'C', 'minor', 3)).toBe(2);
+    // G3 = 55 -> degree 4
+    expect(midiToNearestScaleDegree(55, 'C', 'minor', 3)).toBe(4);
+    // C4 = 60 -> degree 7
+    expect(midiToNearestScaleDegree(60, 'C', 'minor', 3)).toBe(7);
+    // Bb2 = 46 -> degree -1
+    expect(midiToNearestScaleDegree(46, 'C', 'minor', 3)).toBe(-1);
   });
 });

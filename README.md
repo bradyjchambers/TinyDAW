@@ -1,12 +1,12 @@
-# Strudel Studio
+# TinyDAW
 
-**Strudel Studio** is an open-source, role-first beat and melody workstation powered by [`@strudel/web`](https://codeberg.org/uzu/strudel). Build multi-bar loops, drum racks, chord progressions, arpeggios, sliced breaks, and evolving textures visually—while live Strudel code stays one click away for learning and direct editing.
+**TinyDAW** is an open-source, pick-up-and-play browser DAW powered by [`@strudel/web`](https://codeberg.org/uzu/strudel). Build multi-bar loops, play live synths and drum kits over Web MIDI, tweak studio-quality macros and synth parameters, and inspect the live Strudel code one click away.
 
-![Strudel Studio workspace](docs/screenshots/p7/p7-1366.png)
+![TinyDAW workspace](docs/screenshots/p7/p7-1366.png)
 
 ## Quick Start
 
-- **Windows 1-Click Launch:** Double-click `Launch Strudel Studio.bat`.
+- **Windows 1-Click Launch:** Double-click `Launch TinyDAW.bat`.
 - **Terminal Launch (Node 20+):**
   ```bash
   npm install
@@ -49,7 +49,7 @@
 - `src/engine/compiler.ts`: Pure `compileProject(project)` → Strudel code function (single source of truth for audio).
 - `src/engine/strudelRuntime.ts`: `@strudel/web` audio initialization, master headroom trim + limiter, analyser tap, `.webm` `REC` capture, and 50 ms throttled live evaluation.
 - `src/state/projectReducer.ts` & `src/state/historyReducer.ts`: Immutable reducer + 100-step undo/redo history with gesture coalescing.
-- `src/storage/projectSchema.ts`: Versioned `v3` persistence (`localStorage['strudel_studio_project_v3']`) with lossless `v2 → v3` migration.
+- `src/storage/projectSchema.ts`: Versioned `v3` persistence (`localStorage['tinydaw_project_v3']`) with automatic migration from legacy `strudel_studio_project_v3` / `_v2`.
 - `src/theme/palette.ts` & `src/theme/tokens.ts`: Token-driven dark theme (verified by automated contrast and no-hardcoded-color tests).
 
 ## Contributing

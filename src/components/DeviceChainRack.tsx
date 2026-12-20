@@ -62,6 +62,7 @@ interface DeviceChainRackProps {
   frame: Frame | undefined;
   open: boolean;
   height: number;
+  embedded?: boolean;
   projectKey: ProjectKey;
   grid: GridResolution;
   loopBars: LoopBars;
@@ -93,7 +94,7 @@ const SD_TABS: Array<{ id: SoundDesignerTab; label: string }> = [
   { id: 'space', label: 'Space' },
   { id: 'modulation', label: 'Modulation' },
   { id: 'pattern', label: 'Pattern FX' },
-  { id: 'frame', label: 'Frame' },
+  { id: 'frame', label: 'Track' },
 ];
 
 const PITCHED_ROLES: ReadonlySet<Role> = new Set([
@@ -266,6 +267,7 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
   frame,
   open,
   height,
+  embedded = false,
   projectKey,
   grid,
   loopBars,
@@ -620,30 +622,31 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
 
   return (
     <section
-      className={`sound-designer-shell ${open ? 'is-open' : 'is-collapsed'}`}
-      style={open ? { height } : undefined}
-      aria-label="Sound Designer"
+      className={`sound-designer-shell ${embedded ? 'is-embedded' : ''} ${open ? 'is-open' : 'is-collapsed'}`}
+      style={!embedded && open ? { height } : undefined}
+      aria-label="Sound Controls"
     >
-      {open && onStartResize && (
+      {!embedded && open && onStartResize && (
         <div
           className={`resize-handle-y ${isResizing ? 'is-dragging' : ''}`}
           role="separator"
           aria-orientation="horizontal"
-          aria-label="Resize Sound Designer"
+          aria-label="Resize Sound Controls"
           onPointerDown={onStartResize}
         />
       )}
 
+      {!embedded && (
       <div className="sound-designer-bar">
         <div className="sound-designer-title">
-          <span className="panel-title">SOUND DESIGNER</span>
+          <span className="panel-title">SOUND</span>
           {frame && roleMeta ? (
             <span className="module-badge sd-frame-badge">
               <RoleIcon role={frame.role} size={13} />
               <span>{frame.name} · {roleMeta.name}</span>
             </span>
           ) : (
-            <span className="muted-hint">No frame selected</span>
+            <span className="muted-hint">No track selected</span>
           )}
         </div>
         <div className="sound-designer-actions">
@@ -652,7 +655,7 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
               type="button"
               className="mini-icon-btn"
               onClick={resetChain}
-              title="Reset FX & Transforms on this frame"
+              title="Reset FX & Transforms on this track"
               aria-label="Reset FX and transforms"
             >
               <RotateCcw size={12} />
@@ -662,19 +665,20 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
             type="button"
             className="mini-btn"
             onClick={onToggleOpen}
-            title={open ? 'Collapse Sound Designer' : 'Expand Sound Designer'}
-            aria-label={open ? 'Collapse Sound Designer' : 'Expand Sound Designer'}
+            title={open ? 'Collapse Sound Controls' : 'Expand Sound Controls'}
+            aria-label={open ? 'Collapse Sound Controls' : 'Expand Sound Controls'}
           >
             {open ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
           </button>
         </div>
       </div>
+      )}
 
-      {open &&
+      {(embedded || open) &&
         (!frame || !p || !tf ? (
-          <div className="sound-designer-empty">Select a frame to shape its sound</div>
+          <div className="sound-designer-empty">Select a track to shape its sound</div>
         ) : (
-          <div className="sound-designer-body" aria-label="Strudel Device Chain Rack">
+          <div className="sound-designer-body" aria-label="Sound Parameters and Macros">
             {/* Row 1 — 6 Role Macros Strip */}
             {macros.length > 0 ? (
               <div className="sd-macro-strip" aria-label="Role Macros">
@@ -1016,30 +1020,34 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                         onChange={(v) => setParam('detune', v)}
                       />
                     )}
-                    <RotaryKnob
-                      label="FM DEPTH"
-                      strudelMethod=".fm()"
-                      value={p.fm}
-                      min={0}
-                      max={12}
-                      step={0.1}
-                      defaultValue={0}
-                      format={(v) => v.toFixed(1)}
-                      modConfig={p.mods.fm}
-                      onModChange={(cfg) => setMod('fm', cfg)}
-                      onChange={(v) => setParam('fm', v)}
-                    />
-                    <RotaryKnob
-                      label="FM RATIO"
-                      strudelMethod=".fmh()"
-                      value={p.fmh}
-                      min={0.5}
-                      max={8}
-                      step={0.5}
-                      defaultValue={2}
-                      format={(v) => `${v}x`}
-                      onChange={(v) => setParam('fmh', v)}
-                    />
+                    {!isLaneRole(frame.role) && frame.role !== 'sampler' && (
+                      <>
+                        <RotaryKnob
+                          label="FM DEPTH"
+                          strudelMethod=".fm()"
+                          value={p.fm}
+                          min={0}
+                          max={12}
+                          step={0.1}
+                          defaultValue={0}
+                          format={(v) => v.toFixed(1)}
+                          modConfig={p.mods.fm}
+                          onModChange={(cfg) => setMod('fm', cfg)}
+                          onChange={(v) => setParam('fm', v)}
+                        />
+                        <RotaryKnob
+                          label="FM RATIO"
+                          strudelMethod=".fmh()"
+                          value={p.fmh}
+                          min={0.5}
+                          max={8}
+                          step={0.5}
+                          defaultValue={2}
+                          format={(v) => `${v}x`}
+                          onChange={(v) => setParam('fmh', v)}
+                        />
+                      </>
+                    )}
                     <div
                       className={samplerAutoSpeed ? 'knob-auto-overridden' : undefined}
                       title={

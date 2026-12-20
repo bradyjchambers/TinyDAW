@@ -185,13 +185,25 @@ describe('midiInput', () => {
             { kind: 'on', note: 35, velocity: 0.8, timestamp: 10 },
             role,
           ),
-        ).toBeNull();
+        ).toEqual({
+          kind: 'on',
+          padIndex: 11,
+          velocity: 0.8,
+          timestamp: 10,
+          source: 'midi',
+        });
         expect(
           mapMidiNoteToNoteEvent(
-            { kind: 'on', note: 52, velocity: 0.8, timestamp: 10 },
+            { kind: 'on', note: 60, velocity: 0.8, timestamp: 10 },
             role,
           ),
-        ).toBeNull();
+        ).toEqual({
+          kind: 'on',
+          padIndex: 0,
+          velocity: 0.8,
+          timestamp: 10,
+          source: 'midi',
+        });
       }
     });
 

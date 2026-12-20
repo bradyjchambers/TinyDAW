@@ -71,6 +71,7 @@ interface FrameRowProps {
   grid: GridResolution;
   canDelete: boolean;
   isOffRole?: boolean;
+  midiConnected?: boolean;
   trialState?: TrialState | null;
   onSelectFrame: () => void;
   onSelectCell: (cellId: string | null, laneId?: string | null) => void;
@@ -181,6 +182,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
   grid: _grid,
   canDelete,
   isOffRole = false,
+  midiConnected = false,
   trialState = null,
   onSelectFrame,
   onSelectCell,
@@ -1125,9 +1127,14 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 </span>
               );
             })()}
-            <span className="orbit-badge" title={`FX Bus Orbit ${frame.params.orbit}`}>
-              ORB {frame.params.orbit}
-            </span>
+            {isSelected && midiConnected && (
+              <span
+                className="midi-target-badge"
+                title="Active MIDI input target — play your keyboard to trigger this track"
+              >
+                MIDI
+              </span>
+            )}
           </div>
 
           <div className="track-selects-row" onClick={(e) => e.stopPropagation()}>
@@ -1740,7 +1747,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 <span className="step-count-pill" title="Steps per Loop">
                   {euclidOn
                     ? `${frame.transforms.euclid.pulses}/${frame.transforms.euclid.steps}`
-                    : `${currentStepCount} ST`}
+                    : `${currentStepCount} steps`}
                 </span>
                 {loopBars > 1 && activePlayheadStep >= 0 && activePlayheadBar !== undefined && (
                   <span className="step-count-pill">B{activePlayheadBar + 1}/{loopBars}</span>

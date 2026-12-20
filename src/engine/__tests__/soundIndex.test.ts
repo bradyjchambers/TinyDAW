@@ -481,6 +481,7 @@ describe('strudelRuntime — pack progress, preloadSampleManifests, and getLiveS
       hush: vi.fn(),
       initAudio: vi.fn(async () => {}),
       initStrudel: initStrudelMock,
+      registerChainEffect: vi.fn(),
       samples: samplesMock,
       setSuperdoughAudioController: vi.fn(),
       soundMap: { get: () => liveMap },

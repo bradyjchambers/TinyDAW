@@ -37,8 +37,8 @@ describe('useLayout helpers', () => {
 
     expect(clampPanelSize('rack', 80)).toBe(160);
     expect(clampPanelSize('rack', 300)).toBe(300);
-    expect(clampPanelSize('rack', 999)).toBe(420);
-    expect(clampPanelSize('rack', Number.NEGATIVE_INFINITY)).toBe(260);
+    expect(clampPanelSize('rack', 999)).toBe(440);
+    expect(clampPanelSize('rack', Number.NEGATIVE_INFINITY)).toBe(270);
   });
 
   it('toggles panels independently on desktop viewports', () => {
@@ -57,6 +57,11 @@ describe('useLayout helpers', () => {
 
     const withoutStepEditor = computeNextPanelToggle(withoutRack, 'stepEditor', false);
     expect(withoutStepEditor.stepEditorOpen).toBe(false);
+
+    const withoutDock = computeNextPanelToggle(makePanels({ dockOpen: true }), 'dock', false);
+    expect(withoutDock.dockOpen).toBe(false);
+    const withDock = computeNextPanelToggle(withoutDock, 'dock', false);
+    expect(withDock.dockOpen).toBe(true);
   });
 
   it('enforces mutually exclusive Explorer and Code overlay drawers in compact mode', () => {

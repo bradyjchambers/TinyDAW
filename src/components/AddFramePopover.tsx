@@ -123,7 +123,7 @@ export const AddFramePopover: React.FC<AddFramePopoverProps> = ({ onAddFrame }) 
         <div
           className="add-frame-popover"
           role="dialog"
-          aria-label="Add Frame — Choose a Role"
+          aria-label="Add Track — Choose an Instrument"
           style={
             popoverPos
               ? {
@@ -135,8 +135,8 @@ export const AddFramePopover: React.FC<AddFramePopoverProps> = ({ onAddFrame }) 
           }
         >
           <div className="add-frame-popover-head">
-            <span>Add Frame</span>
-            <span className="add-frame-popover-hint">Choose a musical role</span>
+            <span>Add Track</span>
+            <span className="add-frame-popover-hint">Choose an instrument</span>
           </div>
           <div className="role-card-grid">
             {ROLE_CATALOG.map((meta, idx) => (
@@ -178,7 +178,7 @@ export const AddFramePopover: React.FC<AddFramePopoverProps> = ({ onAddFrame }) 
         onClick={() => setOpen((prev) => !prev)}
       >
         <Plus size={14} />
-        <span>Add Frame</span>
+        <span>Add Track</span>
       </button>
     </div>
   );

@@ -5,6 +5,7 @@ import {
   hush,
   initAudio,
   initStrudel,
+  registerChainEffect,
   samples,
   setSuperdoughAudioController,
   soundMap,
@@ -106,6 +107,11 @@ class StrudelRuntimeService {
   private tapInstalled = false;
   private masterTrimNode: GainNode | null = null;
   private masterGain = 0.9;
+  private liveGateRegistered = false;
+  private liveVoices = new Map<
+    string,
+    { gainNode: GainNode; ctx: AudioContext; releaseSec: number }
+  >();
 
   // Throttled live evaluation (50ms leading + trailing) + deduplication
   private pendingCode: string | null = null;
@@ -225,6 +231,48 @@ class StrudelRuntimeService {
     this.recDest = recDest;
   }
 
+  private registerLiveGateEffect(): void {
+    if (this.liveGateRegistered) return;
+    if (typeof registerChainEffect !== 'function') return;
+    this.liveGateRegistered = true;
+    try {
+      registerChainEffect('liveGate', ({ audioContext, value, start }) => {
+        const voiceId = value?.liveGate;
+        if (typeof voiceId !== 'string' || !voiceId) return null;
+        const g = audioContext.createGain();
+        const at = Math.max(audioContext.currentTime, Number.isFinite(start) ? start : audioContext.currentTime);
+        g.gain.setValueAtTime(1, at);
+        const rawRel = value?.release;
+        const releaseSec =
+          typeof rawRel === 'number' && Number.isFinite(rawRel)
+            ? Math.max(0.02, Math.min(4, rawRel))
+            : 0.15;
+        this.liveVoices.set(voiceId, { gainNode: g, ctx: audioContext, releaseSec });
+        return g;
+      });
+    } catch {
+      this.liveGateRegistered = false;
+    }
+  }
+
+  private createAudioContext(): AudioContext {
+    try {
+      return new AudioContext({ latencyHint: 'interactive' });
+    } catch {
+      return new AudioContext();
+    }
+  }
+
+  public unlockAudio(): void {
+    if (this.audioCtx && this.audioCtx.state === 'suspended') {
+      void this.audioCtx.resume().catch(() => {});
+      return;
+    }
+    if (!this.repl && !this.initPromise) {
+      void this.ensureInitialized().catch(() => {});
+    }
+  }
+
   public async ensureInitialized(): Promise<StrudelRepl> {
     if (this.repl && this.audioCtx && this.audioCtx.state !== 'closed') {
       if (this.audioCtx.state === 'suspended') {
@@ -242,6 +290,7 @@ class StrudelRuntimeService {
       this.masterTrimNode = null;
       this.analyser = null;
       this.recDest = null;
+      this.liveVoices.clear();
       setSuperdoughAudioController(null);
     }
 
@@ -254,10 +303,11 @@ class StrudelRuntimeService {
       this.emit();
     }
 
-    // Create AudioContext with playback latencyHint for glitch-free WASAPI buffering
+    // Use interactive latencyHint for snappy liveplay MIDI/keyboard response
     // and pass explicitly to initStrudel({ audioContext }) to avoid @strudel/web@1.4.0's
     // self-closing AudioContext bug.
-    const ctx = new AudioContext({ latencyHint: 'playback' });
+    this.registerLiveGateEffect();
+    const ctx = this.createAudioContext();
     this.audioCtx = ctx;
     if (ctx.state === 'suspended') {
       await ctx.resume().catch(() => {});
@@ -375,6 +425,7 @@ class StrudelRuntimeService {
     this.pendingCode = null;
     this.lastEvaluatedCode = null;
     this.playing = false;
+    this.releaseAllLiveVoices();
     if (this.repl) {
       try {
         hush();
@@ -387,14 +438,78 @@ class StrudelRuntimeService {
 
   public async audition(params: Record<string, unknown>, durationSec = 0.35): Promise<void> {
     try {
+      // Fast synchronous path when already initialized & running for crisp liveplay latency
+      if (this.repl && this.audioCtx && this.audioCtx.state === 'running') {
+        await superdough(params, this.audioCtx.currentTime + 0.006, durationSec);
+        return;
+      }
       await this.ensureInitialized();
       const ctx = this.audioCtx || getAudioContext();
       if (ctx.state === 'suspended') {
         await ctx.resume();
       }
-      await superdough(params, ctx.currentTime + 0.03, durationSec);
+      await superdough(params, ctx.currentTime + 0.012, durationSec);
+    } catch (err) {
+      if (import.meta.env?.DEV) {
+        console.warn('[TinyDAW audition]', err, params);
+      }
+    }
+  }
+
+  public async startLiveVoice(
+    voiceId: string,
+    params: Record<string, unknown>,
+    maxDurationSec = 8,
+  ): Promise<void> {
+    try {
+      if (this.liveVoices.has(voiceId)) {
+        this.releaseLiveVoice(voiceId, 0.015);
+      }
+      this.registerLiveGateEffect();
+      const payload = { ...params, liveGate: voiceId };
+      if (this.repl && this.audioCtx && this.audioCtx.state === 'running') {
+        await superdough(payload, this.audioCtx.currentTime + 0.006, maxDurationSec);
+        return;
+      }
+      await this.ensureInitialized();
+      const ctx = this.audioCtx || getAudioContext();
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+      await superdough(payload, ctx.currentTime + 0.012, maxDurationSec);
+    } catch (err) {
+      if (import.meta.env?.DEV) {
+        console.warn('[TinyDAW live voice]', err, params);
+      }
+    }
+  }
+
+  public releaseLiveVoice(voiceId: string, releaseOverrideSec?: number): void {
+    const entry = this.liveVoices.get(voiceId);
+    if (!entry) return;
+    this.liveVoices.delete(voiceId);
+    const { gainNode, ctx, releaseSec } = entry;
+    const rel =
+      typeof releaseOverrideSec === 'number' && Number.isFinite(releaseOverrideSec)
+        ? Math.max(0.01, releaseOverrideSec)
+        : releaseSec;
+    try {
+      const now = ctx.currentTime;
+      const param = gainNode.gain;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(Math.max(0.0001, param.value), now);
+      param.setTargetAtTime(0.0001, now, Math.max(0.012, rel / 3.5));
+      param.setValueAtTime(0, now + rel + 0.05);
     } catch {
-      // Ignore transient audition errors if a sample is still fetching
+      // Ignore if AudioContext closed during release
+    }
+  }
+
+  public releaseAllLiveVoices(): void {
+    if (this.liveVoices.size === 0) return;
+    const keys = Array.from(this.liveVoices.keys());
+    for (const key of keys) {
+      this.releaseLiveVoice(key, 0.04);
     }
   }
 
@@ -592,7 +707,7 @@ class StrudelRuntimeService {
     }
   }
 
-  public stopRecordingAndDownload(filenameBase = 'strudel-studio-jam'): Promise<boolean> {
+  public stopRecordingAndDownload(filenameBase = 'tinydaw-session'): Promise<boolean> {
     return new Promise((resolve) => {
       const rec = this.mediaRecorder;
       if (!rec || rec.state === 'inactive') {

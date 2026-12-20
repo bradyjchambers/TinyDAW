@@ -5,6 +5,7 @@ import { PerformModeView, type PerformHitSignal } from './components/PerformMode
 import { PerformancePadStrip } from './components/PerformancePadStrip';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SoundBrowser } from './components/SoundBrowser';
+import { StudioDock } from './components/StudioDock';
 import { TopTransportBar } from './components/TopTransportBar';
 import { SceneRack } from './components/SceneRack';
 import { StyleLab } from './components/StyleLab';
@@ -14,7 +15,10 @@ import { createFactoryProjects } from './data/factoryProjects';
 import { getDefaultPresetForRole } from './data/roleCatalog';
 import {
   auditionFrame,
+  releaseLiveFrameNote,
   resolvePerformChordNotes,
+  startLiveFrameChord,
+  startLiveFrameNote,
 } from './engine/auditionHelper';
 import { compileProject } from './engine/compiler';
 import {
@@ -27,7 +31,11 @@ import {
   resolveEffectiveKey,
 } from './engine/frameHelpers';
 import { metronome } from './engine/metronome';
-import { expandChordSymbol, resolveScaleDegreeStrudelNote } from './engine/musicTheory';
+import {
+  expandChordSymbol,
+  midiToNearestScaleDegree,
+  resolveScaleDegreeStrudelNote,
+} from './engine/musicTheory';
 import { computeFramePlayhead } from './engine/playhead';
 import {
   advanceCountInState,
@@ -122,6 +130,8 @@ export const App: React.FC = () => {
   const manualCalibrationRef = useRef(manualCalibration);
   manualCalibrationRef.current = manualCalibration;
   const [midiState, setMidiState] = useState<MidiConnectionState>(() => midiInputManager.getState());
+  const [midiPulse, setMidiPulse] = useState(false);
+  const midiPulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [takes, setTakes] = useState<TakeRecord[]>([]);
   const [trialState, setTrialState] = useState<TrialState | null>(null);
   const trialStateRef = useRef<TrialState | null>(null);
@@ -138,6 +148,8 @@ export const App: React.FC = () => {
   const sustainedNotesRef = useRef<
     Map<string, { frameId: string; laneId?: string; stepIndex: number; noteOnCyclePos: number }>
   >(new Map());
+  const activeAudibleVoicesRef = useRef<Map<string, string[]>>(new Map());
+  const sustainedAudibleVoicesRef = useRef<Map<string, string[]>>(new Map());
   const [styleLabOpen, setStyleLabOpen] = useState<boolean>(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('lab'),
   );
@@ -189,11 +201,17 @@ export const App: React.FC = () => {
     toggleCode,
     toggleRack,
     toggleStepEditor,
+    toggleDock,
+    setDockTab,
     closeOverlayDrawers,
     startResizeBrowser,
     startResizeCode,
     startResizeRack,
   } = useLayout();
+
+  const activeDockTab = panels.dockTab ?? 'sound';
+  const dockOpen = panels.dockOpen !== false;
+  const isPlaySurfaceActive = performModeOpen || (dockOpen && activeDockTab === 'play');
 
   const setEvalErrorRef = useRef<(err: string | null) => void>(() => {});
   const handleProjectError = useCallback((err: string | null) => {
@@ -314,7 +332,52 @@ export const App: React.FC = () => {
   const clearHeldAndSustainedNotes = useCallback(() => {
     heldNotesRef.current.clear();
     sustainedNotesRef.current.clear();
+    activeAudibleVoicesRef.current.clear();
+    sustainedAudibleVoicesRef.current.clear();
     sustainHeldRef.current = false;
+    strudelRuntime.releaseAllLiveVoices();
+  }, []);
+
+  const releaseAudibleVoices = useCallback((holdKey: string) => {
+    const vids = activeAudibleVoicesRef.current.get(holdKey);
+    if (!vids) return;
+    activeAudibleVoicesRef.current.delete(holdKey);
+    if (sustainHeldRef.current) {
+      sustainedAudibleVoicesRef.current.set(holdKey, vids);
+      return;
+    }
+    for (const vid of vids) {
+      releaseLiveFrameNote(vid);
+    }
+  }, []);
+
+  const startAudibleVoice = useCallback((holdKey: string, frame: Frame, note: string, velocity: number) => {
+    const prev = activeAudibleVoicesRef.current.get(holdKey);
+    if (prev) {
+      for (const vid of prev) releaseLiveFrameNote(vid);
+    }
+    const prevSus = sustainedAudibleVoicesRef.current.get(holdKey);
+    if (prevSus) {
+      sustainedAudibleVoicesRef.current.delete(holdKey);
+      for (const vid of prevSus) releaseLiveFrameNote(vid);
+    }
+    const vid = `v:${holdKey}`;
+    activeAudibleVoicesRef.current.set(holdKey, [vid]);
+    void startLiveFrameNote(vid, frame, { note, velocity });
+  }, []);
+
+  const startAudibleChord = useCallback((holdKey: string, frame: Frame, notes: string[], velocity: number) => {
+    const prev = activeAudibleVoicesRef.current.get(holdKey);
+    if (prev) {
+      for (const vid of prev) releaseLiveFrameNote(vid);
+    }
+    const prevSus = sustainedAudibleVoicesRef.current.get(holdKey);
+    if (prevSus) {
+      sustainedAudibleVoicesRef.current.delete(holdKey);
+      for (const vid of prevSus) releaseLiveFrameNote(vid);
+    }
+    const vids = startLiveFrameChord(`vc:${holdKey}`, frame, notes, { velocity });
+    activeAudibleVoicesRef.current.set(holdKey, vids);
   }, []);
 
   const disarmAndCommitTake = useCallback(() => {
@@ -416,6 +479,23 @@ export const App: React.FC = () => {
   }, [runtimeStatus.playing, metronomeEnabled, project.bpm]);
 
   useEffect(() => () => metronome.dispose(), []);
+
+  // Unlock AudioContext on first user interaction so Web MIDI works immediately
+  useEffect(() => {
+    const unlock = () => {
+      strudelRuntime.unlockAudio();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+    window.addEventListener('keydown', unlock, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  useEffect(() => () => {
+    if (midiPulseTimerRef.current !== null) clearTimeout(midiPulseTimerRef.current);
+  }, []);
 
   // Subscribe to Web MIDI device state & auto-reconnect if previously authorized
   useEffect(() => {
@@ -617,6 +697,21 @@ export const App: React.FC = () => {
     setPerformOctave(
       Math.max(1, Math.min(6, targetFrame.octave ?? targetFrame.params.noteOctave ?? 3)),
     );
+    setDockTab('play');
+  }, [project.frames, selectedFrame, setSelectedFrameId, setSelectedLaneId, setSelectedCellId, handleCancelTrial, setDockTab]);
+
+  const handleExpandFocusStage = useCallback(() => {
+    if (project.frames.length === 0) return;
+    handleCancelTrial();
+    const targetFrame = selectedFrame ?? project.frames[0];
+    if (!selectedFrame || selectedFrame.id !== targetFrame.id) {
+      setSelectedFrameId(targetFrame.id);
+      setSelectedLaneId(targetFrame.lanes?.[0]?.id ?? null);
+      setSelectedCellId(null);
+    }
+    setPerformOctave(
+      Math.max(1, Math.min(6, targetFrame.octave ?? targetFrame.params.noteOctave ?? 3)),
+    );
     setPerformModeOpen(true);
   }, [project.frames, selectedFrame, setSelectedFrameId, setSelectedLaneId, setSelectedCellId, handleCancelTrial]);
 
@@ -626,12 +721,18 @@ export const App: React.FC = () => {
     setActivePerformCodes(new Set());
     setLastPerformHit(null);
     setPerformModeOpen(false);
-  }, [disarmAndCommitTake, handleCancelTrial]);
+    setDockTab('sound');
+  }, [disarmAndCommitTake, handleCancelTrial, setDockTab]);
 
   const handleTogglePerformMode = useCallback(() => {
-    if (performModeOpen) handleExitPerform();
-    else handleEnterPerform();
-  }, [performModeOpen, handleExitPerform, handleEnterPerform]);
+    if (performModeOpen) {
+      handleExitPerform();
+    } else if (dockOpen && activeDockTab === 'play') {
+      handleExitPerform();
+    } else {
+      handleEnterPerform();
+    }
+  }, [performModeOpen, dockOpen, activeDockTab, handleExitPerform, handleEnterPerform]);
 
   const handleCloseModal = useCallback(() => {
     setHelpOpen(false);
@@ -701,8 +802,17 @@ export const App: React.FC = () => {
   }, []);
 
   const handleConnectMidi = useCallback(() => {
+    strudelRuntime.unlockAudio();
     void midiInputManager.connect();
   }, []);
+
+  const handleClickMidiPill = useCallback(() => {
+    if (!midiState.supported || midiState.status === 'connected') {
+      setSettingsOpen(true);
+      return;
+    }
+    handleConnectMidi();
+  }, [midiState.supported, midiState.status, handleConnectMidi]);
 
   const handleSelectMidiDevice = useCallback((deviceId: string | null) => {
     midiInputManager.selectDevice(deviceId);
@@ -901,11 +1011,19 @@ export const App: React.FC = () => {
   const handlePerformSustainEvent = useCallback(
     (event: SustainEvent) => {
       sustainHeldRef.current = event.held;
-      if (!event.held && sustainedNotesRef.current.size > 0) {
-        const entries = Array.from(sustainedNotesRef.current.values());
-        sustainedNotesRef.current.clear();
-        for (const held of entries) {
-          finalizeHeldNoteEntry(held, event.timestamp);
+      if (!event.held) {
+        if (sustainedAudibleVoicesRef.current.size > 0) {
+          for (const vids of sustainedAudibleVoicesRef.current.values()) {
+            for (const vid of vids) releaseLiveFrameNote(vid);
+          }
+          sustainedAudibleVoicesRef.current.clear();
+        }
+        if (sustainedNotesRef.current.size > 0) {
+          const entries = Array.from(sustainedNotesRef.current.values());
+          sustainedNotesRef.current.clear();
+          for (const held of entries) {
+            finalizeHeldNoteEntry(held, event.timestamp);
+          }
         }
       }
     },
@@ -1047,11 +1165,20 @@ export const App: React.FC = () => {
       if (mapping.kind === 'note') {
         const noteName = midiNoteToStrudelName(mapping.note);
         emitPerformHit('note', mapping.note, code);
-        void auditionFrame(selectedFrame, {
-          note: noteName,
-          velocity: mapping.velocity,
-        });
-        recordPerformHit({ notes: [noteName], velocity: mapping.velocity }, code);
+        startAudibleVoice(code, selectedFrame, noteName, mapping.velocity);
+        const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
+        const recToken =
+          selectedFrame.pitchInput === 'degrees'
+            ? String(
+                midiToNearestScaleDegree(
+                  mapping.note,
+                  effKey.root,
+                  effKey.scale,
+                  selectedFrame.octave ?? selectedFrame.params.noteOctave ?? 3,
+                ),
+              )
+            : noteName;
+        recordPerformHit({ notes: [recToken], velocity: mapping.velocity }, code);
         return;
       }
 
@@ -1064,10 +1191,7 @@ export const App: React.FC = () => {
           performOctave,
         );
         emitPerformHit('degree', mapping.degree, code);
-        void auditionFrame(selectedFrame, {
-          note,
-          velocity: mapping.velocity,
-        });
+        startAudibleVoice(code, selectedFrame, note, mapping.velocity);
         const recToken =
           selectedFrame.pitchInput === 'degrees' ? String(mapping.degree) : note;
         recordPerformHit({ notes: [recToken], velocity: mapping.velocity }, code);
@@ -1087,10 +1211,7 @@ export const App: React.FC = () => {
           mapping.inversion,
         );
         emitPerformHit('chord', mapping.chordIndex, code);
-        void auditionFrame(selectedFrame, {
-          notes,
-          velocity: mapping.velocity,
-        });
+        startAudibleChord(code, selectedFrame, notes, mapping.velocity);
         recordPerformHit({ notes, velocity: mapping.velocity }, code);
       }
     },
@@ -1101,6 +1222,8 @@ export const App: React.FC = () => {
       resolvePerformDrumPad,
       emitPerformHit,
       recordPerformHit,
+      startAudibleVoice,
+      startAudibleChord,
     ],
   );
 
@@ -1112,9 +1235,10 @@ export const App: React.FC = () => {
         next.delete(code);
         return next;
       });
+      releaseAudibleVoices(code);
       releaseHeldNote(code, performance.now());
     },
-    [releaseHeldNote],
+    [releaseAudibleVoices, releaseHeldNote],
   );
 
   const handlePerformMidiNoteEvent = useCallback(
@@ -1199,6 +1323,7 @@ export const App: React.FC = () => {
             next.delete(visualKey);
             return next;
           });
+          releaseAudibleVoices(holdKey);
           releaseHeldNote(holdKey, event.timestamp);
           return;
         }
@@ -1212,14 +1337,32 @@ export const App: React.FC = () => {
 
         const noteName = midiNoteToStrudelName(midi);
         emitPerformHit('note', midi);
-        void auditionFrame(selectedFrame, {
-          note: noteName,
-          velocity: event.velocity,
-        });
-        recordPerformHit({ notes: [noteName], velocity: event.velocity }, holdKey, event.timestamp);
+        startAudibleVoice(holdKey, selectedFrame, noteName, event.velocity);
+        const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
+        const recToken =
+          selectedFrame.pitchInput === 'degrees'
+            ? String(
+                midiToNearestScaleDegree(
+                  midi,
+                  effKey.root,
+                  effKey.scale,
+                  selectedFrame.octave ?? selectedFrame.params.noteOctave ?? 3,
+                ),
+              )
+            : noteName;
+        recordPerformHit({ notes: [recToken], velocity: event.velocity }, holdKey, event.timestamp);
       }
     },
-    [selectedFrame, emitPerformHit, recordPerformHit, releaseHeldNote, resolvePerformDrumPad],
+    [
+      selectedFrame,
+      project.key,
+      emitPerformHit,
+      recordPerformHit,
+      releaseAudibleVoices,
+      releaseHeldNote,
+      resolvePerformDrumPad,
+      startAudibleVoice,
+    ],
   );
 
   const selectedFrameRef = useRef(selectedFrame);
@@ -1231,9 +1374,18 @@ export const App: React.FC = () => {
   const handlePerformSustainEventRef = useRef(handlePerformSustainEvent);
   handlePerformSustainEventRef.current = handlePerformSustainEvent;
 
+  // Always-on global MIDI routing: play the selected track from anywhere in TinyDAW
   useEffect(() => {
     return midiInputManager.subscribeMessages((msg: ParsedMidiMessage) => {
-      if (!performModeOpenRef.current || modalOpenRef.current) return;
+      if (modalOpenRef.current) return;
+      if (msg.kind === 'sustain' || msg.kind === 'on') {
+        setMidiPulse(true);
+        if (midiPulseTimerRef.current !== null) clearTimeout(midiPulseTimerRef.current);
+        midiPulseTimerRef.current = setTimeout(() => {
+          midiPulseTimerRef.current = null;
+          setMidiPulse(false);
+        }, 160);
+      }
       if (msg.kind === 'sustain') {
         handlePerformSustainEventRef.current(msg);
         return;
@@ -1316,7 +1468,7 @@ export const App: React.FC = () => {
   useShortcuts({
     helpOpen: helpOpen || styleLabOpen || settingsOpen,
     modalOpen: helpOpen || styleLabOpen || settingsOpen,
-    performModeOpen,
+    performModeOpen: isPlaySurfaceActive,
     trialActive: Boolean(trialState),
     performRole: selectedFrame?.role ?? 'drums',
     performPitchInput: selectedFrame?.pitchInput ?? 'none',
@@ -1489,14 +1641,7 @@ export const App: React.FC = () => {
       }
 
       if (created.role === 'sampler' || created.role === 'texture') {
-        void strudelRuntime.audition(
-          {
-            s: created.source.sound,
-            lpf: Math.min(18000, created.params.lpf),
-            gain: created.params.gain,
-          },
-          0.5,
-        );
+        void auditionFrame(created, {}, 0.5);
         return;
       }
 
@@ -1516,35 +1661,12 @@ export const App: React.FC = () => {
                 `${project.key.root.toLowerCase()}${created.octave}`,
                 resolveScaleDegreeStrudelNote(4, project.key.root, project.key.scale, created.octave),
               ];
-        notesToPlay.forEach((note) => {
-          void strudelRuntime.audition(
-            {
-              note,
-              s: created.source.sound,
-              lpf: Math.min(18000, created.params.lpf),
-              attack: Math.min(0.25, created.params.attack),
-              release: 0.4,
-              gain: 0.28,
-            },
-            0.55,
-          );
-        });
+        void auditionFrame(created, { notes: notesToPlay }, 0.55);
         return;
       }
 
       const note = `${project.key.root.toLowerCase()}${created.octave}`;
-      void strudelRuntime.audition(
-        {
-          note,
-          s: created.source.sound,
-          lpf: Math.min(18000, created.params.lpf),
-          lpq: created.params.lpq,
-          fm: created.params.fm,
-          fmh: created.params.fmh,
-          gain: Math.min(0.75, created.params.gain),
-        },
-        0.45,
-      );
+      void auditionFrame(created, { note }, 0.45);
     },
     [runtimeStatus.playing, project.key.root, project.key.scale],
   );
@@ -1582,7 +1704,7 @@ export const App: React.FC = () => {
         Skip to Scene
       </a>
       <h1 className="visually-hidden">
-        Strudel Studio — Role-First Beat and Melody Workstation
+        TinyDAW — Pick Up and Play Studio
       </h1>
       <TopTransportBar
         project={project}
@@ -1591,8 +1713,10 @@ export const App: React.FC = () => {
         cycleNow={cycleNow}
         browserOpen={panels.browserOpen}
         codeOpen={panels.codeOpen}
-        performModeOpen={performModeOpen}
+        performModeOpen={isPlaySurfaceActive}
         metronomeEnabled={metronomeEnabled}
+        midiState={midiState}
+        midiPulse={midiPulse}
         canUndo={canUndo}
         canRedo={canRedo}
         onUndo={handleGlobalUndo}
@@ -1613,6 +1737,7 @@ export const App: React.FC = () => {
         onToggleCode={toggleCode}
         onTogglePerformMode={handleTogglePerformMode}
         onToggleMetronome={() => setMetronomeEnabled((v) => !v)}
+        onClickMidiPill={handleClickMidiPill}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenHelp={() => setHelpOpen(true)}
         onNotify={pushToast}
@@ -1674,6 +1799,7 @@ export const App: React.FC = () => {
             projectKey={project.key}
             loopBars={project.loopBars}
             grid={project.grid}
+            midiConnected={midiState.status === 'connected'}
             trialState={trialState}
             onSelectFrame={handleSelectFrame}
             onSelectCell={handleSelectCell}
@@ -1694,39 +1820,201 @@ export const App: React.FC = () => {
             onUpdateLane={updateLane}
           />
 
-          <PerformancePadStrip
-            frame={selectedFrame}
-            selectedLane={selectedLane}
-            selectedCell={selectedCell}
-            selectedCellIndex={selectedCellIndex}
-            padMode={padMode}
-            open={panels.stepEditorOpen}
-            projectKey={project.key}
-            grid={project.grid}
-            onChangePadMode={setPadMode}
-            onToggleOpen={toggleStepEditor}
-            onPadPress={(val) => {
-              handleCancelTrial();
-              handlePadPress(val);
-            }}
-            onRemoveLastCell={handleRemoveLastCell}
-            onUpdateSelectedCell={handleUpdateSelectedCell}
-            onUpdateSelectedFrame={handleUpdateSelectedFrame}
-            onDeleteSelectedCell={handleDeleteSelectedCell}
-          />
-
-          <DeviceChainRack
-            frame={selectedFrame}
-            open={panels.rackOpen}
+          <StudioDock
+            project={project}
+            selectedFrame={selectedFrame}
+            activeTab={activeDockTab}
+            open={dockOpen}
             height={panels.rackHeight ?? PANEL_LIMITS.rack.default}
-            projectKey={project.key}
-            grid={project.grid}
-            loopBars={project.loopBars}
-            onToggleOpen={toggleRack}
-            onStartResize={startResizeRack}
             isResizing={resizingPanel === 'rack'}
-            onUpdateFrame={handleUpdateSelectedFrame}
-            onChangeFrameRole={handleChangeFrameRoleWithFallback}
+            midiConnected={midiState.status === 'connected'}
+            onSelectTab={(tab) => {
+              if (tab === 'play') handleEnterPerform();
+              else setDockTab(tab);
+            }}
+            onToggleOpen={toggleDock}
+            onStartResize={startResizeRack}
+            onSelectFrame={handleSelectFrame}
+            onExpandStage={handleExpandFocusStage}
+            soundContent={
+              <DeviceChainRack
+                frame={selectedFrame}
+                open
+                embedded
+                height={panels.rackHeight ?? PANEL_LIMITS.rack.default}
+                projectKey={project.key}
+                grid={project.grid}
+                loopBars={project.loopBars}
+                onToggleOpen={toggleRack}
+                onUpdateFrame={handleUpdateSelectedFrame}
+                onChangeFrameRole={handleChangeFrameRoleWithFallback}
+              />
+            }
+            playContent={
+              selectedFrame ? (
+                <PerformModeView
+                  docked
+                  project={project}
+                  frame={selectedFrame}
+                  selectedLane={selectedLane}
+                  selectedCellId={selectedCellId}
+                  cycleNow={cycleNow}
+                  isPlaying={runtimeStatus.playing}
+                  octave={performOctave}
+                  activeCodes={activePerformCodes}
+                  lastHit={lastPerformHit}
+                  armed={armed}
+                  countInActive={countInActive}
+                  recordMode={recordMode}
+                  countIn={countIn}
+                  trialActive={Boolean(trialState)}
+                  trialCellId={trialState?.cellId ?? null}
+                  trialState={trialState}
+                  takes={takes}
+                  midiDeviceName={midiState.status === 'connected' ? midiState.activeDeviceName : null}
+                  sliceBank={performSliceBank}
+                  onSliceBankChange={setPerformSliceBank}
+                  onExit={handleExitPerform}
+                  onExpandStage={handleExpandFocusStage}
+                  onOctaveChange={setPerformOctave}
+                  onSelectFrame={handleSelectFrame}
+                  onSelectLane={(laneId) => {
+                    if (trialStateRef.current && trialStateRef.current.laneId !== laneId) {
+                      handleCancelTrial();
+                    }
+                    setSelectedLaneId(laneId);
+                  }}
+                  onSelectCell={handleSelectCell}
+                  onUpdateFrame={updateFrame}
+                  onAssignPadSound={handleAssignPadSound}
+                  onToggleArm={() => {
+                    handleCancelTrial();
+                    handleToggleArm();
+                  }}
+                  onChangeRecordMode={handleChangeRecordMode}
+                  onToggleCountIn={handleToggleCountIn}
+                  onUndoTake={handleUndoTake}
+                  onToggleTrial={handleToggleTrial}
+                  onStepTrial={handleStepTrial}
+                  onCommitTrial={handleCommitTrial}
+                  onCancelTrial={handleCancelTrial}
+                  onReleasePointerVoice={(hitKey) => releaseAudibleVoices(`ptr:${hitKey}`)}
+                  onTriggerPad={(padIndex, velocity, lane, sound) => {
+                    if (selectedFrame.role === 'sampler') {
+                      const sliceCount = Math.max(1, Math.round(selectedFrame.sampler?.sliceCount ?? 16));
+                      const bankOffset = sliceCount > 16 ? performSliceBank * 16 : 0;
+                      const sliceIdx = bankOffset + padIndex;
+                      if (sliceIdx >= sliceCount) return;
+                      void auditionFrame(selectedFrame, { sliceIndex: sliceIdx, sliceCount, velocity });
+                      recordPerformHit({ notes: [String(sliceIdx)], velocity });
+                      return;
+                    }
+                    const slot = sound ? { sound, lane } : resolvePerformDrumPad(selectedFrame, padIndex);
+                    if (!slot.sound) return;
+                    void auditionFrame(selectedFrame, { sound: slot.sound, lane: slot.lane, velocity });
+                    recordPerformHit({
+                      notes: [slot.sound],
+                      velocity,
+                      laneId: slot.lane?.id,
+                      laneSound: slot.sound,
+                    });
+                  }}
+                  onTriggerNote={(midi, velocity, hitKey) => {
+                    const note = midiNoteToStrudelName(midi);
+                    const key = `ptr:${hitKey ?? `note:${midi}`}`;
+                    startAudibleVoice(key, selectedFrame, note, velocity);
+                    const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
+                    const recToken =
+                      selectedFrame.pitchInput === 'degrees'
+                        ? String(
+                            midiToNearestScaleDegree(
+                              midi,
+                              effKey.root,
+                              effKey.scale,
+                              selectedFrame.octave ?? selectedFrame.params.noteOctave ?? 3,
+                            ),
+                          )
+                        : note;
+                    recordPerformHit({ notes: [recToken], velocity }, key);
+                  }}
+                  onTriggerDegree={(degree, velocity, hitKey) => {
+                    const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
+                    const note = resolveScaleDegreeStrudelNote(
+                      degree,
+                      effKey.root,
+                      effKey.scale,
+                      performOctave,
+                    );
+                    const key = `ptr:${hitKey ?? `degree:${degree}`}`;
+                    startAudibleVoice(key, selectedFrame, note, velocity);
+                    const recToken = selectedFrame.pitchInput === 'degrees' ? String(degree) : note;
+                    recordPerformHit({ notes: [recToken], velocity }, key);
+                  }}
+                  onTriggerChord={(chordIndex, add7th, inversion, velocity, hitKey) => {
+                    const effKey =
+                      selectedFrame.key.mode === 'free'
+                        ? { root: project.key.root, scale: 'major' }
+                        : (resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key);
+                    const notes = resolvePerformChordNotes(
+                      chordIndex,
+                      effKey,
+                      performOctave,
+                      add7th,
+                      inversion,
+                    );
+                    const key = `ptr:${hitKey ?? `chord:${chordIndex}`}`;
+                    startAudibleChord(key, selectedFrame, notes, velocity);
+                    recordPerformHit({ notes, velocity }, key);
+                  }}
+                  onTriggerTexture={(velocity, cutoffOverride) => {
+                    const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
+                    const note =
+                      selectedFrame.pitchInput === 'notes'
+                        ? `${effKey.root.toLowerCase()}${performOctave}`
+                        : undefined;
+                    void auditionFrame(
+                      {
+                        ...selectedFrame,
+                        params:
+                          cutoffOverride !== undefined
+                            ? { ...selectedFrame.params, lpf: cutoffOverride }
+                            : selectedFrame.params,
+                      },
+                      { note, velocity },
+                    );
+                    recordPerformHit({
+                      notes: [note ?? (selectedFrame.source.sound || selectedFrame.params.sound || 'sine')],
+                      velocity,
+                    });
+                  }}
+                />
+              ) : (
+                <div className="sound-designer-empty">Select a track to play live</div>
+              )
+            }
+            stepsContent={
+              <PerformancePadStrip
+                frame={selectedFrame}
+                selectedLane={selectedLane}
+                selectedCell={selectedCell}
+                selectedCellIndex={selectedCellIndex}
+                padMode={padMode}
+                open
+                embedded
+                projectKey={project.key}
+                grid={project.grid}
+                onChangePadMode={setPadMode}
+                onToggleOpen={toggleStepEditor}
+                onPadPress={(val) => {
+                  handleCancelTrial();
+                  handlePadPress(val);
+                }}
+                onRemoveLastCell={handleRemoveLastCell}
+                onUpdateSelectedCell={handleUpdateSelectedCell}
+                onUpdateSelectedFrame={handleUpdateSelectedFrame}
+                onDeleteSelectedCell={handleDeleteSelectedCell}
+              />
+            }
           />
         </main>
 
@@ -1780,8 +2068,9 @@ export const App: React.FC = () => {
             midiDeviceName={midiState.status === 'connected' ? midiState.activeDeviceName : null}
             sliceBank={performSliceBank}
             onSliceBankChange={setPerformSliceBank}
-            onExit={handleExitPerform}
+            onExit={() => setPerformModeOpen(false)}
             onOctaveChange={setPerformOctave}
+            onSelectFrame={handleSelectFrame}
             onSelectLane={(laneId) => {
               if (trialStateRef.current && trialStateRef.current.laneId !== laneId) {
                 handleCancelTrial();
@@ -1802,6 +2091,7 @@ export const App: React.FC = () => {
             onStepTrial={handleStepTrial}
             onCommitTrial={handleCommitTrial}
             onCancelTrial={handleCancelTrial}
+            onReleasePointerVoice={(hitKey) => releaseAudibleVoices(`ptr:${hitKey}`)}
             onTriggerPad={(padIndex, velocity, lane, sound) => {
               if (selectedFrame.role === 'sampler') {
                 const sliceCount = Math.max(1, Math.round(selectedFrame.sampler?.sliceCount ?? 16));
@@ -1825,12 +2115,25 @@ export const App: React.FC = () => {
                 laneSound: slot.sound,
               });
             }}
-            onTriggerNote={(midi, velocity) => {
+            onTriggerNote={(midi, velocity, hitKey) => {
               const note = midiNoteToStrudelName(midi);
-              void auditionFrame(selectedFrame, { note, velocity });
-              recordPerformHit({ notes: [note], velocity });
+              const key = `ptr:${hitKey ?? `note:${midi}`}`;
+              startAudibleVoice(key, selectedFrame, note, velocity);
+              const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
+              const recToken =
+                selectedFrame.pitchInput === 'degrees'
+                  ? String(
+                      midiToNearestScaleDegree(
+                        midi,
+                        effKey.root,
+                        effKey.scale,
+                        selectedFrame.octave ?? selectedFrame.params.noteOctave ?? 3,
+                      ),
+                    )
+                  : note;
+              recordPerformHit({ notes: [recToken], velocity }, key);
             }}
-            onTriggerDegree={(degree, velocity) => {
+            onTriggerDegree={(degree, velocity, hitKey) => {
               const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
               const note = resolveScaleDegreeStrudelNote(
                 degree,
@@ -1838,12 +2141,13 @@ export const App: React.FC = () => {
                 effKey.scale,
                 performOctave,
               );
-              void auditionFrame(selectedFrame, { note, velocity });
+              const key = `ptr:${hitKey ?? `degree:${degree}`}`;
+              startAudibleVoice(key, selectedFrame, note, velocity);
               const recToken =
                 selectedFrame.pitchInput === 'degrees' ? String(degree) : note;
-              recordPerformHit({ notes: [recToken], velocity });
+              recordPerformHit({ notes: [recToken], velocity }, key);
             }}
-            onTriggerChord={(chordIndex, add7th, inversion, velocity) => {
+            onTriggerChord={(chordIndex, add7th, inversion, velocity, hitKey) => {
               const effKey =
                 selectedFrame.key.mode === 'free'
                   ? { root: project.key.root, scale: 'major' }
@@ -1855,8 +2159,9 @@ export const App: React.FC = () => {
                 add7th,
                 inversion,
               );
-              void auditionFrame(selectedFrame, { notes, velocity });
-              recordPerformHit({ notes, velocity });
+              const key = `ptr:${hitKey ?? `chord:${chordIndex}`}`;
+              startAudibleChord(key, selectedFrame, notes, velocity);
+              recordPerformHit({ notes, velocity }, key);
             }}
             onTriggerTexture={(velocity, cutoffOverride) => {
               const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;

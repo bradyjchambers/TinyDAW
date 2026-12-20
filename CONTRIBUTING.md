@@ -1,6 +1,6 @@
-# Contributing to Strudel Studio
+# Contributing to TinyDAW
 
-Thank you for helping improve **Strudel Studio**! This guide covers local setup, architecture boundaries, and the engineering checks that keep the workstation reliable.
+Thank you for helping improve **TinyDAW**! This guide covers local setup, architecture boundaries, and the engineering checks that keep the workstation reliable.
 
 ## Prerequisites & Local Setup
 

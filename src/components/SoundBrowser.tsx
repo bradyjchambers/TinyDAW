@@ -349,7 +349,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
           {
             note: `${rootNote}${oct}`,
             s: item.id,
-            lpf: Math.min(18000, selectedFrame?.params.lpf ?? 2400),
+            cutoff: Math.min(18000, selectedFrame?.params.lpf ?? 2400),
             gain: Math.min(0.75, frameGain),
           },
           0.5,
@@ -361,7 +361,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
         void strudelRuntime.audition(
           {
             s: item.id,
-            lpf: Math.min(18000, selectedFrame?.params.lpf ?? 4500),
+            cutoff: Math.min(18000, selectedFrame?.params.lpf ?? 4500),
             gain: Math.min(0.65, frameGain),
           },
           0.5,
@@ -374,7 +374,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
         {
           s: item.id,
           n: variant,
-          lpf: frameLpf,
+          cutoff: frameLpf,
           gain: Math.min(1, frameGain),
         },
         0.5,
@@ -394,7 +394,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
       const voice = selectedFrame?.source.sound || selectedFrame?.params.sound || 'supersaw';
       notes.forEach((n) => {
         void strudelRuntime.audition(
-          { note: n, s: voice, lpf: Math.min(18000, selectedFrame?.params.lpf ?? 2200), gain: 0.25 },
+          { note: n, s: voice, cutoff: Math.min(18000, selectedFrame?.params.lpf ?? 2200), gain: 0.25 },
           0.5,
         );
       });
@@ -813,7 +813,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
               type="button"
               className="mini-btn accent"
               onClick={() => onApplyExplorerSound(item)}
-              title="Apply to selected frame"
+              title="Apply to selected track"
             >
               Use
             </button>
@@ -840,15 +840,15 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
   if (!open) {
     if (isOverlay) return null;
     return (
-      <aside className="collapsed-rail left-rail" aria-label="Expand Explorer">
+      <aside className="collapsed-rail left-rail" aria-label="Expand Sound Library">
         <button
           type="button"
           className="rail-expand-btn"
           onClick={onToggleOpen}
-          title="Expand Explorer"
+          title="Expand Sound Library"
         >
           <PanelLeftOpen size={14} />
-          <span className="rail-vertical-label">EXPLORER</span>
+          <span className="rail-vertical-label">SOUNDS</span>
         </button>
       </aside>
     );
@@ -858,16 +858,16 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
     <aside
       className={isOverlay ? 'sound-browser is-overlay' : 'sound-browser'}
       style={!isOverlay && width ? { width } : undefined}
-      aria-label="Explorer"
+      aria-label="Sound Library"
     >
       <div className="browser-head">
-        <span className="panel-title">EXPLORER</span>
+        <span className="panel-title">SOUND LIBRARY</span>
         <div className="browser-head-right">
-          <div className="variant-picker" title="Sample variation index (:0..:7)">
-            <span>VAR</span>
+          <div className="variant-picker" title="Sample variation index (0–7)">
+            <span>SAMPLE</span>
             <select value={variant} onChange={(e) => setVariant(Number(e.target.value))}>
               {[0, 1, 2, 3, 4, 5, 6, 7].map((v) => (
-                <option key={v} value={v}>:{v}</option>
+                <option key={v} value={v}>#{v}</option>
               ))}
             </select>
           </div>
@@ -875,8 +875,8 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
             type="button"
             className="mini-icon-btn"
             onClick={onToggleOpen}
-            title="Collapse Explorer"
-            aria-label="Collapse Explorer"
+            title="Collapse Sound Library"
+            aria-label="Collapse Sound Library"
           >
             <PanelLeftClose size={13} />
           </button>

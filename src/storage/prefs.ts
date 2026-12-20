@@ -1,13 +1,15 @@
 import { sanitizePalette, type StudioPalette } from '../theme/palette';
 
-export const PREFS_STORAGE_KEY = 'strudel_studio_prefs_v1';
+export const PREFS_STORAGE_KEY = 'tinydaw_prefs_v1';
+export const LEGACY_PREFS_STORAGE_KEY_V1 = 'strudel_studio_prefs_v1';
 
 export type RecordMode = 'fillRests' | 'overdub' | 'replace';
+export type DockTab = 'sound' | 'play' | 'steps';
 
 export const PANEL_LIMITS = Object.freeze({
   browser: Object.freeze({ min: 220, max: 420, default: 280 }),
   code: Object.freeze({ min: 280, max: 560, default: 360 }),
-  rack: Object.freeze({ min: 160, max: 420, default: 260 }),
+  rack: Object.freeze({ min: 160, max: 440, default: 270 }),
 });
 
 export interface PanelPrefs {
@@ -18,6 +20,9 @@ export interface PanelPrefs {
   browserWidth?: number;
   codeWidth?: number;
   rackHeight?: number;
+  dockTab?: DockTab;
+  dockOpen?: boolean;
+  dockHeight?: number;
 }
 
 export interface InputPrefs {
@@ -62,6 +67,9 @@ export const DEFAULT_PREFS: StudioPrefs = Object.freeze({
     browserWidth: PANEL_LIMITS.browser.default,
     codeWidth: PANEL_LIMITS.code.default,
     rackHeight: PANEL_LIMITS.rack.default,
+    dockTab: 'sound' as const,
+    dockOpen: true,
+    dockHeight: PANEL_LIMITS.rack.default,
   }),
   favorites: Object.freeze([] as string[]) as string[],
   input: Object.freeze({
@@ -110,6 +118,9 @@ function cloneDefaultPrefs(): StudioPrefs {
       browserWidth: DEFAULT_PREFS.panels.browserWidth,
       codeWidth: DEFAULT_PREFS.panels.codeWidth,
       rackHeight: DEFAULT_PREFS.panels.rackHeight,
+      dockTab: DEFAULT_PREFS.panels.dockTab,
+      dockOpen: DEFAULT_PREFS.panels.dockOpen,
+      dockHeight: DEFAULT_PREFS.panels.dockHeight,
     },
     favorites: [],
     input: {
@@ -118,6 +129,10 @@ function cloneDefaultPrefs(): StudioPrefs {
       countIn: DEFAULT_PREFS.input.countIn,
     },
   };
+}
+
+function isDockTab(value: unknown): value is DockTab {
+  return value === 'sound' || value === 'play' || value === 'steps';
 }
 
 function sanitizePanels(raw: unknown): PanelPrefs {
@@ -129,6 +144,9 @@ function sanitizePanels(raw: unknown): PanelPrefs {
     browserWidth: PANEL_LIMITS.browser.default,
     codeWidth: PANEL_LIMITS.code.default,
     rackHeight: PANEL_LIMITS.rack.default,
+    dockTab: 'sound',
+    dockOpen: true,
+    dockHeight: PANEL_LIMITS.rack.default,
   };
   if (!isPlainObject(raw)) return panels;
 
@@ -139,6 +157,9 @@ function sanitizePanels(raw: unknown): PanelPrefs {
   panels.browserWidth = clampPanelDimension(raw.browserWidth, PANEL_LIMITS.browser);
   panels.codeWidth = clampPanelDimension(raw.codeWidth, PANEL_LIMITS.code);
   panels.rackHeight = clampPanelDimension(raw.rackHeight, PANEL_LIMITS.rack);
+  if (isDockTab(raw.dockTab)) panels.dockTab = raw.dockTab;
+  if (typeof raw.dockOpen === 'boolean') panels.dockOpen = raw.dockOpen;
+  panels.dockHeight = clampPanelDimension(raw.dockHeight ?? raw.rackHeight, PANEL_LIMITS.rack);
 
   return panels;
 }
@@ -205,9 +226,23 @@ export function loadPrefs(storage?: PrefsStorage): StudioPrefs {
 
   try {
     const raw = target.getItem(PREFS_STORAGE_KEY);
-    if (!raw) return cloneDefaultPrefs();
-    const parsed: unknown = JSON.parse(raw);
-    return sanitizePrefs(parsed);
+    if (raw) {
+      return sanitizePrefs(JSON.parse(raw) as unknown);
+    }
+  } catch {
+    // Fall through to legacy key check.
+  }
+
+  try {
+    const legacyRaw = target.getItem(LEGACY_PREFS_STORAGE_KEY_V1);
+    if (!legacyRaw) return cloneDefaultPrefs();
+    const sanitized = sanitizePrefs(JSON.parse(legacyRaw) as unknown);
+    try {
+      target.setItem(PREFS_STORAGE_KEY, JSON.stringify(sanitized));
+    } catch {
+      // Ignore quota errors while still returning migrated prefs.
+    }
+    return sanitized;
   } catch {
     return cloneDefaultPrefs();
   }

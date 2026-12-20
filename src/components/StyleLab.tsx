@@ -205,7 +205,7 @@ export const StyleLab: React.FC<StyleLabProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'strudel-studio-palette.json';
+    link.download = 'tinydaw-palette.json';
     link.click();
     URL.revokeObjectURL(url);
   };

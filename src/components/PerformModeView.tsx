@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HelpCircle, Layers, Sliders, X } from 'lucide-react';
+import { HelpCircle, Layers, Maximize2, Sliders, X } from 'lucide-react';
 import { getMacrosForRole, getRoleMeta } from '../data/roleCatalog';
+import { DRUM_HITS } from '../data/soundCatalog';
 import {
   AUDITION_LIMITATION_NOTE,
   auditionFrame,
@@ -83,9 +84,12 @@ export interface PerformModeViewProps {
   inputBadgeLabel?: string;
   midiDeviceName?: string | null;
   sliceBank?: 0 | 1;
+  docked?: boolean;
   onSliceBankChange?: (bank: 0 | 1) => void;
   onExit: () => void;
+  onExpandStage?: () => void;
   onOctaveChange: (octave: number) => void;
+  onSelectFrame?: (frameId: string) => void;
   onSelectLane: (laneId: string) => void;
   onSelectCell: (cellId: string | null, laneId?: string | null) => void;
   onUpdateFrame: (frameId: string, updater: (f: Frame) => Frame) => void;
@@ -94,14 +98,16 @@ export interface PerformModeViewProps {
     payload: Extract<StudioDragPayload, { kind: 'explorer-sound' }>,
   ) => void;
   onTriggerPad?: (padIndex: number, velocity: number, lane?: Lane, sound?: string) => void;
-  onTriggerNote?: (midi: number, velocity: number) => void;
-  onTriggerDegree?: (degree: number, velocity: number) => void;
+  onTriggerNote?: (midi: number, velocity: number, hitKey?: string) => void;
+  onTriggerDegree?: (degree: number, velocity: number, hitKey?: string) => void;
   onTriggerChord?: (
     chordIndex: number,
     add7th: boolean,
     inversion: number,
     velocity: number,
+    hitKey?: string,
   ) => void;
+  onReleasePointerVoice?: (hitKey: string) => void;
   onTriggerTexture?: (velocity: number, cutoffOverride?: number) => void;
   onToggleArm?: () => void;
   onChangeRecordMode?: (mode: RecordMode) => void;
@@ -199,6 +205,20 @@ const ROOT_PC_MAP: Record<string, number> = {
 
 const HIT_GLOW_MS = 300;
 
+const DRUM_HIT_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  DRUM_HITS.map((h) => [h.id.toLowerCase(), h.label]),
+);
+
+const PITCHED_SURFACE_ROLES: ReadonlySet<Frame['role']> = new Set([
+  'bass',
+  'lead',
+  'chords',
+  'pad',
+  'arp',
+]);
+
+type MelodicSurface = 'notes' | 'degrees' | 'chords';
+
 interface DrumPadSlot {
   padIndex: number;
   sound: string | null;
@@ -227,8 +247,11 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
   takes = [],
   inputBadgeLabel = 'Keyboard',
   midiDeviceName = null,
+  docked = false,
   onExit,
+  onExpandStage,
   onOctaveChange,
+  onSelectFrame,
   onSelectLane,
   onSelectCell,
   onUpdateFrame,
@@ -237,6 +260,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
   onTriggerNote,
   onTriggerDegree,
   onTriggerChord,
+  onReleasePointerVoice,
   onTriggerTexture,
   onToggleArm,
   onChangeRecordMode,
@@ -262,6 +286,22 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
   const [chordInvToggle, setChordInvToggle] = useState(false);
   const [shiftDown, setShiftDown] = useState(false);
   const [altDown, setAltDown] = useState(false);
+  const [surfaceOverride, setSurfaceOverride] = useState<'auto' | MelodicSurface>('auto');
+
+  useEffect(() => {
+    setSurfaceOverride('auto');
+  }, [frame.id]);
+
+  // Auto-show Piano Keys when live MIDI notes arrive on a melodic track
+  useEffect(() => {
+    if (
+      lastHit?.kind === 'note' &&
+      PITCHED_SURFACE_ROLES.has(frame.role) &&
+      surfaceOverride !== 'notes'
+    ) {
+      setSurfaceOverride('notes');
+    }
+  }, [lastHit?.nonce, lastHit?.kind, frame.role, surfaceOverride]);
 
   const glowTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
@@ -423,6 +463,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
       next.delete(key);
       return next;
     });
+    onReleasePointerVoice?.(key);
   };
 
   const handlePadDown = (pad: DrumPadSlot) => {
@@ -465,7 +506,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
     addPointerHold(hitKey);
     triggerGlow(hitKey);
     if (onTriggerNote) {
-      onTriggerNote(midi, COMPUTER_KEYBOARD_VELOCITY);
+      onTriggerNote(midi, COMPUTER_KEYBOARD_VELOCITY, hitKey);
     } else {
       void auditionFrame(frame, {
         note: midiNoteToStrudelName(midi),
@@ -479,7 +520,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
     addPointerHold(hitKey);
     triggerGlow(hitKey);
     if (onTriggerDegree) {
-      onTriggerDegree(degree, COMPUTER_KEYBOARD_VELOCITY);
+      onTriggerDegree(degree, COMPUTER_KEYBOARD_VELOCITY, hitKey);
     } else {
       const note = resolveScaleDegreeStrudelNote(
         degree,
@@ -501,7 +542,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
     addPointerHold(hitKey);
     triggerGlow(hitKey);
     if (onTriggerChord) {
-      onTriggerChord(chordIndex, add7th, inv, COMPUTER_KEYBOARD_VELOCITY);
+      onTriggerChord(chordIndex, add7th, inv, COMPUTER_KEYBOARD_VELOCITY, hitKey);
     } else {
       const notes = resolvePerformChordNotes(chordIndex, chordKey, octave, add7th, inv);
       void auditionFrame(frame, { notes, velocity: COMPUTER_KEYBOARD_VELOCITY });
@@ -543,6 +584,40 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
     });
   };
 
+  const defaultMelodicSurface: MelodicSurface =
+    frame.role === 'chords' || frame.role === 'pad' || frame.role === 'arp' || frame.pitchInput === 'chords'
+      ? 'chords'
+      : frame.pitchInput === 'degrees'
+        ? 'degrees'
+        : 'notes';
+  const activeMelodicSurface: MelodicSurface =
+    surfaceOverride === 'auto' ? defaultMelodicSurface : surfaceOverride;
+
+  const renderSurfaceSwitcher = () => {
+    if (!PITCHED_SURFACE_ROLES.has(frame.role)) return null;
+    return (
+      <div className="perform-surface-switch segmented" role="group" aria-label="Play Surface Mode">
+        {(
+          [
+            { id: 'notes', label: 'Keys' },
+            { id: 'degrees', label: 'Scale' },
+            { id: 'chords', label: 'Chords' },
+          ] as const
+        ).map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            className={`seg-btn ${activeMelodicSurface === opt.id ? 'active' : ''}`}
+            aria-pressed={activeMelodicSurface === opt.id}
+            onClick={() => setSurfaceOverride(opt.id)}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    );
+  };
+
   const renderSurface = () => {
     if (frame.role === 'drums' || frame.role === 'percussion') {
       return (
@@ -558,13 +633,16 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
                   (pad.code ? activeCodes.has(pad.code) : false);
                 const isGlowing = glowingIds.has(hitKey);
                 const isDropOver = dropOverPad === padIndex;
+                const readableLabel = pad.sound
+                  ? DRUM_HIT_LABELS[pad.sound.toLowerCase()] ?? pad.sound
+                  : 'Empty';
 
                 return (
                   <button
                     key={padIndex}
                     type="button"
                     className={`perform-pad ${pad.sound ? '' : 'is-empty'} ${isHeld ? 'is-held' : ''} ${isGlowing ? 'is-hit' : ''} ${isDropOver ? 'is-drop-over' : ''}`}
-                    aria-label={`Pad ${padIndex + 1} (${pad.keyLabel}): ${pad.sound ?? 'Empty'}`}
+                    aria-label={`Pad ${padIndex + 1} (${pad.keyLabel}): ${readableLabel}`}
                     onPointerDown={(e) => {
                       if (e.button !== 0) return;
                       handlePadDown(pad);
@@ -591,10 +669,10 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
                     }}
                   >
                     <span className="perform-pad-keycap">{pad.keyLabel}</span>
-                    <span className="perform-pad-label">{pad.sound ?? 'Empty'}</span>
-                    {pad.lane && (
+                    <span className="perform-pad-label">{readableLabel}</span>
+                    {pad.sound && (
                       <span className="perform-pad-sub">
-                        {pad.lane.bank ? pad.lane.bank : 'Lane'}
+                        {pad.lane?.bank ? `${pad.sound} · ${pad.lane.bank}` : pad.sound}
                       </span>
                     )}
                   </button>
@@ -686,10 +764,11 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
       );
     }
 
-    if (frame.role === 'chords' || frame.role === 'pad' || frame.role === 'arp' || frame.pitchInput === 'chords') {
+    if (PITCHED_SURFACE_ROLES.has(frame.role) && activeMelodicSurface === 'chords') {
       return (
         <div className="perform-pitched-surface">
           <div className="perform-surface-toolbar">
+            {renderSurfaceSwitcher()}
             <div className="perform-octave-controls">
               <button
                 type="button"
@@ -776,10 +855,11 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
       );
     }
 
-    if (frame.pitchInput === 'degrees') {
+    if (PITCHED_SURFACE_ROLES.has(frame.role) && activeMelodicSurface === 'degrees') {
       return (
         <div className="perform-pitched-surface">
           <div className="perform-surface-toolbar">
+            {renderSurfaceSwitcher()}
             <div className="perform-octave-controls">
               <button
                 type="button"
@@ -884,10 +964,11 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
       );
     }
 
-    if (frame.pitchInput === 'notes') {
+    if (PITCHED_SURFACE_ROLES.has(frame.role) && activeMelodicSurface === 'notes') {
       return (
         <div className="perform-pitched-surface">
           <div className="perform-surface-toolbar">
+            {renderSurfaceSwitcher()}
             <div className="perform-octave-controls">
               <button
                 type="button"
@@ -1028,16 +1109,17 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
 
   return (
     <section
-      className={`perform-mode-shell ${armed ? 'is-armed' : ''}`}
+      className={`perform-mode-shell ${docked ? 'is-docked' : ''} ${armed ? 'is-armed' : ''}`}
       style={{ '--frame-color': roleColor } as React.CSSProperties}
-      aria-label={`Perform Mode — ${frame.name}`}
+      aria-label={`Play Mode — ${frame.name}`}
     >
-      {/* Perform Header */}
+      {/* Perform Header (full-stage mode only; docked mode uses StudioDock header) */}
+      {!docked && (
       <div className="perform-header">
         <div className="perform-header-left">
           <span className="perform-badge">
             <RoleIcon role={frame.role} size={13} />
-            <span>PERFORM</span>
+            <span>PLAY</span>
           </span>
           <h2 className="perform-title">
             {frame.name} · {roleMeta.name} · Key: {effectiveKeyLabel}
@@ -1069,28 +1151,30 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
             className={`mini-btn ${sceneMixOpen ? 'active' : ''}`}
             aria-expanded={sceneMixOpen}
             onClick={() => setSceneMixOpen((v) => !v)}
-            title="Toggle Scene Mix Mute/Solo drawer"
+            title="Toggle Track Mix Mute/Solo drawer"
           >
             <Sliders size={13} />
-            <span>Scene Mix</span>
+            <span>Track Mix</span>
           </button>
 
           <button
             type="button"
             className="mini-btn perform-exit-btn"
             onClick={onExit}
-            title="Exit Perform Mode (Esc)"
+            title="Exit Focus Stage (Esc)"
           >
             <X size={13} />
             <span>Exit (Esc)</span>
           </button>
         </div>
       </div>
+      )}
 
       {/* Main Content + Optional Scene Mix Drawer */}
       <div className="perform-workspace">
         <div className="perform-main-col">
-          {/* Loop Strip */}
+          {/* Loop Strip (full-stage mode only) */}
+          {!docked && (
           <div className="perform-loop-strip" aria-label="Loop Strip">
             <div className="perform-loop-head">
               <span className="panel-title">LOOP STRIP · {project.loopBars}B · {project.grid}</span>
@@ -1174,12 +1258,13 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
               </>
             )}
           </div>
+          )}
 
           {/* Instrument Input Surface */}
           <div className="perform-input-surface">{renderSurface()}</div>
 
-          {/* 6 Role Macros Strip */}
-          {macros.length > 0 && (
+          {/* 6 Role Macros Strip (full-stage mode only; docked mode has Sound tab) */}
+          {!docked && macros.length > 0 && (
             <div className="perform-macro-strip" aria-label="Role Macros">
               <span className="sd-macro-label">MACROS</span>
               <div className="sd-macro-knobs">
@@ -1296,26 +1381,37 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
                 )}
               </div>
 
-              <span className="perform-input-badge" title="Active Perform Input Source">
-                <span aria-hidden="true">{midiDeviceName ? '🎹' : '⌨'}</span>
+              <span className="perform-input-badge" title="Active Play Input Source">
+                <span aria-hidden="true">{midiDeviceName ? 'MIDI' : 'KEYS'}</span>
                 <span>{midiDeviceName || inputBadgeLabel}</span>
               </span>
+              {docked && onExpandStage && (
+                <button
+                  type="button"
+                  className="mini-btn"
+                  onClick={onExpandStage}
+                  title="Expand to full-stage Focus view"
+                >
+                  <Maximize2 size={12} />
+                  <span>Focus</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
 
-        {/* Compact Right-Edge Scene Mix Drawer */}
-        {sceneMixOpen && (
-          <aside className="perform-scene-mix" aria-label="Scene Mix">
+        {/* Compact Right-Edge Scene Mix Drawer (full-stage mode only) */}
+        {!docked && sceneMixOpen && (
+          <aside className="perform-scene-mix" aria-label="Track Mix">
             <div className="perform-scene-mix-head">
               <span className="panel-title">
-                <Layers size={12} /> SCENE MIX
+                <Layers size={12} /> TRACK MIX
               </span>
               <button
                 type="button"
                 className="mini-icon-btn"
                 onClick={() => setSceneMixOpen(false)}
-                aria-label="Close Scene Mix"
+                aria-label="Close Track Mix"
               >
                 <X size={12} />
               </button>
@@ -1327,15 +1423,17 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
                 return (
                   <div
                     key={f.id}
-                    className={`perform-mix-row ${f.id === frame.id ? 'is-current' : ''} ${f.muted ? 'is-muted' : ''}`}
+                    className={`perform-mix-row ${onSelectFrame ? 'is-clickable' : ''} ${f.id === frame.id ? 'is-current' : ''} ${f.muted ? 'is-muted' : ''}`}
                     style={{ '--frame-color': fColor } as React.CSSProperties}
+                    onClick={onSelectFrame ? () => onSelectFrame(f.id) : undefined}
+                    title={onSelectFrame ? `Switch active track to ${f.name}` : undefined}
                   >
                     <span className="perform-mix-bar" aria-hidden="true" />
                     <div className="perform-mix-info">
                       <span className="perform-mix-name">{f.name}</span>
                       <span className="perform-mix-role">{fMeta.shortLabel}</span>
                     </div>
-                    <div className="perform-mix-btns">
+                    <div className="perform-mix-btns" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         className={`mini-pill ${f.muted ? 'active' : ''}`}

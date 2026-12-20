@@ -98,7 +98,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'strudel-studio-pattern.strudel.js';
+    a.download = 'tinydaw-pattern.strudel.js';
     document.body.appendChild(a);
     a.click();
     a.remove();

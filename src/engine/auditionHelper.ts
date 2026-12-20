@@ -1,11 +1,12 @@
 import { midiNoteToStrudelName } from '../input/noteEvents';
 import type { Frame, Lane, ProjectKey } from '../types/studio';
+import { isLaneRole } from './frameHelpers';
 import {
   buildDiatonicChordSymbol,
   getDiatonicChords,
   resolveScaleDegreeMidi,
 } from './musicTheory';
-import { strudelRuntime } from './strudelRuntime';
+import { isBuiltInSynthSound, strudelRuntime } from './strudelRuntime';
 
 export const AUDITION_LIMITATION_NOTE =
   'Audition uses static resolved params; LFOs and pattern transforms apply on loop playback.';
@@ -36,7 +37,16 @@ export function buildAuditionParams(
   const lane = opts.lane;
 
   const sound = (opts.sound ?? lane?.sound ?? (frame.source.sound || p.sound) ?? 'triangle').trim() || 'triangle';
-  const rawBank = opts.bank ?? lane?.bank ?? (frame.source.bank ?? p.bank) ?? '';
+  const isPitchedFrame =
+    frame.pitchInput === 'notes' ||
+    frame.pitchInput === 'degrees' ||
+    frame.pitchInput === 'chords';
+  const allowBank =
+    !isBuiltInSynthSound(sound) &&
+    (opts.bank !== undefined || (!isPitchedFrame && frame.role !== 'texture'));
+  const rawBank = allowBank
+    ? (opts.bank ?? lane?.bank ?? (frame.source.bank ?? (isLaneRole(frame.role) ? p.bank : '')) ?? '')
+    : '';
   const bank = rawBank.trim();
 
   const velocity =
@@ -205,6 +215,64 @@ export async function auditionFrame(
   }
 
   await strudelRuntime.audition(buildAuditionParams(frame, opts), dur);
+}
+
+/**
+ * Starts a sustained polyphonic live voice keyed by `voiceId`.
+ * Use `releaseLiveFrameNote(voiceId)` on key/MIDI note-off so notes sustain naturally
+ * and fade out with the frame's release envelope (letting reverb/delay tails ring out).
+ */
+export async function startLiveFrameNote(
+  voiceId: string,
+  frame: Frame,
+  opts: AuditionOptions = {},
+  maxDurationSec = 8,
+): Promise<void> {
+  const payload = buildAuditionParams(frame, opts);
+  await strudelRuntime.startLiveVoice(voiceId, payload, maxDurationSec);
+}
+
+/**
+ * Releases a single live voice previously started with `startLiveFrameNote`.
+ */
+export function releaseLiveFrameNote(voiceId: string): void {
+  strudelRuntime.releaseLiveVoice(voiceId);
+}
+
+/**
+ * Starts a sustained polyphonic chord using `voicePrefix:${index}` voice IDs.
+ * Returns the list of started voice IDs so note-off/sustain can release them cleanly.
+ */
+export function startLiveFrameChord(
+  voicePrefix: string,
+  frame: Frame,
+  notes: string[],
+  opts: AuditionOptions = {},
+  maxDurationSec = 8,
+): string[] {
+  const cleanNotes = notes.filter((n) => Boolean(n) && n !== '~');
+  if (cleanNotes.length === 0) return [];
+  const baseVel =
+    typeof opts.velocity === 'number' && Number.isFinite(opts.velocity) ? opts.velocity : 1;
+  const polyVel = baseVel / Math.sqrt(cleanNotes.length);
+  const voiceIds: string[] = [];
+
+  cleanNotes.forEach((note, idx) => {
+    const vid = `${voicePrefix}:${idx}`;
+    voiceIds.push(vid);
+    void strudelRuntime.startLiveVoice(
+      vid,
+      buildAuditionParams(frame, {
+        ...opts,
+        note,
+        notes: undefined,
+        velocity: polyVel,
+      }),
+      maxDurationSec,
+    );
+  });
+
+  return voiceIds;
 }
 
 /**

@@ -32,11 +32,11 @@ function createMemoryStorage(initial: Record<string, string> = {}): PrefsStorage
 
 describe('prefs storage', () => {
   it('exposes frozen DEFAULT_PREFS and PANEL_LIMITS and returns fresh clones when missing or in Node without DOM', () => {
-    expect(PREFS_STORAGE_KEY).toBe('strudel_studio_prefs_v1');
+    expect(PREFS_STORAGE_KEY).toBe('tinydaw_prefs_v1');
     expect(PANEL_LIMITS).toEqual({
       browser: { min: 220, max: 420, default: 280 },
       code: { min: 280, max: 560, default: 360 },
-      rack: { min: 160, max: 420, default: 260 },
+      rack: { min: 160, max: 440, default: 270 },
     });
     expect(Object.isFrozen(PANEL_LIMITS)).toBe(true);
     expect(DEFAULT_PREFS).toEqual({
@@ -48,7 +48,10 @@ describe('prefs storage', () => {
         stepEditorOpen: true,
         browserWidth: 280,
         codeWidth: 360,
-        rackHeight: 260,
+        rackHeight: 270,
+        dockTab: 'sound',
+        dockOpen: true,
+        dockHeight: 270,
       },
       favorites: [],
       input: {
@@ -84,6 +87,9 @@ describe('prefs storage', () => {
         browserWidth: 280,
         codeWidth: 420,
         rackHeight: 240,
+        dockTab: 'sound',
+        dockOpen: true,
+        dockHeight: 240,
       },
       favorites: ['bd', 'piano', 'acid303'],
       input: {
@@ -146,6 +152,9 @@ describe('prefs storage', () => {
         browserWidth: 300,
         codeWidth: 400,
         rackHeight: 210,
+        dockTab: 'sound',
+        dockOpen: true,
+        dockHeight: 270,
       },
       favorites: ['bd', 'sd'],
       input: {
@@ -176,6 +185,9 @@ describe('prefs storage', () => {
         browserWidth: 300,
         codeWidth: 400,
         rackHeight: 210,
+        dockTab: 'sound',
+        dockOpen: true,
+        dockHeight: 270,
       },
       favorites: ['hh', 'cp'],
       input: {
@@ -231,6 +243,9 @@ describe('prefs storage', () => {
         browserWidth: PANEL_LIMITS.browser.min,
         codeWidth: PANEL_LIMITS.code.max,
         rackHeight: 185,
+        dockTab: 'sound',
+        dockOpen: true,
+        dockHeight: 185,
       },
       favorites: ['bd', 'piano', 'sd'],
       input: {
@@ -262,6 +277,9 @@ describe('prefs storage', () => {
       browserWidth: PANEL_LIMITS.browser.max,
       codeWidth: PANEL_LIMITS.code.min,
       rackHeight: PANEL_LIMITS.rack.min,
+      dockTab: 'sound',
+      dockOpen: true,
+      dockHeight: PANEL_LIMITS.rack.min,
     });
     expect(clamped.input).toEqual({
       latencyMs: -200,
@@ -335,7 +353,10 @@ describe('prefs storage', () => {
         stepEditorOpen: true,
         browserWidth: 280,
         codeWidth: 360,
-        rackHeight: 260,
+        rackHeight: 270,
+        dockTab: 'sound',
+        dockOpen: true,
+        dockHeight: 270,
       },
       favorites: ['bd'],
       input: {

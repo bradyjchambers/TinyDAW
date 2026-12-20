@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Cable,
   Check,
   Circle,
   Clock,
@@ -23,6 +24,7 @@ import { GRID_RESOLUTIONS, LOOP_BAR_OPTIONS } from '../engine/frameHelpers';
 import { SCALE_ROOTS, SCALE_TYPES } from '../engine/musicTheory';
 import { strudelRuntime, type RuntimeStatus } from '../engine/strudelRuntime';
 import type { ToastInput } from '../hooks/useToasts';
+import type { MidiConnectionState } from '../input/midiInput';
 import type { GridResolution, LoopBars, Snapshot, StudioProject } from '../types/studio';
 import { lerpCssColor } from '../utils/colorInterp';
 
@@ -35,6 +37,8 @@ interface TopTransportBarProps {
   codeOpen: boolean;
   performModeOpen: boolean;
   metronomeEnabled: boolean;
+  midiState?: MidiConnectionState;
+  midiPulse?: boolean;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -55,6 +59,7 @@ interface TopTransportBarProps {
   onToggleCode: () => void;
   onTogglePerformMode: () => void;
   onToggleMetronome: () => void;
+  onClickMidiPill?: () => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
   onNotify?: (toast: ToastInput) => void;
@@ -69,6 +74,8 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   codeOpen,
   performModeOpen,
   metronomeEnabled,
+  midiState,
+  midiPulse = false,
   canUndo,
   canRedo,
   onUndo,
@@ -89,6 +96,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   onToggleCode,
   onTogglePerformMode,
   onToggleMetronome,
+  onClickMidiPill,
   onOpenSettings,
   onOpenHelp,
   onNotify,
@@ -238,12 +246,19 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   };
 
   const statusBadge = (() => {
-    if (runtimeStatus.lastError) return { text: 'EVAL ERR', cls: 'err', title: runtimeStatus.lastError };
-    if (runtimeStatus.sampleStatus === 'loading') return { text: 'LOADING KITS...', cls: 'warn', title: 'Loading Strudel dough-samples' };
-    if (runtimeStatus.sampleStatus === 'offline-synths-only') return { text: 'SYNTH MODE', cls: 'warn', title: 'Offline/blocked sample CDN — built-in Strudel synths active' };
-    if (runtimeStatus.initialized) return { text: 'ENGINE READY', cls: 'ok', title: 'Strudel @strudel/web + dough-samples ready' };
-    return { text: 'STANDBY', cls: 'idle', title: 'Click Play or any sound to initialize Strudel engine' };
+    if (runtimeStatus.lastError) return { text: 'AUDIO ERR', cls: 'err', title: runtimeStatus.lastError };
+    if (runtimeStatus.sampleStatus === 'loading') return { text: 'LOADING...', cls: 'warn', title: 'Loading drum kits and samples' };
+    if (runtimeStatus.sampleStatus === 'offline-synths-only') return { text: 'SYNTH ONLY', cls: 'warn', title: 'Offline sample library — built-in synths ready' };
+    if (runtimeStatus.initialized) return { text: 'READY', cls: 'ok', title: 'Audio engine ready' };
+    return { text: 'STANDBY', cls: 'idle', title: 'Click Play or press a key to start audio' };
   })();
+
+  const midiConnected = midiState?.status === 'connected';
+  const midiLabel = midiConnected
+    ? (midiState?.activeDeviceName?.split(' ').slice(0, 2).join(' ') || 'MIDI Ready')
+    : midiState?.status === 'connecting'
+      ? 'MIDI...'
+      : 'MIDI';
 
   return (
     <header className="transport-bar">
@@ -261,7 +276,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
           </button>
           <div className="brand-mark">
             <span className="brand-dot" />
-            <span className="brand-name">STRUDEL STUDIO</span>
+            <span className="brand-name">TinyDAW</span>
           </div>
           <span className={`status-pill ${statusBadge.cls}`} title={statusBadge.title}>
             {statusBadge.cls === 'ok' ? (
@@ -290,14 +305,14 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             type="button"
             className="transport-hush-btn"
             onClick={onHush}
-            title="HUSH — Instant Panic Stop (Esc)"
+            title="Stop All Sound (Esc)"
           >
             <VolumeX size={13} />
-            <span>HUSH</span>
+            <span>STOP ALL</span>
           </button>
 
-          <div className="lcd-clock" title="Current Strudel Cycle : Beat">
-            <span className="lcd-label">CYC</span>
+          <div className="lcd-clock" title="Current Bar : Beat">
+            <span className="lcd-label">BAR</span>
             <span className="lcd-digits">
               {String(bar).padStart(2, '0')}:{beat}
             </span>
@@ -317,7 +332,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
               onChange={(e) => onBpmChange(Math.max(40, Math.min(220, Number(e.target.value) || 120)))}
               aria-label="Tempo BPM"
             />
-            <span className="cpm-sub">{cpm} CPM</span>
+            <span className="cpm-sub" title="Cycles per minute">{cpm} CPM</span>
           </div>
 
           <button type="button" className="mini-btn" onClick={handleTapTempo} title="Tap Tempo">
@@ -417,8 +432,8 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             ))}
           </select>
 
-          <div className="scene-pills" title="Snapshots (Keys 1–6) — switch full pattern snapshots seamlessly">
-            <span className="lcd-label">SNAP</span>
+          <div className="scene-pills" title="Sections (Keys 1–6) — switch song sections seamlessly">
+            <span className="lcd-label">SECT</span>
             {project.snapshots.slice(0, 6).map((sc: Snapshot, idx: number) => (
               <button
                 key={sc.id}
@@ -435,8 +450,8 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
               type="button"
               className="scene-pill add"
               onClick={onCaptureSnapshot}
-              title="Capture current mix into a new Snapshot slot"
-              aria-label="Capture Snapshot"
+              title="Save current mix as a new Section"
+              aria-label="Save Section"
             >
               <Plus size={12} />
             </button>
@@ -448,10 +463,10 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             type="button"
             className={`rec-btn ${recording ? 'recording' : ''}`}
             onClick={handleRecordToggle}
-            title={recording ? 'Stop recording & download .webm audio' : 'Record live Strudel audio output'}
+            title={recording ? 'Stop audio capture & download .webm' : 'Bounce / export live audio output to .webm'}
           >
             <Circle size={10} fill={recording ? 'currentColor' : 'none'} className={recording ? 'rec-dot-pulse' : undefined} />
-            <span>{recording ? 'STOP REC' : 'REC'}</span>
+            <span>{recording ? 'STOP' : 'BOUNCE'}</span>
           </button>
 
           <button type="button" className="icon-btn" onClick={onExportProject} title="Export Project JSON" aria-label="Export Project JSON">
@@ -481,18 +496,34 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
 
           <button
             type="button"
+            className={`mini-btn midi-pill ${midiConnected ? 'is-connected' : ''} ${midiPulse ? 'is-pulse' : ''}`}
+            onClick={onClickMidiPill ?? onOpenSettings}
+            title={
+              midiConnected
+                ? `MIDI Connected: ${midiState?.activeDeviceName} — click to configure`
+                : 'Connect Web MIDI controller (Chrome/Edge)'
+            }
+            aria-label={midiConnected ? `MIDI connected: ${midiState?.activeDeviceName}` : 'Connect MIDI controller'}
+          >
+            <span className="midi-pill-dot" aria-hidden="true" />
+            <Cable size={12} aria-hidden="true" />
+            <span className="midi-pill-label">{midiLabel}</span>
+          </button>
+
+          <button
+            type="button"
             className={`mini-btn perform-toggle-btn ${performModeOpen ? 'active accent' : ''}`}
             onClick={onTogglePerformMode}
             disabled={project.frames.length === 0}
             aria-pressed={performModeOpen}
             title={
               project.frames.length === 0
-                ? 'Add a frame to enter Perform Mode'
-                : 'Toggle Perform Mode (P to enter / Esc to exit)'
+                ? 'Add a track to open Play mode'
+                : 'Toggle Play Surface (P to toggle)'
             }
           >
             <Keyboard size={13} />
-            <span>Perform</span>
+            <span>Play</span>
           </button>
 
           <button

@@ -117,7 +117,9 @@ export function parseMidiMessage(
 
 /**
  * Maps a parsed MIDI note message into a Perform Mode `NoteEvent` for the given frame role.
- * - Pad roles (`drums`, `percussion`, `sampler`): MIDI notes `36..51` -> `padIndex` `0..15` (returns `null` outside `36..51`).
+ * - Pad roles (`drums`, `percussion`, `sampler`): MIDI notes `36..51` -> `padIndex` `0..15`;
+ *   notes outside `36..51` wrap chromatically into the 12 core drum pads (`0..11`) so any
+ *   25/49-key MIDI controller plays immediately without dead keys.
  * - Melodic roles (`bass`, `lead`, `chords`, `pad`, `arp`, `texture`): direct MIDI note numbers.
  */
 export function mapMidiNoteToNoteEvent(
@@ -129,12 +131,13 @@ export function mapMidiNoteToNoteEvent(
   }
 
   if (isPadPerformRole(role)) {
-    if (msg.note < MIN_PAD_MIDI_NOTE || msg.note > MAX_PAD_MIDI_NOTE) {
-      return null;
-    }
+    const padIndex =
+      msg.note >= MIN_PAD_MIDI_NOTE && msg.note <= MAX_PAD_MIDI_NOTE
+        ? msg.note - MIN_PAD_MIDI_NOTE
+        : (((msg.note - MIN_PAD_MIDI_NOTE) % 12) + 12) % 12;
     return {
       kind: msg.kind,
-      padIndex: msg.note - MIN_PAD_MIDI_NOTE,
+      padIndex,
       velocity: msg.velocity,
       timestamp: msg.timestamp,
       source: 'midi',

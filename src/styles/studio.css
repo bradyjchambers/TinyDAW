@@ -4940,3 +4940,252 @@ dialog.studio-dialog.settings-dialog {
   gap: 4px;
   margin-right: 4px;
 }
+
+/* ==========================================================================
+   TinyDAW Unified Studio Dock & Always-On MIDI Indicators
+   (Token-only styling — zero raw color literals)
+   ========================================================================== */
+
+.midi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-color: var(--border);
+  background: var(--raised);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.midi-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--text-muted);
+  flex-shrink: 0;
+  transition: background var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+}
+
+.midi-pill.is-connected {
+  border-color: var(--status-ok);
+  color: var(--text);
+  background: var(--tint-cyan-12);
+}
+
+.midi-pill.is-connected .midi-pill-dot {
+  background: var(--status-ok);
+}
+
+.midi-pill.is-pulse .midi-pill-dot {
+  background: var(--accent-secondary);
+  transform: scale(1.45);
+}
+
+.midi-pill-label {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.midi-target-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent-secondary);
+  background: var(--tint-cyan-12);
+  color: var(--accent-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.studio-dock {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-height: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border-strong);
+  overflow: hidden;
+}
+
+.studio-dock.is-collapsed {
+  height: auto !important;
+}
+
+.studio-dock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 4px var(--space-3);
+  min-height: 32px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.studio-dock.is-collapsed .studio-dock-header {
+  border-bottom: 0;
+}
+
+.studio-dock-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.studio-dock-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+
+.studio-dock-tab:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.studio-dock-tab.active {
+  background: var(--tint-cyan-14);
+  color: var(--accent-secondary);
+}
+
+.studio-dock-track-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.studio-dock-role-dot {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.studio-dock-track-select {
+  max-width: 190px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.studio-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.studio-dock-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Embedded panels inside StudioDock */
+.sound-designer-shell.is-embedded {
+  border-top: 0;
+  flex: 1;
+  min-height: 0;
+  height: auto !important;
+  background: transparent;
+}
+
+.pad-strip.is-embedded {
+  border-top: 0;
+  flex: 1;
+  min-height: 0;
+  background: transparent;
+}
+
+.perform-mode-shell.is-docked {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 6px var(--space-3);
+  gap: 6px;
+  overflow: auto;
+}
+
+.perform-mode-shell.is-docked .perform-workspace {
+  flex: 1;
+  min-height: 0;
+}
+
+.perform-mode-shell.is-docked .perform-main-col {
+  gap: 6px;
+}
+
+.perform-mode-shell.is-docked .perform-input-surface {
+  padding: 6px;
+  min-height: 132px;
+}
+
+.perform-mode-shell.is-docked .perform-piano {
+  height: 112px;
+  min-height: 104px;
+}
+
+.perform-mode-shell.is-docked .perform-pad-grid {
+  gap: 4px;
+}
+
+.perform-mode-shell.is-docked .perform-pad {
+  min-height: 36px;
+  padding: 4px 6px;
+}
+
+.perform-mode-shell.is-docked .perform-chord-pad {
+  min-height: 68px;
+}
+
+.perform-mode-shell.is-docked .perform-degree-pad {
+  min-height: 44px;
+}
+
+.perform-mode-shell.is-docked .perform-record-bar {
+  padding: 4px 8px;
+}
+
+.perform-surface-switch {
+  flex-shrink: 0;
+}
+
+.perform-mix-row.is-clickable {
+  cursor: pointer;
+}
+
+.perform-mix-row.is-clickable:hover {
+  background: var(--hover);
+  border-color: var(--border-strong);
+}
+
+/* Give the track rack generous height so multiple tracks show cleanly */
+.track-rack {
+  flex: 1 1 0;
+  min-height: 160px;
+}

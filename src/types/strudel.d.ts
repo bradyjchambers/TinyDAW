@@ -47,5 +47,18 @@ declare module '@strudel/web' {
     cps?: number,
     cycleDuration?: number
   ): Promise<void>;
+  export interface ChainEffectContext {
+    audioContext: AudioContext;
+    fx: Record<string, unknown>;
+    chainID: number;
+    value: Record<string, unknown>;
+    start: number;
+    gateEnd: number;
+    releaseEnd: number;
+  }
+  export function registerChainEffect(
+    name: string,
+    fn: (ctx: ChainEffectContext) => AudioNode | null | undefined
+  ): void;
   export const soundMap: { get: () => Record<string, unknown> };
 }

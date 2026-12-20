@@ -33,6 +33,7 @@ interface SceneRackProps {
   projectKey: ProjectKey;
   loopBars: LoopBars;
   grid: GridResolution;
+  midiConnected?: boolean;
   trialState?: TrialState | null;
   onSelectFrame: (frameId: string) => void;
   onSelectCell: (cellId: string | null, laneId?: string | null) => void;
@@ -65,6 +66,7 @@ export const SceneRack: React.FC<SceneRackProps> = ({
   projectKey,
   loopBars,
   grid,
+  midiConnected = false,
   trialState = null,
   onSelectFrame,
   onSelectCell,
@@ -100,9 +102,9 @@ export const SceneRack: React.FC<SceneRackProps> = ({
   return (
     <section className="track-rack" aria-label="Scene Frames">
       <div className="rack-toolbar">
-        <span className="panel-title">SCENE · STACK()</span>
+        <span className="panel-title">TRACKS</span>
         <span className="frame-count-badge">
-          {frames.length} {frames.length === 1 ? 'frame' : 'frames'}
+          {frames.length} {frames.length === 1 ? 'track' : 'tracks'}
         </span>
       </div>
 
@@ -110,8 +112,8 @@ export const SceneRack: React.FC<SceneRackProps> = ({
         {frames.length === 0 ? (
           <div className="scene-empty-state" role="status">
             <p>
-              Your Scene is empty. Click <strong>+ Add Frame</strong> below to choose a musical role,
-              or drag any sound from the Explorer to begin.
+              No tracks yet. Click <strong>+ Add Track</strong> below to pick an instrument,
+              or drag any sound from the Sound Library to start.
             </p>
           </div>
         ) : (
@@ -132,6 +134,7 @@ export const SceneRack: React.FC<SceneRackProps> = ({
                 grid={grid}
                 canDelete={frames.length > 1}
                 isOffRole={isFrameSourceOffRole(frame, soundIndex)}
+                midiConnected={midiConnected}
                 trialState={trialState && trialState.frameId === frame.id ? trialState : null}
                 onSelectFrame={() => onSelectFrame(frame.id)}
                 onSelectCell={(cellId, laneId) =>
@@ -174,7 +177,7 @@ export const SceneRack: React.FC<SceneRackProps> = ({
       >
         <AddFramePopover onAddFrame={onAddFrame} />
         {dropOverFooter && (
-          <span className="add-frame-drop-hint">Drop to create a new frame with this sound</span>
+          <span className="add-frame-drop-hint">Drop to create a new track with this sound</span>
         )}
       </div>
     </section>

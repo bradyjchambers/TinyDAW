@@ -5,7 +5,7 @@ import { PANEL_LIMITS, loadPrefs, updatePrefs, type PanelPrefs } from '../storag
 export const COMPACT_BREAKPOINT = 1280;
 
 export type ResizablePanel = 'browser' | 'code' | 'rack';
-export type ToggleablePanel = ResizablePanel | 'stepEditor';
+export type ToggleablePanel = ResizablePanel | 'stepEditor' | 'dock';
 
 /**
  * Clamps a numeric panel dimension to the configured min/max limits for that panel,
@@ -52,6 +52,11 @@ export function computeNextPanelToggle(
       return {
         ...panels,
         stepEditorOpen: !panels.stepEditorOpen,
+      };
+    case 'dock':
+      return {
+        ...panels,
+        dockOpen: panels.dockOpen === false ? true : false,
       };
   }
 }
@@ -163,6 +168,24 @@ export function useLayout() {
     });
   }, []);
 
+  const toggleDock = useCallback(() => {
+    setPanels((prev) => {
+      const next = computeNextPanelToggle(prev, 'dock', isCompactRef.current);
+      panelsRef.current = next;
+      updatePrefs({ panels: { dockOpen: next.dockOpen } });
+      return next;
+    });
+  }, []);
+
+  const setDockTab = useCallback((dockTab: 'sound' | 'play' | 'steps') => {
+    setPanels((prev) => {
+      const next: PanelPrefs = { ...prev, dockTab, dockOpen: true };
+      panelsRef.current = next;
+      updatePrefs({ panels: { dockTab, dockOpen: true } });
+      return next;
+    });
+  }, []);
+
   const closeOverlayDrawers = useCallback(() => {
     setPanels((prev) => {
       if (!prev.browserOpen && !prev.codeOpen) return prev;
@@ -246,6 +269,8 @@ export function useLayout() {
     toggleCode,
     toggleRack,
     toggleStepEditor,
+    toggleDock,
+    setDockTab,
     closeOverlayDrawers,
     startResizeBrowser,
     startResizeCode,

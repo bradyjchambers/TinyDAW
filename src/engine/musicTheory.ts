@@ -128,6 +128,38 @@ export function resolveScaleDegreeStrudelNote(
 }
 
 /**
+ * Maps an arbitrary MIDI note number to the nearest integer scale degree relative
+ * to `(root, scaleType, baseOctave)` so live MIDI plays cleanly on degree-mode tracks.
+ */
+export function midiToNearestScaleDegree(
+  midi: number,
+  root: string,
+  scaleType: string,
+  baseOctave = 3
+): number {
+  const intervals = SCALE_INTERVALS[scaleType.toLowerCase()] || SCALE_INTERVALS.minor;
+  const rootPc = ROOT_SEMITONE_MAP[root.toLowerCase()] ?? 0;
+  const len = intervals.length;
+  const safeMidi = Number.isFinite(midi) ? Math.round(midi) : (baseOctave + 1) * 12 + rootPc;
+  const baseMidi = (baseOctave + 1) * 12 + rootPc;
+  const diff = safeMidi - baseMidi;
+  const octShift = Math.floor(diff / 12);
+  const approxCenter = octShift * len;
+
+  let bestDeg = approxCenter;
+  let bestDist = Infinity;
+  for (let d = approxCenter - len; d <= approxCenter + len; d += 1) {
+    const candidateMidi = resolveScaleDegreeMidi(d, root, scaleType, baseOctave);
+    const dist = Math.abs(candidateMidi - safeMidi);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestDeg = d;
+    }
+  }
+  return bestDeg;
+}
+
+/**
  * Expands a chord symbol like "Cm9", "Abmaj7", "G7" into Strudel polyphonic bracket notation
  * e.g. "[c3,eb3,g3,bb3,d4]". Returns original token if already bracketed or unparsed.
  */

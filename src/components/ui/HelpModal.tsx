@@ -33,7 +33,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, onOpenStyle
     >
       <div className="dialog-card">
         <div className="dialog-head">
-          <h2 id={headingId}>STRUDEL STUDIO — Producer Guide</h2>
+          <h2 id={headingId}>TinyDAW — Quick Start &amp; Shortcuts</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close guide">
             <X size={16} aria-hidden="true" />
           </button>
@@ -41,57 +41,50 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, onOpenStyle
 
         <div className="dialog-content">
           <section>
-            <h3>Role-First Workstation Workflow</h3>
+            <h3>Pick Up &amp; Play Workflow</h3>
             <ul>
               <li>
-                <strong>Scene &amp; 10 Musical Roles:</strong> The center <strong>Scene</strong> holds your
-                live looping frames wrapped in <code>stack(...)</code>. Click <strong>+ Add Frame</strong> to
-                create <strong>Drums</strong>, <strong>Percussion</strong>, <strong>Bass</strong>,{' '}
-                <strong>Lead Synth</strong>, <strong>Chords</strong>, <strong>Pad</strong>,{' '}
-                <strong>Arp</strong>, <strong>Sampler / Breaks</strong>, <strong>Texture / FX</strong>, or{' '}
-                <strong>Custom</strong> raw Strudel frames.
+                <strong>Tracks &amp; 10 Musical Roles:</strong> The center <strong>Tracks</strong> view holds your
+                live looping instruments. Click <strong>+ Add Track</strong> to add <strong>Drums</strong>,{' '}
+                <strong>Percussion</strong>, <strong>Bass</strong>, <strong>Lead Synth</strong>,{' '}
+                <strong>Chords</strong>, <strong>Pad</strong>, <strong>Arp</strong>,{' '}
+                <strong>Sampler / Breaks</strong>, <strong>Texture / FX</strong>, or <strong>Custom</strong>{' '}
+                code tracks.
               </li>
               <li>
-                <strong>Explorer &amp; Soft Guardrails:</strong> Browse kits, synths, and samples ranked{' '}
-                <strong>★ Best fit</strong> or <strong>○ Compatible</strong> for the selected frame&apos;s
-                role, pin <strong>♥ Favorites</strong>, or toggle <strong>Show all</strong>. Any sound works on
-                any frame.
+                <strong>Always-On MIDI Liveplay:</strong> Click the <strong>MIDI</strong> pill in the top bar
+                to connect your controller (Chrome/Edge). Select any track and play immediately — keys sustain
+                naturally with CC64 sustain pedal support, and drum kits auto-wrap across any keyboard octave.
               </li>
               <li>
-                <strong>Multi-Bar Loops &amp; Snapshots:</strong> Set global <strong>Loop</strong> length
-                (<code>1B–8B</code>) and <strong>Grid</strong> (<code>1/4–1/16T</code>) in the top bar, or
-                override steps-per-bar per frame for polyrhythms. Switch full arrangements with{' '}
-                <strong>Snapshots 1–6</strong>.
+                <strong>Unified Studio Dock (Sound · Play · Steps):</strong> Keep the 6 musical{' '}
+                <strong>Macros</strong> and deep synth controls visible in <strong>Sound</strong>, switch to{' '}
+                <strong>Play</strong> for the live keyboard / scale / chord / drum pads (with optional{' '}
+                <strong>Focus Stage</strong> expand), or open <strong>Steps</strong> to stamp and tweak
+                individual step velocity, length, ratchet, and probability.
               </li>
               <li>
-                <strong>Sound Designer &amp; Signal LFOs (~):</strong> Shape the selected frame with 6
-                role-tailored <strong>Macros</strong> and 8 detailed tabs (<code>Source · Envelope · Filter ·
-                Drive · Space · Modulation · Pattern FX · Frame</code>). Click <code>~</code> on any supported
-                knob to attach a live <code>sine</code>, <code>tri</code>, <code>saw</code>,{' '}
-                <code>square</code>, <code>perlin</code>, or <code>rand</code> LFO.
+                <strong>Sound Library &amp; Sections:</strong> Browse kits, synths, and samples ranked{' '}
+                <strong>★ Best fit</strong> or <strong>○ Compatible</strong> for the selected track, pin{' '}
+                <strong>♥ Favorites</strong>, and switch song arrangements with <strong>Sections 1–6</strong>.
               </li>
             </ul>
           </section>
 
           <section>
-            <h3>Perform Mode, Recording &amp; Trial</h3>
+            <h3>Live Recording &amp; Trial</h3>
             <ul>
               <li>
-                <strong>Perform Mode (<kbd>P</kbd>):</strong> Play 4×4 drum/slice pads, a 2-octave piano,
-                scale degree pads, or diatonic chord pads from your computer keyboard or Web MIDI controller
-                (Chrome/Edge). Instant pad/key audition uses static resolved parameters without LFOs or pattern
-                transforms.
-              </li>
-              <li>
-                <strong>Smart Recording (<kbd>Enter</kbd> to Arm):</strong> Defaults to{' '}
-                <strong>Fill Rests</strong> (never overwrites existing hits), with <strong>Overdub</strong> and{' '}
-                <strong>Replace</strong> modes available. Every pass is one undoable take (<kbd>Backspace</kbd>{' '}
-                or <kbd>Ctrl/Cmd+Z</kbd>). Calibrate input timing and MIDI in <strong>Settings (⚙)</strong>.
+                <strong>Record Loop (<kbd>Enter</kbd> in Play):</strong> Captures live keyboard/MIDI/pad
+                performances into the active track loop using <strong>Fill Rests</strong> (never overwrites
+                existing hits), <strong>Overdub</strong>, or <strong>Replace</strong>. Each pass is one
+                undoable take (<kbd>Backspace</kbd> or <kbd>Ctrl/Cmd+Z</kbd>). Use <strong>Bounce</strong> in
+                the top bar to export a <code>.webm</code> audio file.
               </li>
               <li>
                 <strong>Trial (&ldquo;Try-it&rdquo;):</strong> Select any empty step (or press <kbd>Tab</kbd> in
-                Perform Mode) and use arrow keys (<kbd>←/→</kbd>, <kbd>↑/↓</kbd>) to audition candidates in
-                context. Press <kbd>Enter</kbd> to keep or <kbd>Esc</kbd> to cancel.
+                Play) and use arrow keys (<kbd>←/→</kbd>, <kbd>↑/↓</kbd>) to audition candidates in context.
+                Press <kbd>Enter</kbd> to keep or <kbd>Esc</kbd> to cancel.
               </li>
             </ul>
           </section>
@@ -100,17 +93,17 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, onOpenStyle
             <h3>Controls &amp; Shortcuts</h3>
             <div className="shortcut-grid">
               <div><kbd>Space</kbd> Play / Stop Transport</div>
-              <div><kbd>Esc</kbd> HUSH (Stop) / Exit Perform</div>
-              <div><kbd>P</kbd> Toggle Perform Mode</div>
+              <div><kbd>Esc</kbd> Stop All / Exit Play Focus</div>
+              <div><kbd>P</kbd> Toggle Play Dock</div>
               <div><kbd>Ctrl/Cmd + Z</kbd> Global Undo (100 steps)</div>
               <div><kbd>Ctrl/Cmd + Shift + Z</kbd> Global Redo</div>
-              <div><kbd>/</kbd> Focus Explorer Search</div>
-              <div><kbd>1 – 6</kbd> Trigger Snapshots 1–6</div>
-              <div><kbd>Enter</kbd> Arm/Disarm (Perform) · Select Step</div>
+              <div><kbd>/</kbd> Focus Sound Library Search</div>
+              <div><kbd>1 – 6</kbd> Trigger Sections 1–6</div>
+              <div><kbd>Enter</kbd> Arm/Disarm (Play) · Select Step</div>
               <div><kbd>M</kbd> Mute / Activate Focused Step</div>
               <div><kbd>Tab</kbd> Toggle Trial on Empty Slot</div>
-              <div><kbd>[</kbd> / <kbd>]</kbd> Loop Bars − / + (Perform)</div>
-              <div><kbd>Z</kbd> / <kbd>X</kbd> Octave − / + (Perform)</div>
+              <div><kbd>[</kbd> / <kbd>]</kbd> Loop Bars − / + (Play)</div>
+              <div><kbd>Z</kbd> / <kbd>X</kbd> Octave − / + (Play)</div>
               <div><kbd>Shift + Drag Knob</kbd> Fine Tune</div>
               <div><kbd>Double-Click / 0</kbd> Reset Knob to Default</div>
               <div><kbd>Arrows / Home / End</kbd> Adjust Focused Knob</div>

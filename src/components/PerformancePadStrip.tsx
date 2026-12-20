@@ -9,13 +9,7 @@ import {
   makeEmptyCell,
   resolveEffectiveKey,
 } from '../engine/frameHelpers';
-import {
-  expandChordSymbol,
-  getDiatonicChords,
-  resolveScaleDegreeLabel,
-  resolveScaleDegreeStrudelNote,
-} from '../engine/musicTheory';
-import { strudelRuntime } from '../engine/strudelRuntime';
+import { expandChordSymbol, getDiatonicChords, resolveScaleDegreeLabel, resolveScaleDegreeStrudelNote } from '../engine/musicTheory';
 import type {
   Cell,
   Frame,
@@ -33,6 +27,7 @@ interface PerformancePadStripProps {
   selectedCellIndex: number;
   padMode: PadInteractionMode;
   open: boolean;
+  embedded?: boolean;
   projectKey: ProjectKey;
   grid?: GridResolution;
   onChangePadMode: (m: PadInteractionMode) => void;
@@ -60,6 +55,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
   selectedCellIndex,
   padMode,
   open,
+  embedded = false,
   projectKey,
   grid = '1/16',
   onChangePadMode,
@@ -84,7 +80,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
     }
   }, [frame?.id, frame?.sampler?.sliceCount]);
 
-  if (!open) {
+  if (!embedded && !open) {
     return (
       <section className="step-editor-collapsed" aria-label="Step Editor (Collapsed)">
         <span className="panel-title">STEP EDITOR</span>
@@ -103,8 +99,9 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
 
   if (!frame) {
     return (
-      <section className="pad-strip pad-strip-empty" aria-label="Step Editor">
-        <span>Select a frame in the Scene to stamp steps and inspect step parameters.</span>
+      <section className={`pad-strip pad-strip-empty ${embedded ? 'is-embedded' : ''}`} aria-label="Step Editor">
+        <span>Select a track above to stamp steps and inspect step parameters.</span>
+        {!embedded && (
         <button
           type="button"
           className="mini-btn rack-collapse-btn"
@@ -114,6 +111,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
         >
           <ChevronDown size={13} />
         </button>
+        )}
       </section>
     );
   }
@@ -126,11 +124,10 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
 
   const auditionPad = (val: string) => {
     if (val === '~') return;
-    const soundId = frame.source.sound || frame.params.sound;
     const bankId =
       laneMode && selectedLane?.bank !== undefined
         ? selectedLane.bank
-        : (frame.source.bank ?? frame.params.bank);
+        : (frame.source.bank ?? (laneMode ? frame.params.bank : ''));
 
     if (frame.role === 'sampler') {
       const sliceCount = Math.max(1, Math.round(frame.sampler?.sliceCount ?? 8));
@@ -146,14 +143,11 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
     }
 
     if (laneMode || frame.pitchInput === 'none') {
-      void strudelRuntime.audition(
-        {
-          s: val,
-          ...(bankId ? { bank: bankId } : {}),
-          gain: frame.params.gain,
-        },
-        0.32,
-      );
+      void auditionFrame(frame, {
+        sound: val,
+        ...(bankId ? { bank: bankId } : {}),
+        lane: laneMode ? selectedLane : undefined,
+      }, 0.32);
       return;
     }
 
@@ -161,42 +155,35 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
       const deg = Number(val);
       if (Number.isFinite(deg)) {
         const note = resolveScaleDegreeStrudelNote(deg, effectiveKey.root, effectiveKey.scale, octave);
-        void strudelRuntime.audition(
-          {
-            note,
-            s: soundId || 'sawtooth',
-            lpf: Math.min(18000, frame.params.lpf),
-            gain: Math.min(0.85, frame.params.gain),
-          },
-          0.35,
-        );
+        void auditionFrame(frame, { note }, 0.35);
       }
       return;
     }
 
     if (frame.pitchInput === 'chords') {
       const expanded = expandChordSymbol(val, octave).replace(/^\[|\]$/g, '');
-      expanded
+      const notes = expanded
         .split(',')
         .map((n) => n.trim())
-        .filter(Boolean)
-        .forEach((n) => {
-          void strudelRuntime.audition(
-            { note: n, s: soundId || 'supersaw', lpf: 2400, gain: 0.25 },
-            0.55,
-          );
-        });
+        .filter(Boolean);
+      if (notes.length > 0) {
+        void auditionFrame(frame, { notes }, 0.55);
+      }
       return;
     }
 
     // notes mode
-    void strudelRuntime.audition(
-      { note: val, s: soundId || 'sawtooth', lpf: 2400, gain: 0.65 },
-      0.35,
-    );
+    void auditionFrame(frame, { note: val }, 0.35);
   };
 
   const handlePadClick = (val: string) => {
+    auditionPad(val);
+    if (padMode !== 'audition') {
+      onPadPress(val);
+    }
+  };
+
+  const handlePadDownAndStamp = (val: string) => {
     auditionPad(val);
     if (padMode !== 'audition') {
       onPadPress(val);
@@ -253,7 +240,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
   );
 
   return (
-    <section className="pad-strip" aria-label="Performance Pads and Step Inspector">
+    <section className={`pad-strip ${embedded ? 'is-embedded' : ''}`} aria-label="Performance Pads and Step Inspector">
       {/* Left: Context-Aware Quick Stamp & Drag Pads */}
       <div className="pad-strip-left">
         <div className="pad-mode-switch">
@@ -307,6 +294,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
                 : 'Drag any pad onto a step, or click to stamp'}
           </span>
 
+          {!embedded && (
           <button
             type="button"
             className="mini-btn rack-collapse-btn"
@@ -316,6 +304,7 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
           >
             <ChevronDown size={13} />
           </button>
+          )}
         </div>
 
         <div className="pad-bank">
@@ -330,7 +319,14 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
                 }
                 className="perf-pad draggable-pad"
                 style={{ '--pad-accent': hit.color || 'var(--accent-secondary)' } as React.CSSProperties}
-                onClick={() => handlePadClick(hit.id)}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  handlePadDownAndStamp(hit.id);
+                }}
+                onClick={(e) => {
+                  // Support keyboard activation (Enter/Space produces detail === 0)
+                  if (e.detail === 0) handlePadClick(hit.id);
+                }}
                 aria-label={`${hit.shortLabel} ${hit.label} pad`}
                 title={`Click to ${padMode} or drag ${hit.label} (${hit.id}) onto any step!`}
               >

@@ -44,7 +44,8 @@ import {
 } from '../types/studio';
 
 export const CURRENT_SCHEMA_VERSION = 3;
-export const PROJECT_STORAGE_KEY = 'strudel_studio_project_v3';
+export const PROJECT_STORAGE_KEY = 'tinydaw_project_v3';
+export const LEGACY_PROJECT_STORAGE_KEY_V3 = 'strudel_studio_project_v3';
 export const LEGACY_PROJECT_STORAGE_KEY_V2 = 'strudel_studio_project_v2';
 
 export type ProjectStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -1301,7 +1302,7 @@ function cloneFallback(fallback: StudioProject): StudioProject {
 }
 
 /**
- * Loads the persisted v3 project, or auto-migrates from legacy v2 storage while keeping `_v2` intact as a backup.
+ * Loads the persisted v3 project, or auto-migrates from legacy `strudel_studio_project_v3` / `_v2` storage.
  */
 export function loadStoredProject(
   fallback: StudioProject,
@@ -1320,33 +1321,35 @@ export function loadStoredProject(
       }
     }
   } catch {
-    // Fall through to legacy v2 check or fallback.
+    // Fall through to legacy keys or fallback.
   }
 
-  try {
-    const rawV2 = target.getItem(LEGACY_PROJECT_STORAGE_KEY_V2);
-    if (rawV2) {
-      const parsedV2: unknown = JSON.parse(rawV2);
-      const resV2 = migrateProject(parsedV2);
-      if (resV2.ok) {
-        const cleaned = stripPendingCellsInProject(resV2.project);
-        try {
-          target.setItem(PROJECT_STORAGE_KEY, JSON.stringify(cleaned));
-        } catch {
-          // Ignore storage quota errors while still returning migrated project.
+  for (const legacyKey of [LEGACY_PROJECT_STORAGE_KEY_V3, LEGACY_PROJECT_STORAGE_KEY_V2]) {
+    try {
+      const rawLegacy = target.getItem(legacyKey);
+      if (rawLegacy) {
+        const parsedLegacy: unknown = JSON.parse(rawLegacy);
+        const resLegacy = migrateProject(parsedLegacy);
+        if (resLegacy.ok) {
+          const cleaned = stripPendingCellsInProject(resLegacy.project);
+          try {
+            target.setItem(PROJECT_STORAGE_KEY, JSON.stringify(cleaned));
+          } catch {
+            // Ignore storage quota errors while still returning migrated project.
+          }
+          return cleaned;
         }
-        return cleaned;
       }
+    } catch {
+      // Continue trying next legacy key.
     }
-  } catch {
-    // Fall through to fallback.
   }
 
   return stripPendingCellsInProject(cloneFallback(fallback));
 }
 
 /**
- * Persists a StudioProject under `strudel_studio_project_v3`, ignoring storage errors.
+ * Persists a StudioProject under `tinydaw_project_v3`, ignoring storage errors.
  */
 export function saveStoredProject(
   project: StudioProject,

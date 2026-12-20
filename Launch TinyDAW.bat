@@ -20,13 +20,13 @@ if not defined BROWSER if exist "%LocalAppData%\Google\Chrome\Application\chrome
 rem If Vite is already listening on 5173, just open the window immediately
 netstat -ano | findstr ":5173 " | findstr "LISTENING" >nul 2>&1
 if not errorlevel 1 (
-    echo STRUDEL STUDIO is already running at %APP_URL%
+    echo TinyDAW is already running at %APP_URL%
     call :OpenAppWindow
     exit /b 0
 )
 
 if not exist "node_modules\vite\bin\vite.js" (
-    echo Installing dependencies for STRUDEL STUDIO...
+    echo Installing dependencies for TinyDAW...
     call npm install
     if errorlevel 1 (
         echo.
@@ -36,7 +36,7 @@ if not exist "node_modules\vite\bin\vite.js" (
     )
 )
 
-echo Launching STRUDEL STUDIO on %APP_URL% ...
+echo Launching TinyDAW on %APP_URL% ...
 if defined BROWSER (
     start "" cmd /c "ping -n 3 127.0.0.1 >nul && start "" "%BROWSER%" --app=%APP_URL% --no-first-run"
 ) else (
@@ -46,7 +46,7 @@ if defined BROWSER (
 "%NODE_EXE%" "%~dp0node_modules\vite\bin\vite.js" --port 5173 --strictPort
 if errorlevel 1 (
     echo.
-    echo STRUDEL STUDIO exited with an error. Press any key to close.
+    echo TinyDAW exited with an error. Press any key to close.
     pause >nul
     exit /b 1
 )

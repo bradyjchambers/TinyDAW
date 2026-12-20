@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../strudelRuntime', () => ({
+  isBuiltInSynthSound: (sound: string) =>
+    ['sine', 'triangle', 'sawtooth', 'square', 'supersaw', 'pink', 'white', 'brown', 'crackle'].includes(
+      sound.trim().toLowerCase(),
+    ),
   strudelRuntime: {
     audition: vi.fn().mockResolvedValue(undefined),
+    startLiveVoice: vi.fn().mockResolvedValue(undefined),
+    releaseLiveVoice: vi.fn(),
+    releaseAllLiveVoices: vi.fn(),
   },
 }));
 
@@ -100,6 +107,25 @@ describe('auditionHelper', () => {
       fmh: 3,
     });
     expect(payload.bank).toBeUndefined();
+  });
+
+  it('never leaks default drum bank onto synth frames (fixes silent synth liveplay)', () => {
+    const bassFrame = buildStarterFrame('bass', 0);
+    // Simulate factory/preset frame where source.bank is undefined and params.bank is RolandTR909
+    bassFrame.source = { sound: 'sawtooth' };
+    bassFrame.params = { ...bassFrame.params, sound: 'sawtooth', bank: 'RolandTR909' };
+
+    const payload = buildAuditionParams(bassFrame, { note: 'c2', velocity: 0.8 });
+    expect(payload.s).toBe('sawtooth');
+    expect(payload.note).toBe('c2');
+    expect(payload.bank).toBeUndefined();
+
+    const pianoFrame = buildStarterFrame('chords', 0);
+    pianoFrame.source = { sound: 'piano' };
+    pianoFrame.params = { ...pianoFrame.params, sound: 'piano', bank: 'RolandTR909' };
+    const pianoPayload = buildAuditionParams(pianoFrame, { note: 'c3', velocity: 0.8 });
+    expect(pianoPayload.s).toBe('piano');
+    expect(pianoPayload.bank).toBeUndefined();
   });
 
   it('applies lane sound, bank, gain, and tune overrides', () => {
