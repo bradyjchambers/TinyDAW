@@ -27,6 +27,7 @@ import type { ToastInput } from '../hooks/useToasts';
 import type { MidiConnectionState } from '../input/midiInput';
 import type { GridResolution, LoopBars, StudioProject } from '../types/studio';
 import { lerpCssColor } from '../utils/colorInterp';
+import { BrandLogo } from './ui/BrandLogo';
 
 interface TopTransportBarProps {
   project: StudioProject;
@@ -308,8 +309,9 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             <PanelLeft size={15} />
           </button>
           <div className="brand-mark" title={statusBadge.title}>
-            <span className={`brand-dot ${statusBadge.cls}`} aria-hidden="true" />
+            <BrandLogo size={24} />
             <span className="brand-name">TinyDAW</span>
+            <span className={`brand-dot ${statusBadge.cls}`} aria-hidden="true" />
           </div>
           <select
             className="studio-select project-select"

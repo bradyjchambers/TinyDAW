@@ -374,20 +374,28 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding-right: 2px;
+  padding-right: 4px;
+}
+
+.brand-logo-svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 .brand-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: var(--radius-pill);
   background: var(--primary);
+  flex-shrink: 0;
 }
 
 .brand-name {
-  font-weight: 800;
-  font-size: 12px;
-  letter-spacing: 0.1em;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  line-height: 1;
   color: var(--text);
 }
 
@@ -2839,10 +2847,18 @@ dialog.studio-dialog::backdrop {
   padding-bottom: 10px;
 }
 
+.dialog-brand-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .dialog-head h2 {
   margin: 0;
-  font-size: 18px;
-  letter-spacing: 0.04em;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 
@@ -3020,9 +3036,10 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 

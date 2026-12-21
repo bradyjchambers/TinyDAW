@@ -5,7 +5,6 @@ import {
   Check,
   Copy,
   Download,
-  Palette,
   Play,
   RotateCcw,
   Upload,
@@ -25,6 +24,7 @@ import {
 } from '../theme/palette';
 import { deriveThemeTokens, evaluateThemeContrast } from '../theme/tokens';
 import type { ModConfig } from '../types/studio';
+import { BrandLogo } from './ui/BrandLogo';
 import { RotaryKnob } from './ui/RotaryKnob';
 
 interface StyleLabProps {
@@ -93,9 +93,9 @@ const DERIVED_TOKEN_ROWS: ReadonlyArray<{ token: string; label: string; cssVar: 
   { token: '--text-dim', label: 'Secondary text', cssVar: 'var(--text-dim)' },
   { token: '--text-muted', label: 'Muted text', cssVar: 'var(--text-muted)' },
   { token: '--ink', label: 'Dark ink on bright fill', cssVar: 'var(--ink)' },
-  { token: '--accent', label: 'Primary accent (Coral)', cssVar: 'var(--accent)' },
-  { token: '--accent-secondary', label: 'Secondary accent (Teal)', cssVar: 'var(--accent-secondary)' },
-  { token: '--select', label: 'Selection / playhead (Butter)', cssVar: 'var(--select)' },
+  { token: '--accent', label: 'Primary accent (Bistro Ember)', cssVar: 'var(--accent)' },
+  { token: '--accent-secondary', label: 'Secondary accent (Espresso Crema)', cssVar: 'var(--accent-secondary)' },
+  { token: '--select', label: 'Selection / playhead (Golden Crêpe)', cssVar: 'var(--select)' },
   { token: '--soft', label: 'Soft tint fill', cssVar: 'var(--soft)' },
 ];
 
@@ -238,11 +238,11 @@ export const StyleLab: React.FC<StyleLabProps> = ({
           </button>
           <div className="style-lab-title-wrap">
             <h1 className="style-lab-title">
-              <Palette size={18} />
-              <span>STYLE LAB</span>
+              <BrandLogo size={28} />
+              <span>TinyDAW Style Lab</span>
             </h1>
             <p className="style-lab-subtitle">
-              Live 5-colour token editor — changes update the real studio theme immediately
+              Live 5-colour token editor — changes update the real TinyDAW theme immediately
             </p>
           </div>
         </div>

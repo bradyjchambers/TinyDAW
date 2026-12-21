@@ -1,6 +1,6 @@
-# Strudel Studio — Phase P6 User Gate Checklist
+# TinyDAW — Phase P6 User Gate Checklist
 
-Welcome to **Phase P6** of the Strudel Studio overhaul! This phase completes the three specialized engine-backed roles—**Arp**, **Sampler / Breaks**, and **Texture / FX**—with dedicated controls across the Sound Designer, Scene headers, Step Editor pads, Perform Mode, and Trial mode.
+Welcome to **Phase P6** of the TinyDAW overhaul! This phase completes the three specialized engine-backed roles—**Arp**, **Sampler / Breaks**, and **Texture / FX**—with dedicated controls across the Sound Designer, Scene headers, Step Editor pads, Perform Mode, and Trial mode.
 
 Below is your plain-English click-through guide to verify everything works and sounds right.
 

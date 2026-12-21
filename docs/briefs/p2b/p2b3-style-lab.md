@@ -2,7 +2,7 @@
 
 ## Spec Excerpt (OVERHAUL.md §7B.6, D19, §9 P2b)
 - **Style Lab (§7B.6):** A dev-and-user page at `?lab` (also Help → Style Lab) showing:
-  1. **Palette editor:** 5 colour pickers (`primary` Coral, `secondary` Butter, `tertiary` Sage, `quaternary` Teal, `quinary` Paper) + hex inputs — **live preview on the real CSS tokens** (`applyThemeTokensToRoot`) and persisted in `strudel_studio_prefs_v1`.
+  1. **Palette editor:** 5 colour pickers (`primary` Coral, `secondary` Butter, `tertiary` Sage, `quaternary` Teal, `quinary` Paper) + hex inputs — **live preview on the real CSS tokens** (`applyThemeTokensToRoot`) and persisted in `tinydaw_prefs_v1`.
   2. **Derived-token table:** Shows all semantic & derived tokens (`--bg`, `--surface`, `--raised`, `--border`, `--text`, `--text-dim`, `--text-muted`, `--ink`, etc.) with swatches & values.
   3. **Contrast checker:** Powered by `evaluateThemeContrast(palette)`, flagging any text pair `< 4.5 : 1` and UI pair `< 3.0 : 1` with ✓ PASS / ⚠ FAIL badges.
   4. **Component gallery:** Every button (Primary Coral/ink, Secondary Teal outline, Ghost, Danger Coral outline + ⚠), status badge (`✓ ENGINE READY`, `⚠ EVAL ERR`), `RotaryKnob` (normal + LFO-active Butter dot), step chips (active, inactive, selected Butter ring, playhead), Explorer row, and highlighted Strudel code block.

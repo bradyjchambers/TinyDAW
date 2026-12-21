@@ -1,8 +1,12 @@
+<p align="center">
+  <img src="docs/brand/tinydaw-logo.jpg" alt="TinyDAW" width="240" />
+</p>
+
 # TinyDAW
 
 **TinyDAW** is an open-source, pick-up-and-play browser DAW powered by [`@strudel/web`](https://codeberg.org/uzu/strudel). Build multi-bar loops, play live synths and drum kits over Web MIDI, tweak studio-quality macros and synth parameters, and inspect the live Strudel code one click away.
 
-![TinyDAW workspace](docs/screenshots/p7/p7-1366.png)
+![TinyDAW brand lockup & header sheet](docs/brand/tinydaw-brand-sheet.jpg)
 
 ## Quick Start
 
@@ -49,8 +53,8 @@
 - `src/engine/compiler.ts`: Pure `compileProject(project)` → Strudel code function (single source of truth for audio).
 - `src/engine/strudelRuntime.ts`: `@strudel/web` audio initialization, master headroom trim + limiter, analyser tap, `.webm` `REC` capture, and 50 ms throttled live evaluation.
 - `src/state/projectReducer.ts` & `src/state/historyReducer.ts`: Immutable reducer + 100-step undo/redo history with gesture coalescing.
-- `src/storage/projectSchema.ts`: Versioned `v3` persistence (`localStorage['tinydaw_project_v3']`) with automatic migration from legacy `strudel_studio_project_v3` / `_v2`.
-- `src/theme/palette.ts` & `src/theme/tokens.ts`: Token-driven dark theme (verified by automated contrast and no-hardcoded-color tests).
+- `src/storage/projectSchema.ts`: Versioned `v3` persistence (`localStorage['tinydaw_project_v3']`) with automatic migration from legacy `tinydaw_project_v2`.
+- `src/theme/palette.ts` & `src/theme/tokens.ts`: Token-driven coffeehouse dark theme (`Bistro Ember`, `Golden Crêpe`, `Velvet Smoke`, `Espresso Crema`, `Oat Foam`), verified by 33/33 automated WCAG contrast and no-hardcoded-color tests.
 
 ## Contributing
 
@@ -62,4 +66,4 @@ Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before
 - **Audio & Pattern Engine:** Powered by [Strudel (`@strudel/web`)](https://codeberg.org/uzu/strudel) (`AGPL-3.0-or-later`) by Felix Roos, Alex McLean, and contributors.
 - **Runtime Sample Manifests:** Loaded at runtime from [`felixroos/dough-samples`](https://github.com/felixroos/dough-samples) (no audio samples are redistributed in this repository).
 - **UI Libraries:** Built with React (`MIT`) and Lucide icons (`ISC`).
-- **Disclaimer:** Strudel Studio is an independent open-source interface for Strudel and is not affiliated with or endorsed by any commercial DAW vendor.
+- **Disclaimer:** TinyDAW is an independent open-source interface for Strudel and is not affiliated with or endorsed by any commercial DAW vendor.

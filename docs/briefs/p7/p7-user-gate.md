@@ -1,4 +1,4 @@
-# Strudel Studio — Phase P7 User Gate Checklist
+# TinyDAW — Phase P7 User Gate Checklist
 
 Welcome to **Phase P7 — Hardening & Open-Source Readiness**! This final overhaul phase polishes keyboard accessibility, audio/runtime error notifications, empty states, the in-app Producer Guide, and open-source documentation.
 

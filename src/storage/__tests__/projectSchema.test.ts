@@ -434,7 +434,7 @@ describe('projectSchema', () => {
     expect(totalSnapshots).toBe(37);
   });
 
-  it('auto-migrates strudel_studio_project_v2 to _v3 on loadStoredProject while keeping _v2 intact', () => {
+  it('auto-migrates tinydaw_project_v2 to _v3 on loadStoredProject while keeping _v2 intact', () => {
     const v2 = makeMinimalV2Project();
     const v2Serialized = JSON.stringify(v2);
     const storage = createMemoryStorage({

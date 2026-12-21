@@ -1,7 +1,6 @@
 import { sanitizePalette, type StudioPalette } from '../theme/palette';
 
 export const PREFS_STORAGE_KEY = 'tinydaw_prefs_v1';
-export const LEGACY_PREFS_STORAGE_KEY_V1 = 'strudel_studio_prefs_v1';
 
 export type RecordMode = 'fillRests' | 'overdub' | 'replace';
 export type DockTab = 'sound' | 'play' | 'steps';
@@ -259,23 +258,8 @@ export function loadPrefs(storage?: PrefsStorage): StudioPrefs {
 
   try {
     const raw = target.getItem(PREFS_STORAGE_KEY);
-    if (raw) {
-      return sanitizePrefs(JSON.parse(raw) as unknown);
-    }
-  } catch {
-    // Fall through to legacy key check.
-  }
-
-  try {
-    const legacyRaw = target.getItem(LEGACY_PREFS_STORAGE_KEY_V1);
-    if (!legacyRaw) return cloneDefaultPrefs();
-    const sanitized = sanitizePrefs(JSON.parse(legacyRaw) as unknown);
-    try {
-      target.setItem(PREFS_STORAGE_KEY, JSON.stringify(sanitized));
-    } catch {
-      // Ignore quota errors while still returning migrated prefs.
-    }
-    return sanitized;
+    if (!raw) return cloneDefaultPrefs();
+    return sanitizePrefs(JSON.parse(raw) as unknown);
   } catch {
     return cloneDefaultPrefs();
   }

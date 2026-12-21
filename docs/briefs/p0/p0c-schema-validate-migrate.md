@@ -1,9 +1,9 @@
 # Brief P0c: Schema Version, Validation & Migration Pipeline
 
 ## Spec Excerpt (OVERHAUL.md §4 G3, §8, §9c)
-- **G3:** Currently `localStorage['strudel_studio_project_v2']` is parsed with `JSON.parse` and no validation or version field.
+- **G3:** Currently `localStorage['tinydaw_project_v2']` is parsed with `JSON.parse` and no validation or version field.
 - **P0c:** Add `schemaVersion` + validate + migrate pipeline (v2→v2 baseline).
-- **§8:** Persisted key stays `strudel_studio_project_v2` in P0 (`_v3` migration happens in P1).
+- **§8:** Persisted key stays `tinydaw_project_v2` in P0 (`_v3` migration happens in P1).
 
 ## Files to Touch
 - Edit `src/types/studio.ts` (add optional `schemaVersion?: number;` to `StudioProject`)
@@ -19,7 +19,7 @@
 
 2. In `src/storage/projectSchema.ts`:
    - `export const CURRENT_SCHEMA_VERSION = 2;`
-   - `export const PROJECT_STORAGE_KEY = 'strudel_studio_project_v2';`
+   - `export const PROJECT_STORAGE_KEY = 'tinydaw_project_v2';`
    - `export type ValidationResult = { ok: true; project: StudioProject } | { ok: false; error: string };`
    - `export type MigrationResult = { ok: true; project: StudioProject; migratedFrom: number } | { ok: false; error: string };`
    - `validateProject(input: unknown): ValidationResult`:

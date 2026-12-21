@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { Palette, X } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 
 interface HelpModalProps {
   open: boolean;
@@ -33,7 +34,10 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, onOpenStyle
     >
       <div className="dialog-card">
         <div className="dialog-head">
-          <h2 id={headingId}>TinyDAW — Quick Start &amp; Shortcuts</h2>
+          <div className="dialog-brand-title">
+            <BrandLogo size={28} />
+            <h2 id={headingId}>TinyDAW — Quick Start &amp; Shortcuts</h2>
+          </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close guide">
             <X size={16} aria-hidden="true" />
           </button>

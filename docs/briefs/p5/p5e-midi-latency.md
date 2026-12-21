@@ -1,7 +1,7 @@
 # Brief: Task P5e — Web MIDI & Latency Calibration Settings Dialog (D10, §7.8)
 
 ## Goal
-Implement Web MIDI input (`src/input/midiInput.ts`) and the Top Bar `⚙` **Settings Dialog** (`src/components/SettingsDialog.tsx`) with 8-click tap-test Latency Calibration, manual latency slider (`-200..+400 ms`), MIDI device connection/hot-plug, and persisted input preferences (`strudel_studio_prefs_v1`).
+Implement Web MIDI input (`src/input/midiInput.ts`) and the Top Bar `⚙` **Settings Dialog** (`src/components/SettingsDialog.tsx`) with 8-click tap-test Latency Calibration, manual latency slider (`-200..+400 ms`), MIDI device connection/hot-plug, and persisted input preferences (`tinydaw_prefs_v1`).
 
 ## Relevant Spec Excerpts (OVERHAUL.md §7.8, D10)
 - **Web MIDI (`src/input/midiInput.ts`):**

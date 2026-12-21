@@ -227,7 +227,7 @@ function toDeviceInfo(input: MIDIInput): MidiInputDeviceInfo {
 
 /**
  * Manages Web MIDI access, device enumeration, `onstatechange` hot-plug auto-reconnect,
- * and `strudel_studio_prefs_v1` persistence for the preferred `midiDeviceId`.
+ * and `tinydaw_prefs_v1` persistence for the preferred `midiDeviceId`.
  */
 export class MidiInputManager {
   private readonly customRequestAccess?: (options?: MIDIOptions) => Promise<MIDIAccess>;

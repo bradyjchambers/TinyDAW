@@ -1,6 +1,6 @@
 # Phase P1 User Gate: Model, Vocabulary & Compiler Sign-Off
 
-Welcome to the **Phase P1 User Gate**! We have completed a major foundational upgrade to Strudel Studio's engine, vocabulary, and song data model. Below is a quick guide on what you can now do, followed by a simple checklist to verify everything sounds and feels right.
+Welcome to the **Phase P1 User Gate**! We have completed a major foundational upgrade to TinyDAW's engine, vocabulary, and song data model. Below is a quick guide on what you can now do, followed by a simple checklist to verify everything sounds and feels right.
 
 ---
 

@@ -54,11 +54,11 @@ describe('theme palette math & serialization', () => {
     expect(PALETTE_KEYS).toEqual(['primary', 'secondary', 'tertiary', 'quaternary', 'quinary']);
     expect(PALETTE_META.map((m) => m.key)).toEqual(PALETTE_KEYS);
     expect(DEFAULT_PALETTE).toEqual({
-      primary: '#ed6a5a',
-      secondary: '#f4f1bb',
-      tertiary: '#9bc1bc',
-      quaternary: '#5ca4a9',
-      quinary: '#e6ebe0',
+      primary: '#e86854',
+      secondary: '#f5dc93',
+      tertiary: '#a2bab4',
+      quaternary: '#cc975c',
+      quinary: '#f2eadc',
     });
   });
 

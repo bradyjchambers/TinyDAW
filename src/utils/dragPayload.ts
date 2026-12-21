@@ -1,7 +1,7 @@
 import type React from 'react';
 import type { Role } from '../types/studio';
 
-export const STUDIO_DRAG_MIME = 'application/x-strudel-studio-item';
+export const STUDIO_DRAG_MIME = 'application/x-tinydaw-item';
 
 export type StudioDragPayload =
   | {

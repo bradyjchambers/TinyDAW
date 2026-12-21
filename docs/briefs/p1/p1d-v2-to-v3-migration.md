@@ -10,8 +10,8 @@
   - `custom` → `Custom` (`'custom'`, `pitchInput: 'none'`, `key: { mode: 'free' }`)
   - **Keyword override (§6.3):** If a v2 frame name/sound strongly implies another role (e.g. name has `bass`/`303`/`sub` or sound `bass*`, `moog`, `jvbass`, `jungbass` ⇒ `'bass'`; chord frame name has `pad` (and not `chord pad`) ⇒ `'pad'`; chord frame name has `arp` ⇒ `'arp'`), assign that role while **preserving the exact `pitchInput` and `key.mode` of the v2 source** so compilation stays lossless!
 - **Persistence (§8):**
-  - Primary key: `strudel_studio_project_v3`.
-  - Migrate from `strudel_studio_project_v2`, **keep `_v2` as backup, never delete it**.
+  - Primary key: `tinydaw_project_v3`.
+  - Migrate from `tinydaw_project_v2`, **keep `_v2` as backup, never delete it**.
 
 ## Files to Touch
 - Create `src/storage/projectSchemaV3.ts`
@@ -25,8 +25,8 @@
 Read `src/types/studio.ts`, `src/engine/frameHelpers.ts`, `src/storage/projectSchema.ts`, and `src/data/soundCatalog.ts`.
 Export:
 - `export const CURRENT_SCHEMA_VERSION_V3 = 3;`
-- `export const PROJECT_STORAGE_KEY_V3 = 'strudel_studio_project_v3';`
-- `export const LEGACY_PROJECT_STORAGE_KEY_V2 = 'strudel_studio_project_v2';`
+- `export const PROJECT_STORAGE_KEY_V3 = 'tinydaw_project_v3';`
+- `export const LEGACY_PROJECT_STORAGE_KEY_V2 = 'tinydaw_project_v2';`
 - `export type ValidationResultV3 = { ok: true; project: V3StudioProject } | { ok: false; error: string };`
 - `export type MigrationResultV3 = { ok: true; project: V3StudioProject; migratedFrom: number } | { ok: false; error: string };`
 - `export function mapV2RoleToV3(v2Role: Role, name: string, sound: string): { role: V3Role; pitchInput: PitchInputMode; key: FrameKeyConfig }`
@@ -56,8 +56,8 @@ Export:
     - Converts project, all frames, and all snapshots to v3, validates via `validateProjectV3`, and returns `{ ok: true, project, migratedFrom: rawVersion }`.
 - Storage helpers (accepting optional `storage?: ProjectStorage`):
   - `loadStoredProjectV3(fallback: V3StudioProject, storage?): V3StudioProject`:
-    1. Try reading `PROJECT_STORAGE_KEY_V3` (`strudel_studio_project_v3`); if valid v3, return it.
-    2. Else try reading `LEGACY_PROJECT_STORAGE_KEY_V2` (`strudel_studio_project_v2`); if present and `migrateProjectToV3` succeeds, write the migrated v3 project to `PROJECT_STORAGE_KEY_V3` (and **NEVER remove or overwrite `LEGACY_PROJECT_STORAGE_KEY_V2`**!) and return it.
+    1. Try reading `PROJECT_STORAGE_KEY_V3` (`tinydaw_project_v3`); if valid v3, return it.
+    2. Else try reading `LEGACY_PROJECT_STORAGE_KEY_V2` (`tinydaw_project_v2`); if present and `migrateProjectToV3` succeeds, write the migrated v3 project to `PROJECT_STORAGE_KEY_V3` (and **NEVER remove or overwrite `LEGACY_PROJECT_STORAGE_KEY_V2`**!) and return it.
     3. Else return deep clone of `fallback` stamped with `schemaVersion: 3`.
   - `saveStoredProjectV3(project: V3StudioProject, storage?): void`
   - `parseImportedProjectV3(rawJson: string): MigrationResultV3` (parses JSON and calls `migrateProjectToV3` — handles v2 and v3 exports seamlessly).
@@ -66,6 +66,6 @@ Export:
 - Multi-hit drum track splits into aligned lanes of equal length preserving `variant`, `subdiv`, `probability`, and `active: false` steps.
 - Role mapping rules: `303 Acid Bass` (`scale`) → `role: 'bass', pitchInput: 'degrees', key: { mode: 'follow' }`; `note` track → `key: { mode: 'free' }`; `Liquid Pad Chords` → `role: 'pad'`; `Dub Chord Stab` → `role: 'chords'`; `custom` → `role: 'custom'`.
 - All 6 factory projects + 8 snapshots from `createFactoryProjects()` migrate cleanly to v3 with `migratedFrom: 2` and `schemaVersion: 3`.
-- Storage migration: `strudel_studio_project_v2` in storage auto-migrates to `strudel_studio_project_v3` on `loadStoredProjectV3` while `strudel_studio_project_v2` remains intact and untouched!
+- Storage migration: `tinydaw_project_v2` in storage auto-migrates to `tinydaw_project_v3` on `loadStoredProjectV3` while `tinydaw_project_v2` remains intact and untouched!
 - `parseImportedProjectV3` imports both legacy `{ tracks, scenes }` v2 JSON and v3 JSON, and rejects `schemaVersion: 99` or corrupt JSON.
 Run `npm test` and `npm run build`, both must exit 0.

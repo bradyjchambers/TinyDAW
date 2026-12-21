@@ -43,42 +43,42 @@ export const PALETTE_KEYS: readonly PaletteKey[] = Object.freeze([
 ]);
 
 export const DEFAULT_PALETTE: Readonly<StudioPalette> = Object.freeze({
-  primary: '#ed6a5a',
-  secondary: '#f4f1bb',
-  tertiary: '#9bc1bc',
-  quaternary: '#5ca4a9',
-  quinary: '#e6ebe0',
+  primary: '#e86854',
+  secondary: '#f5dc93',
+  tertiary: '#a2bab4',
+  quaternary: '#cc975c',
+  quinary: '#f2eadc',
 });
 
 export const PALETTE_META: readonly PaletteKeyMeta[] = Object.freeze([
   {
     key: 'primary',
     label: 'Primary',
-    name: 'Coral',
+    name: 'Bistro Ember',
     description: 'Play CTA, active tab underline, focus accent, record/error, drums family',
   },
   {
     key: 'secondary',
     label: 'Secondary',
-    name: 'Butter',
+    name: 'Golden Crêpe',
     description: 'Selection ring, playhead, LFO-active dot, drag target, peak hold',
   },
   {
     key: 'tertiary',
     label: 'Tertiary',
-    name: 'Sage',
+    name: 'Velvet Smoke',
     description: 'Secondary text, hush outline, soft hover tints, harmony & space family',
   },
   {
     key: 'quaternary',
     label: 'Quaternary',
-    name: 'Teal',
-    description: 'Neutral surface hue seed, secondary actions, knob arcs, ready status, bass/lead family',
+    name: 'Espresso Crema',
+    description: 'Espresso surface hue seed, secondary actions, knob arcs, ready status, bass/lead family',
   },
   {
     key: 'quinary',
     label: 'Quinary',
-    name: 'Paper',
+    name: 'Oat Foam',
     description: 'Primary text on dark surfaces, custom role tint, high-contrast foregrounds',
   },
 ]);

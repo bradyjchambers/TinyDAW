@@ -1,7 +1,7 @@
 # P3a — Role Catalog, Presets, Starters, Macros & Migration Map
 
 ## Scope
-Implement Phase P3a backend/data/engine/state deliverables for Strudel Studio (without modifying `src/components/*`, `src/App.tsx`, or `src/styles/studio.css`, which belong to P3b/P3c).
+Implement Phase P3a backend/data/engine/state deliverables for TinyDAW (without modifying `src/components/*`, `src/App.tsx`, or `src/styles/studio.css`, which belong to P3b/P3c).
 
 ## Files
 1. `src/engine/musicTheory.ts` — Add `buildDiatonicChordSymbol` and `getDiatonicChordNotes`.

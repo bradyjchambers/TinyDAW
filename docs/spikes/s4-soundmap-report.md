@@ -20,4 +20,4 @@
 
 ### B. Other Uzulangs & Tidal Cycles Feasibility
 - **Tidal Cycles (Haskell + SuperDirt OSC):** Cannot run natively inside a browser sandbox without either a local WebSocket-to-OSC desktop bridge (`strudel` <-> SuperDirt) or server-side execution.
-- **Browser-Native Uzulang Support:** Strudel Studio already uses Strudel's JavaScript pattern engine and Tidal's mini-notation. Because `@strudel/transpiler` supports `tidal\`...\`` and custom language registration (`registerLanguage`), a future feature can support **importing/transpiling Tidal-style patterns** into Strudel JS, alongside the **`strudel.cc/#...` URL hash importer** from Note #2.
+- **Browser-Native Uzulang Support:** TinyDAW already uses Strudel's JavaScript pattern engine and Tidal's mini-notation. Because `@strudel/transpiler` supports `tidal\`...\`` and custom language registration (`registerLanguage`), a future feature can support **importing/transpiling Tidal-style patterns** into Strudel JS, alongside the **`strudel.cc/#...` URL hash importer** from Note #2.

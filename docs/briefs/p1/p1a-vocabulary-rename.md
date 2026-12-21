@@ -41,7 +41,7 @@
 ### 4. Storage Backward-Compatibility (`src/storage/projectSchema.ts`)
 - Update validated output to use `frames`, `snapshots`, `activeSnapshotId` (and `snapshot.frames`).
 - Update `DEFAULT_TRACK_COLOR` → `DEFAULT_FRAME_COLOR` (`'var(--frame-color-0)'` or `'#22d3ee'` — keeping `'var(--frame-color-0)'` or `'#22d3ee'` is fine; using `FRAME_COLORS[0]` or `'var(--frame-color-0)'` is cleaner).
-- **CRITICAL backward-compatibility:** In `validateProject` / `migrateProject`, accept BOTH new `{ frames, snapshots, activeSnapshotId }` AND legacy v2 `{ tracks, scenes, activeSceneId }` (plus `scene.tracks` as fallback for `snapshot.frames`), normalizing them into `{ frames, snapshots, activeSnapshotId }`! That way existing `localStorage['strudel_studio_project_v2']` saves and exported JSON files still load cleanly.
+- **CRITICAL backward-compatibility:** In `validateProject` / `migrateProject`, accept BOTH new `{ frames, snapshots, activeSnapshotId }` AND legacy v2 `{ tracks, scenes, activeSceneId }` (plus `scene.tracks` as fallback for `snapshot.frames`), normalizing them into `{ frames, snapshots, activeSnapshotId }`! That way existing `localStorage['tinydaw_project_v2']` saves and exported JSON files still load cleanly.
 
 ### 5. Components & UI Copy
 - Create `src/components/SceneRack.tsx` (replacing `TrackRack.tsx`; export `SceneRack`) and `src/components/FrameRow.tsx` (replacing `TrackRow.tsx`; export `FrameRow`). **Delete** `src/components/TrackRack.tsx` and `src/components/TrackRow.tsx`.

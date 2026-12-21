@@ -1,6 +1,6 @@
-# Strudel Studio — Phase P5 User Gate Checklist
+# TinyDAW — Phase P5 User Gate Checklist
 
-Welcome to **Phase P5** of the Strudel Studio overhaul! This phase brings live performance, hardware MIDI connectivity, smart recording with undo, intelligent rest-filling, audition trials, and latency calibration.
+Welcome to **Phase P5** of the TinyDAW overhaul! This phase brings live performance, hardware MIDI connectivity, smart recording with undo, intelligent rest-filling, audition trials, and latency calibration.
 
 Below is your easy click-through guide to verify everything works smoothly. No coding or technical terms needed—just follow what to click, what to play, and what you should hear.
 
@@ -36,4 +36,4 @@ Below is your easy click-through guide to verify everything works smoothly. No c
 * **What to hear:** Toggle the **Click** button on/off in the top bar to hear a clear beat-1-accented metronome guiding your rhythm while recording or playing live.
 
 ---
-*Enjoy making music with Strudel Studio!*
+*Enjoy making music with TinyDAW!*

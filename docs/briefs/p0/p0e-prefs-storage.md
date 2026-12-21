@@ -1,7 +1,7 @@
 # Brief P0e: Persisted App Preferences Storage Module
 
 ## Spec Excerpt (OVERHAUL.md §8, §9f)
-- Persisted key: `strudel_studio_prefs_v1` (panel layout, favourites, input prefs, latencyMs, midi device id).
+- Persisted key: `tinydaw_prefs_v1` (panel layout, favourites, input prefs, latencyMs, midi device id).
 - Not undoable: transport state, panel layout, Explorer search, Perform Mode on/off.
 - P0 must preserve the exact current look (panels start open: `browserOpen: true, codeOpen: true, rackOpen: true`).
 
@@ -12,7 +12,7 @@
 **Do NOT modify any other files.**
 
 ## Design & Requirements
-1. Export `export const PREFS_STORAGE_KEY = 'strudel_studio_prefs_v1';`.
+1. Export `export const PREFS_STORAGE_KEY = 'tinydaw_prefs_v1';`.
 2. Export types:
    ```ts
    export type RecordMode = 'fillRests' | 'overdub' | 'replace';

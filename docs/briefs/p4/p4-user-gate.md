@@ -7,10 +7,10 @@
 
 ## 1. Phase P4 Click-Through Checklist
 
-Follow this click-through script to verify all Phase P4 features in Strudel Studio:
+Follow this click-through script to verify all Phase P4 features in TinyDAW:
 
 1. **Live library loading on startup**
-   - Open Strudel Studio and look at the left Explorer panel.
+   - Open TinyDAW and look at the left Explorer panel.
    - Confirm it loads 71 drum kits, drum hits, synths, and live samples from the sound manifests.
    - *(If your computer is offline, confirm the offline banner appears cleanly without locking up the app).*
 

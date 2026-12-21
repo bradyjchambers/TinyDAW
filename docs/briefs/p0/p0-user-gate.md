@@ -1,6 +1,6 @@
 # Phase P0 User Gate: Foundations Sign-Off
 
-Welcome to Phase P0 completion of the Strudel Studio Overhaul! This checklist lets you verify that all foundational updates are fully in place and working smoothly before we merge `overhaul/p0-foundations` into `main` and proceed to Phase P1.
+Welcome to Phase P0 completion of the TinyDAW Overhaul! This checklist lets you verify that all foundational updates are fully in place and working smoothly before we merge `overhaul/p0-foundations` into `main` and proceed to Phase P1.
 
 ---
 

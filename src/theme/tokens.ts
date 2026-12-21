@@ -37,6 +37,7 @@ const TOKEN_SCALE_AND_TYPE: Readonly<Record<string, string>> = Object.freeze({
   '--motion-fast': '120ms',
   '--motion-base': '200ms',
   '--ease-out': 'cubic-bezier(0.16, 1, 0.3, 1)',
+  '--font-display': "'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif",
   '--font-sans': "system-ui, -apple-system, 'Segoe UI', sans-serif",
   '--font-mono': "ui-monospace, 'Cascadia Code', 'Fira Code', Consolas, monospace",
 });
@@ -337,7 +338,18 @@ export function deriveThemeTokens(
     '--knob-pointer': p.quinary,
     '--knob-pointer-mod': p.secondary,
 
-    // Frame palette (3 families, Butter reserved for selection/playhead)
+    // Brand mark tokens (plain café plate, folded crêpe, leaned cigarette & smoke)
+    '--brand-plate': p.quinary,
+    '--brand-plate-shade': mixHex(p.quinary, p.quaternary, 0.24),
+    '--brand-plate-edge': mixHex(p.quinary, p.quaternary, 0.4),
+    '--brand-crepe': p.secondary,
+    '--brand-crepe-toast': p.quaternary,
+    '--brand-cig-paper': mixHex(p.quinary, '#ffffff', 0.45),
+    '--brand-cig-filter': p.quaternary,
+    '--brand-ember': p.primary,
+    '--brand-smoke': p.tertiary,
+
+    // Frame palette (3 families, Golden Crêpe reserved for selection/playhead)
     '--frame-color-0': roles.drums,
     '--frame-color-1': roles.lead,
     '--frame-color-2': roles.chords,

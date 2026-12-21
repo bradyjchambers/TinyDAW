@@ -5,7 +5,7 @@
   - **Explorer** (left, collapsible): default width `280 px` (resizable `220–420 px`).
   - **Centre column** stacked vertically: **Scene → Step Editor (collapsible) → Sound Designer (bottom, full centre width, default height `260 px`, resizable `160–420 px`, collapsible to a `36 px` bar)**.
   - **Code** (right, collapsible): default width `360 px` (resizable `280–560 px`).
-- **First-load defaults (§7.1):** Explorer open (`true`), Sound Designer open (`true`), Step Editor open (`true`), **Code closed (`false`)**. Collapse state + widths/heights persist in `strudel_studio_prefs_v1`.
+- **First-load defaults (§7.1):** Explorer open (`true`), Sound Designer open (`true`), Step Editor open (`true`), **Code closed (`false`)**. Collapse state + widths/heights persist in `tinydaw_prefs_v1`.
 - **< 1280 px width (§7.1):** Explorer and Code become overlay drawers, open **one at a time** (opening one closes the other; backdrop click closes).
 - **Top Bar (§7.1, §9 P2):** Add **Undo / Redo** buttons (`canUndo`, `canRedo`, `onUndo`, `onRedo`) alongside existing Loop/Grid selectors.
 - **Per-frame playhead for multi-bar loops (G12):** Each frame computes its own playhead step & bar index accounting for `loopBars`, `muted`, `solo`, `fast`, `slow`, `rev`, `palindrome`, and `earlyLate`.

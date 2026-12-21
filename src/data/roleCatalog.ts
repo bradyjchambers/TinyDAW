@@ -90,7 +90,7 @@ function defineRoleMeta(
   };
 }
 
-/** Single source of truth for all 10 Strudel Studio frame roles. */
+/** Single source of truth for all 10 TinyDAW frame roles. */
 export const ROLE_CATALOG: readonly RoleMeta[] = [
   defineRoleMeta('drums', 'Drums', 'DRUMS', 'Kick, snare, hats — the backbone', 'rhythm', 'drum', 3),
   defineRoleMeta('percussion', 'Percussion', 'PERC', 'Rimshots, toms, cowbells, rhythmic color', 'rhythm', 'sparkles', 3),
