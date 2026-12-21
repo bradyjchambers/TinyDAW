@@ -239,6 +239,7 @@ describe('strudelRuntime liveplay & AudioContext lifecycle', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     (globalThis as { AudioContext: unknown }).AudioContext = originalAudioContext;
     globalThis.fetch = originalFetch as typeof fetch;
     if (typeof navigator !== 'undefined') {
@@ -390,12 +391,9 @@ describe('strudelRuntime liveplay & AudioContext lifecycle', () => {
   it('emits audioLocked and drops hits cleanly when suspended without user activation', async () => {
     mockInitialState = 'suspended';
     mockResumeImpl = () => new Promise<void>(() => {});
-    if (typeof navigator !== 'undefined') {
-      Object.defineProperty(navigator, 'userActivation', {
-        configurable: true,
-        value: { isActive: false, hasBeenActive: false },
-      });
-    }
+    vi.stubGlobal('navigator', {
+      userActivation: { isActive: false, hasBeenActive: false },
+    });
 
     const { strudelRuntime } = await import('../strudelRuntime');
     const onLocked = vi.fn();
