@@ -67,6 +67,7 @@ export const StrudelUrlModal: React.FC<StrudelUrlModalProps> = ({
           </label>
           <input
             id="strudel-url-input"
+            name="strudel-url-input"
             type="text"
             className="strudel-url-input"
             placeholder="https://strudel.cc/#cygiYmQgc2QiKQ=="
@@ -115,7 +116,7 @@ export const StrudelUrlModal: React.FC<StrudelUrlModalProps> = ({
               }}
             >
               <Code2 size={12} aria-hidden="true" />
-              <span>Load in Live Code Override</span>
+              <span>Load in Code Override</span>
             </button>
           </div>
         </div>

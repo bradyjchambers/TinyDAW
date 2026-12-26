@@ -390,94 +390,35 @@ stack(
 )"
 `;
 
-exports[`factory project golden compile snapshots > compiles factory project 'proj_sandstorm' deterministically 1`] = `
-"setcpm(34)
+exports[`factory project golden compile snapshots > compiles factory project 'proj_start_here' deterministically 1`] = `
+"setcpm(30)
 
 stack(
-  // 909 Trance Kit
+  // Drums
   stack(
-    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
+    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
     .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-    s("~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~")
+    .lpf(14000),
+    s("~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~")
     .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-    s("~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~")
+    .lpf(14000),
+    s("~ ~ hh ~ ~ ~ hh ~ ~ ~ hh ~ ~ ~ hh ~")
     .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    .velocity("1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.9 1")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-    s("hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh")
-    .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    .velocity("0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
+    .lpf(14000)
   ),
 
-  // Rolling Trance Bass
-  note("b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 e1 e2 e1 e2 e1 e2 e1 e2 d1 d2 d1 d2 d1 d2 d1 d2 a1 a2")
+  // Bass
+  n("0 ~ 0 2 3 ~ 2 ~")
+    .scale("C2:minor")
     .s("sawtooth")
-    .decay(0.14)
-    .sustain(0.18)
-    .release(0.08)
-    .lpf(920)
-    .lpq(3.5)
-    .lpenv(2.8)
-    .lpd(0.14)
-    .shape(0.16)
-    .gain(saw.range(0.4, 0.78).fast(4))
+    .decay(0.2)
+    .sustain(0.22)
+    .release(0.12)
+    .lpf(780)
+    .lpq(3.2)
+    .lpenv(2.2)
+    .gain(saw.range(0.56, 0.72).fast(4))
     .orbit(2)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Trance Supersaw Pad
-  note("[b3,d4,gb4]@3 [e3,g3,b3]@2 [d3,gb3,a3]@2 [a3,db4,e4]")
-    .s("supersaw")
-    .detune(0.34)
-    .attack(0.12)
-    .decay(0.35)
-    .sustain(0.8)
-    .release(0.65)
-    .lpf(3800)
-    .hpf(220)
-    .room(0.6)
-    .size(3.6)
-    .jux(rev)
-    .gain(saw.range(0.22, 0.52).fast(4))
-    .orbit(3)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Sandstorm Trance Lead
-  note("b4 b4 b4 b4 b4 ~ b4 b4 b4 b4 b4 b4 b4 ~ e5 e5 e5 e5 e5 e5 e5 ~ d5 d5 d5 d5 d5 d5 d5 ~ a4 a4")
-    .s("sawtooth")
-    .clip(0.72)
-    .decay(0.11)
-    .sustain(0.08)
-    .release(0.07)
-    .lpf(2600)
-    .lpq(5.5)
-    .hpf(280)
-    .lpenv(4.2)
-    .lpd(0.12)
-    .shape(0.16)
-    .room(0.28)
-    .delay(0.34)
-    .gain(0.78)
-    .orbit(4)
-    .velocity("1 0.82 0.9 0.82 1 1 0.88 0.82 0.95 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 1")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
 )"
 `;
 
@@ -563,6 +504,98 @@ stack(
     .gain(saw.range(0.31, 0.42).fast(4))
     .orbit(4)
 ).swingBy(0.04, 8)"
+`;
+
+exports[`factory project golden compile snapshots > compiles factory project 'proj_trance_dawn' deterministically 1`] = `
+"setcpm(34.5)
+
+stack(
+  // 909 Trance Kit
+  stack(
+    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+    s("~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+    s("~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    .velocity("1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.9 1")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+    s("hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    .velocity("0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+  ),
+
+  // Rolling Trance Bass
+  note("a1 a2 a2 a1 a2 a1 a2 a2 f1 f2 f2 f1 f2 f1 f2 f2 c2 c3 c3 c2 c3 c2 c3 c3 g1 g2 g2 g1 g2 g1 g2 g2")
+    .s("sawtooth")
+    .decay(0.14)
+    .sustain(0.18)
+    .release(0.08)
+    .lpf(920)
+    .lpq(3.5)
+    .lpenv(2.8)
+    .lpd(0.14)
+    .shape(0.16)
+    .gain(saw.range(0.4, 0.78).fast(4))
+    .orbit(2)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Horizon Supersaw Pad
+  note("[a3,c4,e4]@2 [f3,a3,c4]@2 [c3,e3,g3]@2 [g3,b3,d4]@2")
+    .s("supersaw")
+    .detune(0.34)
+    .attack(0.12)
+    .decay(0.35)
+    .sustain(0.8)
+    .release(0.65)
+    .lpf(3800)
+    .hpf(220)
+    .room(0.6)
+    .size(3.6)
+    .jux(rev)
+    .gain(saw.range(0.22, 0.52).fast(4))
+    .orbit(3)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Horizon Pluck Lead
+  note("a4 ~ c5 e5 ~ g5 ~ e5 f5 ~ e5 c5 ~ d5 ~ b4 c5 ~ e5 g5 ~ a5 ~ g5 e5 ~ d5 c5 ~ b4 c5 ~")
+    .s("sawtooth")
+    .clip(0.78)
+    .decay(0.14)
+    .sustain(0.1)
+    .release(0.12)
+    .lpf(2800)
+    .lpq(4.5)
+    .hpf(260)
+    .lpenv(3.8)
+    .lpd(0.15)
+    .shape(0.12)
+    .room(0.34)
+    .delay(0.38)
+    .delayfeedback(0.46)
+    .gain(0.74)
+    .orbit(4)
+    .velocity("0.95 1 0.85 0.92 1 1 1 0.85 0.96 1 0.88 0.82 1 0.92 1 0.84 0.92 1 0.88 0.95 1 1 1 0.9 0.94 1 0.88 0.85 1 0.82 0.9 1")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+)"
 `;
 
 exports[`factory project golden compile snapshots > compiles factory project 'proj_ukg' deterministically 1`] = `
@@ -2399,433 +2432,67 @@ stack(
 )"
 `;
 
-exports[`factory project golden compile snapshots > compiles factory scene 'proj_sandstorm::sc_sand_break' deterministically 1`] = `
-"setcpm(34)
+exports[`factory project golden compile snapshots > compiles factory scene 'proj_start_here::sc_start_chorus' deterministically 1`] = `
+"setcpm(30)
 
 stack(
-  // Trance Supersaw Pad
-  note("[b3,d4,gb4]@3 [e3,g3,b3]@2 [d3,gb3,a3]@2 [a3,db4,e4]")
-    .s("supersaw")
-    .detune(0.34)
-    .attack(0.12)
-    .decay(0.35)
-    .sustain(0.8)
-    .release(0.65)
-    .lpf(3800)
-    .hpf(220)
-    .room(0.72)
-    .size(4.2)
-    .jux(rev)
-    .gain(saw.range(0.22, 0.52).fast(4))
-    .orbit(3)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Sandstorm Trance Lead
-  note("b4 b4 b4 b4 b4 ~ b4 b4 b4 b4 b4 b4 b4 ~ e5 e5 e5 e5 e5 e5 e5 ~ d5 d5 d5 d5 d5 d5 d5 ~ a4 a4")
-    .s("sawtooth")
-    .clip(0.72)
-    .decay(0.11)
-    .sustain(0.08)
-    .release(0.07)
-    .lpf(1250)
-    .lpq(5.5)
-    .hpf(280)
-    .lpenv(4.2)
-    .lpd(0.12)
-    .shape(0.16)
-    .room(0.62)
-    .size(3)
-    .delay(0.45)
-    .gain(0.78)
-    .orbit(4)
-    .velocity("1 0.82 0.9 0.82 1 1 0.88 0.82 0.95 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 1")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Trance Uplifter FX
-  s("white@8")
-    .attack(0.8)
-    .release(0.5)
-    .bpf(saw.range(300, 6500).slow(4))
-    .room(0.55)
-    .jux(rev)
-    .gain(0.3)
-    .orbit(5)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
-)"
-`;
-
-exports[`factory project golden compile snapshots > compiles factory scene 'proj_sandstorm::sc_sand_build' deterministically 1`] = `
-"setcpm(34)
-
-stack(
-  // 909 Trance Kit
+  // Drums
   stack(
-    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
+    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
     .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
-    .every(2, x => x.fast(2)),
-    s("~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~")
+    .lpf(14000),
+    s("~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~")
     .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
-    .every(2, x => x.fast(2)),
-    s("~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~")
+    .lpf(14000),
+    s("~ ~ hh ~ ~ ~ hh ~ ~ ~ hh ~ ~ ~ hh ~")
     .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    .velocity("1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.9 1")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
-    .every(2, x => x.fast(2)),
-    s("hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh")
-    .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    .velocity("0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
-    .every(2, x => x.fast(2))
+    .lpf(14000)
   ),
 
-  // Rolling Trance Bass
-  note("b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 e1 e2 e1 e2 e1 e2 e1 e2 d1 d2 d1 d2 d1 d2 d1 d2 a1 a2")
+  // Bass
+  n("0 ~ 0 2 3 ~ 2 ~")
+    .scale("C2:minor")
     .s("sawtooth")
-    .decay(0.14)
-    .sustain(0.18)
-    .release(0.08)
-    .lpf(920)
-    .lpq(3.5)
-    .hpf(saw.range(180, 2200).slow(4))
-    .lpenv(2.8)
-    .lpd(0.14)
-    .shape(0.16)
-    .gain(saw.range(0.4, 0.78).fast(4))
+    .decay(0.2)
+    .sustain(0.22)
+    .release(0.12)
+    .lpf(1450)
+    .lpq(3.2)
+    .lpenv(2.2)
+    .gain(saw.range(0.51, 0.78).fast(4))
     .orbit(2)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Trance Supersaw Pad
-  note("[b3,d4,gb4]@3 [e3,g3,b3]@2 [d3,gb3,a3]@2 [a3,db4,e4]")
-    .s("supersaw")
-    .detune(0.34)
-    .attack(0.12)
-    .decay(0.35)
-    .sustain(0.8)
-    .release(0.65)
-    .lpf(3800)
-    .hpf(saw.range(180, 2200).slow(4))
-    .room(0.6)
-    .size(3.6)
-    .jux(rev)
-    .gain(saw.range(0.22, 0.52).fast(4))
-    .orbit(3)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Sandstorm Trance Lead
-  note("b4 b4 b4 b4 b4 ~ b4 b4 b4 b4 b4 b4 b4 ~ e5 e5 e5 e5 e5 e5 e5 ~ d5 d5 d5 d5 d5 d5 d5 ~ a4 a4")
-    .s("sawtooth")
-    .clip(0.72)
-    .decay(0.11)
-    .sustain(0.08)
-    .release(0.07)
-    .lpf(1700)
-    .lpq(5.5)
-    .hpf(280)
-    .lpenv(4.2)
-    .lpd(0.12)
-    .shape(0.16)
-    .room(0.28)
-    .delay(0.34)
-    .gain(0.78)
-    .orbit(4)
-    .velocity("1 0.82 0.9 0.82 1 1 0.88 0.82 0.95 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 1")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Trance Uplifter FX
-  s("white@8")
-    .attack(0.8)
-    .release(0.5)
-    .bpf(saw.range(300, 6500).slow(4))
-    .room(0.55)
-    .jux(rev)
-    .gain(0.42)
-    .orbit(5)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
 )"
 `;
 
-exports[`factory project golden compile snapshots > compiles factory scene 'proj_sandstorm::sc_sand_drop' deterministically 1`] = `
-"setcpm(34)
+exports[`factory project golden compile snapshots > compiles factory scene 'proj_start_here::sc_start_verse' deterministically 1`] = `
+"setcpm(30)
 
 stack(
-  // 909 Trance Kit
+  // Drums
   stack(
-    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
+    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
     .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-    s("~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~")
+    .lpf(14000),
+    s("~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~")
     .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-    s("~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~")
+    .lpf(14000),
+    s("~ ~ hh ~ ~ ~ hh ~ ~ ~ hh ~ ~ ~ hh ~")
     .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    .velocity("1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.9 1")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-    s("hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh")
-    .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    .velocity("0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
+    .lpf(14000)
   ),
 
-  // Rolling Trance Bass
-  note("b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 e1 e2 e1 e2 e1 e2 e1 e2 d1 d2 d1 d2 d1 d2 d1 d2 a1 a2")
+  // Bass
+  n("0 ~ 0 2 3 ~ 2 ~")
+    .scale("C2:minor")
     .s("sawtooth")
-    .decay(0.14)
-    .sustain(0.18)
-    .release(0.08)
-    .lpf(920)
-    .lpq(3.5)
-    .lpenv(2.8)
-    .lpd(0.14)
-    .shape(0.16)
-    .gain(saw.range(0.4, 0.78).fast(4))
+    .decay(0.2)
+    .sustain(0.22)
+    .release(0.12)
+    .lpf(780)
+    .lpq(3.2)
+    .lpenv(2.2)
+    .gain(saw.range(0.56, 0.72).fast(4))
     .orbit(2)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Trance Supersaw Pad
-  note("[b3,d4,gb4]@3 [e3,g3,b3]@2 [d3,gb3,a3]@2 [a3,db4,e4]")
-    .s("supersaw")
-    .detune(0.34)
-    .attack(0.12)
-    .decay(0.35)
-    .sustain(0.8)
-    .release(0.65)
-    .lpf(3800)
-    .hpf(220)
-    .room(0.6)
-    .size(3.6)
-    .jux(rev)
-    .gain(saw.range(0.22, 0.52).fast(4))
-    .orbit(3)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Sandstorm Trance Lead
-  note("b4 b4 b4 b4 b4 ~ b4 b4 b4 b4 b4 b4 b4 ~ e5 e5 e5 e5 e5 e5 e5 ~ d5 d5 d5 d5 d5 d5 d5 ~ a4 a4")
-    .s("sawtooth")
-    .clip(0.72)
-    .decay(0.11)
-    .sustain(0.08)
-    .release(0.07)
-    .lpf(2600)
-    .lpq(5.5)
-    .hpf(280)
-    .lpenv(4.2)
-    .lpd(0.12)
-    .shape(0.16)
-    .room(0.28)
-    .delay(0.34)
-    .gain(0.78)
-    .orbit(4)
-    .velocity("1 0.82 0.9 0.82 1 1 0.88 0.82 0.95 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 1")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
-)"
-`;
-
-exports[`factory project golden compile snapshots > compiles factory scene 'proj_sandstorm::sc_sand_intro' deterministically 1`] = `
-"setcpm(34)
-
-stack(
-  // 909 Trance Kit
-  stack(
-    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
-    .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-    s("~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~")
-    .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    .velocity("1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.9 1")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-    s("hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh")
-    .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    .velocity("0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
-  ),
-
-  // Trance Supersaw Pad
-  note("[b3,d4,gb4]@3 [e3,g3,b3]@2 [d3,gb3,a3]@2 [a3,db4,e4]")
-    .s("supersaw")
-    .detune(0.34)
-    .attack(0.12)
-    .decay(0.35)
-    .sustain(0.8)
-    .release(0.65)
-    .lpf(3800)
-    .hpf(220)
-    .room(0.6)
-    .size(3.6)
-    .jux(rev)
-    .gain(saw.range(0.14, 0.32).fast(4))
-    .orbit(3)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Sandstorm Trance Lead
-  note("b4 b4 b4 b4 b4 ~ b4 b4 b4 b4 b4 b4 b4 ~ e5 e5 e5 e5 e5 e5 e5 ~ d5 d5 d5 d5 d5 d5 d5 ~ a4 a4")
-    .s("sawtooth")
-    .clip(0.72)
-    .decay(0.11)
-    .sustain(0.08)
-    .release(0.07)
-    .lpf(680)
-    .lpq(7)
-    .hpf(280)
-    .lpenv(4.2)
-    .lpd(0.12)
-    .shape(0.16)
-    .room(0.28)
-    .delay(0.34)
-    .gain(0.78)
-    .orbit(4)
-    .velocity("1 0.82 0.9 0.82 1 1 0.88 0.82 0.95 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 1")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Trance Uplifter FX
-  s("white@8")
-    .attack(0.8)
-    .release(0.5)
-    .bpf(saw.range(300, 6500).slow(4))
-    .room(0.55)
-    .jux(rev)
-    .gain(0.24)
-    .orbit(5)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
-)"
-`;
-
-exports[`factory project golden compile snapshots > compiles factory scene 'proj_sandstorm::sc_sand_peak' deterministically 1`] = `
-"setcpm(34)
-
-stack(
-  // 909 Trance Kit
-  stack(
-    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
-    .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-    s("~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~")
-    .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-    s("~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~")
-    .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    .velocity("1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.9 1")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-    s("hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh")
-    .bank("RolandTR909")
-    .lpf(16000)
-    .shape(0.14)
-    .velocity("0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
-  ),
-
-  // Rolling Trance Bass
-  note("b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 b1 b2 e1 e2 e1 e2 e1 e2 e1 e2 d1 d2 d1 d2 d1 d2 d1 d2 a1 a2")
-    .s("sawtooth")
-    .decay(0.14)
-    .sustain(0.18)
-    .release(0.08)
-    .lpf(920)
-    .lpq(3.5)
-    .lpenv(2.8)
-    .lpd(0.14)
-    .shape(0.16)
-    .gain(saw.range(0.4, 0.78).fast(4))
-    .orbit(2)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Trance Supersaw Pad
-  note("[b3,d4,gb4]@3 [e3,g3,b3]@2 [d3,gb3,a3]@2 [a3,db4,e4]")
-    .s("supersaw")
-    .detune(0.34)
-    .attack(0.12)
-    .decay(0.35)
-    .sustain(0.8)
-    .release(0.65)
-    .lpf(3800)
-    .hpf(220)
-    .room(0.6)
-    .size(3.6)
-    .jux(rev)
-    .gain(saw.range(0.22, 0.52).fast(4))
-    .orbit(3)
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2),
-
-  // Sandstorm Trance Lead
-  note("b4 b4 b4 b4 b4 ~ b4 b4 b4 b4 b4 b4 b4 ~ e5 e5 e5 e5 e5 e5 e5 ~ d5 d5 d5 d5 d5 d5 d5 ~ a4 a4")
-    .s("sawtooth")
-    .clip(0.72)
-    .decay(0.11)
-    .sustain(0.08)
-    .release(0.07)
-    .lpf(3800)
-    .lpq(5.5)
-    .hpf(280)
-    .lpenv(4.2)
-    .lpd(0.12)
-    .shape(0.16)
-    .room(0.28)
-    .delay(0.34)
-    .gain(0.78)
-    .orbit(4)
-    .velocity("1 0.82 0.9 0.82 1 1 0.88 0.82 0.95 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 0.82 1 0.82 0.9 0.82 1 1 0.95 1")
-    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
-    .slow(2)
-    .every(4, x => x.add(note(12)))
 )"
 `;
 
@@ -3250,6 +2917,441 @@ stack(
     .orbit(4)
     .every(4, x => x.add(note(12)))
 ).swingBy(0.04, 8)"
+`;
+
+exports[`factory project golden compile snapshots > compiles factory scene 'proj_trance_dawn::sc_trnc_break' deterministically 1`] = `
+"setcpm(34.5)
+
+stack(
+  // Horizon Supersaw Pad
+  note("[a3,c4,e4]@2 [f3,a3,c4]@2 [c3,e3,g3]@2 [g3,b3,d4]@2")
+    .s("supersaw")
+    .detune(0.34)
+    .attack(0.12)
+    .decay(0.35)
+    .sustain(0.8)
+    .release(0.65)
+    .lpf(3800)
+    .hpf(220)
+    .room(0.72)
+    .size(4.2)
+    .jux(rev)
+    .gain(saw.range(0.22, 0.52).fast(4))
+    .orbit(3)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Horizon Pluck Lead
+  note("a4 ~ c5 e5 ~ g5 ~ e5 f5 ~ e5 c5 ~ d5 ~ b4 c5 ~ e5 g5 ~ a5 ~ g5 e5 ~ d5 c5 ~ b4 c5 ~")
+    .s("sawtooth")
+    .clip(0.78)
+    .decay(0.14)
+    .sustain(0.1)
+    .release(0.12)
+    .lpf(1250)
+    .lpq(4.5)
+    .hpf(260)
+    .lpenv(3.8)
+    .lpd(0.15)
+    .shape(0.12)
+    .room(0.62)
+    .size(3)
+    .delay(0.45)
+    .delayfeedback(0.46)
+    .gain(0.74)
+    .orbit(4)
+    .velocity("0.95 1 0.85 0.92 1 1 1 0.85 0.96 1 0.88 0.82 1 0.92 1 0.84 0.92 1 0.88 0.95 1 1 1 0.9 0.94 1 0.88 0.85 1 0.82 0.9 1")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Trance Uplifter FX
+  s("white@8")
+    .attack(0.8)
+    .release(0.5)
+    .bpf(saw.range(300, 6500).slow(4))
+    .room(0.55)
+    .jux(rev)
+    .gain(0.3)
+    .orbit(5)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+)"
+`;
+
+exports[`factory project golden compile snapshots > compiles factory scene 'proj_trance_dawn::sc_trnc_build' deterministically 1`] = `
+"setcpm(34.5)
+
+stack(
+  // 909 Trance Kit
+  stack(
+    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+    .every(2, x => x.fast(2)),
+    s("~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+    .every(2, x => x.fast(2)),
+    s("~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    .velocity("1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.9 1")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+    .every(2, x => x.fast(2)),
+    s("hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    .velocity("0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+    .every(2, x => x.fast(2))
+  ),
+
+  // Rolling Trance Bass
+  note("a1 a2 a2 a1 a2 a1 a2 a2 f1 f2 f2 f1 f2 f1 f2 f2 c2 c3 c3 c2 c3 c2 c3 c3 g1 g2 g2 g1 g2 g1 g2 g2")
+    .s("sawtooth")
+    .decay(0.14)
+    .sustain(0.18)
+    .release(0.08)
+    .lpf(920)
+    .lpq(3.5)
+    .hpf(saw.range(180, 2200).slow(4))
+    .lpenv(2.8)
+    .lpd(0.14)
+    .shape(0.16)
+    .gain(saw.range(0.4, 0.78).fast(4))
+    .orbit(2)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Horizon Supersaw Pad
+  note("[a3,c4,e4]@2 [f3,a3,c4]@2 [c3,e3,g3]@2 [g3,b3,d4]@2")
+    .s("supersaw")
+    .detune(0.34)
+    .attack(0.12)
+    .decay(0.35)
+    .sustain(0.8)
+    .release(0.65)
+    .lpf(3800)
+    .hpf(saw.range(180, 2200).slow(4))
+    .room(0.6)
+    .size(3.6)
+    .jux(rev)
+    .gain(saw.range(0.22, 0.52).fast(4))
+    .orbit(3)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Horizon Pluck Lead
+  note("a4 ~ c5 e5 ~ g5 ~ e5 f5 ~ e5 c5 ~ d5 ~ b4 c5 ~ e5 g5 ~ a5 ~ g5 e5 ~ d5 c5 ~ b4 c5 ~")
+    .s("sawtooth")
+    .clip(0.78)
+    .decay(0.14)
+    .sustain(0.1)
+    .release(0.12)
+    .lpf(1700)
+    .lpq(4.5)
+    .hpf(260)
+    .lpenv(3.8)
+    .lpd(0.15)
+    .shape(0.12)
+    .room(0.34)
+    .delay(0.38)
+    .delayfeedback(0.46)
+    .gain(0.74)
+    .orbit(4)
+    .velocity("0.95 1 0.85 0.92 1 1 1 0.85 0.96 1 0.88 0.82 1 0.92 1 0.84 0.92 1 0.88 0.95 1 1 1 0.9 0.94 1 0.88 0.85 1 0.82 0.9 1")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Trance Uplifter FX
+  s("white@8")
+    .attack(0.8)
+    .release(0.5)
+    .bpf(saw.range(300, 6500).slow(4))
+    .room(0.55)
+    .jux(rev)
+    .gain(0.42)
+    .orbit(5)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+)"
+`;
+
+exports[`factory project golden compile snapshots > compiles factory scene 'proj_trance_dawn::sc_trnc_drop' deterministically 1`] = `
+"setcpm(34.5)
+
+stack(
+  // 909 Trance Kit
+  stack(
+    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+    s("~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+    s("~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    .velocity("1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.9 1")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+    s("hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    .velocity("0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+  ),
+
+  // Rolling Trance Bass
+  note("a1 a2 a2 a1 a2 a1 a2 a2 f1 f2 f2 f1 f2 f1 f2 f2 c2 c3 c3 c2 c3 c2 c3 c3 g1 g2 g2 g1 g2 g1 g2 g2")
+    .s("sawtooth")
+    .decay(0.14)
+    .sustain(0.18)
+    .release(0.08)
+    .lpf(920)
+    .lpq(3.5)
+    .lpenv(2.8)
+    .lpd(0.14)
+    .shape(0.16)
+    .gain(saw.range(0.4, 0.78).fast(4))
+    .orbit(2)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Horizon Supersaw Pad
+  note("[a3,c4,e4]@2 [f3,a3,c4]@2 [c3,e3,g3]@2 [g3,b3,d4]@2")
+    .s("supersaw")
+    .detune(0.34)
+    .attack(0.12)
+    .decay(0.35)
+    .sustain(0.8)
+    .release(0.65)
+    .lpf(3800)
+    .hpf(220)
+    .room(0.6)
+    .size(3.6)
+    .jux(rev)
+    .gain(saw.range(0.22, 0.52).fast(4))
+    .orbit(3)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Horizon Pluck Lead
+  note("a4 ~ c5 e5 ~ g5 ~ e5 f5 ~ e5 c5 ~ d5 ~ b4 c5 ~ e5 g5 ~ a5 ~ g5 e5 ~ d5 c5 ~ b4 c5 ~")
+    .s("sawtooth")
+    .clip(0.78)
+    .decay(0.14)
+    .sustain(0.1)
+    .release(0.12)
+    .lpf(2800)
+    .lpq(4.5)
+    .hpf(260)
+    .lpenv(3.8)
+    .lpd(0.15)
+    .shape(0.12)
+    .room(0.34)
+    .delay(0.38)
+    .delayfeedback(0.46)
+    .gain(0.74)
+    .orbit(4)
+    .velocity("0.95 1 0.85 0.92 1 1 1 0.85 0.96 1 0.88 0.82 1 0.92 1 0.84 0.92 1 0.88 0.95 1 1 1 0.9 0.94 1 0.88 0.85 1 0.82 0.9 1")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+)"
+`;
+
+exports[`factory project golden compile snapshots > compiles factory scene 'proj_trance_dawn::sc_trnc_intro' deterministically 1`] = `
+"setcpm(34.5)
+
+stack(
+  // 909 Trance Kit
+  stack(
+    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+    s("~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    .velocity("1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.9 1")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+    s("hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    .velocity("0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+  ),
+
+  // Horizon Supersaw Pad
+  note("[a3,c4,e4]@2 [f3,a3,c4]@2 [c3,e3,g3]@2 [g3,b3,d4]@2")
+    .s("supersaw")
+    .detune(0.34)
+    .attack(0.12)
+    .decay(0.35)
+    .sustain(0.8)
+    .release(0.65)
+    .lpf(3800)
+    .hpf(220)
+    .room(0.6)
+    .size(3.6)
+    .jux(rev)
+    .gain(saw.range(0.14, 0.32).fast(4))
+    .orbit(3)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Horizon Pluck Lead
+  note("a4 ~ c5 e5 ~ g5 ~ e5 f5 ~ e5 c5 ~ d5 ~ b4 c5 ~ e5 g5 ~ a5 ~ g5 e5 ~ d5 c5 ~ b4 c5 ~")
+    .s("sawtooth")
+    .clip(0.78)
+    .decay(0.14)
+    .sustain(0.1)
+    .release(0.12)
+    .lpf(680)
+    .lpq(7)
+    .hpf(260)
+    .lpenv(3.8)
+    .lpd(0.15)
+    .shape(0.12)
+    .room(0.34)
+    .delay(0.38)
+    .delayfeedback(0.46)
+    .gain(0.74)
+    .orbit(4)
+    .velocity("0.95 1 0.85 0.92 1 1 1 0.85 0.96 1 0.88 0.82 1 0.92 1 0.84 0.92 1 0.88 0.95 1 1 1 0.9 0.94 1 0.88 0.85 1 0.82 0.9 1")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Trance Uplifter FX
+  s("white@8")
+    .attack(0.8)
+    .release(0.5)
+    .bpf(saw.range(300, 6500).slow(4))
+    .room(0.55)
+    .jux(rev)
+    .gain(0.24)
+    .orbit(5)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+)"
+`;
+
+exports[`factory project golden compile snapshots > compiles factory scene 'proj_trance_dawn::sc_trnc_peak' deterministically 1`] = `
+"setcpm(34.5)
+
+stack(
+  // 909 Trance Kit
+  stack(
+    s("bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+    s("~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~ ~ ~ ~ ~ cp ~ ~ ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+    s("~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~ ~ ~ oh ~")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    .velocity("1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.88 1 1 1 0.9 1")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+    s("hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh hh")
+    .bank("RolandTR909")
+    .lpf(16000)
+    .shape(0.14)
+    .velocity("0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45 0.9 0.45 0.7 0.45")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+  ),
+
+  // Rolling Trance Bass
+  note("a1 a2 a2 a1 a2 a1 a2 a2 f1 f2 f2 f1 f2 f1 f2 f2 c2 c3 c3 c2 c3 c2 c3 c3 g1 g2 g2 g1 g2 g1 g2 g2")
+    .s("sawtooth")
+    .decay(0.14)
+    .sustain(0.18)
+    .release(0.08)
+    .lpf(920)
+    .lpq(3.5)
+    .lpenv(2.8)
+    .lpd(0.14)
+    .shape(0.16)
+    .gain(saw.range(0.4, 0.78).fast(4))
+    .orbit(2)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Horizon Supersaw Pad
+  note("[a3,c4,e4]@2 [f3,a3,c4]@2 [c3,e3,g3]@2 [g3,b3,d4]@2")
+    .s("supersaw")
+    .detune(0.34)
+    .attack(0.12)
+    .decay(0.35)
+    .sustain(0.8)
+    .release(0.65)
+    .lpf(3800)
+    .hpf(220)
+    .room(0.6)
+    .size(3.6)
+    .jux(rev)
+    .gain(saw.range(0.22, 0.52).fast(4))
+    .orbit(3)
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2),
+
+  // Horizon Pluck Lead
+  note("a4 ~ c5 e5 ~ g5 ~ e5 f5 ~ e5 c5 ~ d5 ~ b4 c5 ~ e5 g5 ~ a5 ~ g5 e5 ~ d5 c5 ~ b4 c5 ~")
+    .s("sawtooth")
+    .clip(0.78)
+    .decay(0.14)
+    .sustain(0.1)
+    .release(0.12)
+    .lpf(3800)
+    .lpq(4.5)
+    .hpf(260)
+    .lpenv(3.8)
+    .lpd(0.15)
+    .shape(0.12)
+    .room(0.34)
+    .delay(0.38)
+    .delayfeedback(0.46)
+    .gain(0.74)
+    .orbit(4)
+    .velocity("0.95 1 0.85 0.92 1 1 1 0.85 0.96 1 0.88 0.82 1 0.92 1 0.84 0.92 1 0.88 0.95 1 1 1 0.9 0.94 1 0.88 0.85 1 0.82 0.9 1")
+    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms
+    .slow(2)
+    .every(4, x => x.add(note(12)))
+)"
 `;
 
 exports[`factory project golden compile snapshots > compiles factory scene 'proj_ukg::sc_ukg_break' deterministically 1`] = `

@@ -635,7 +635,7 @@ export const App: React.FC = () => {
       pushToast({
         severity: 'info',
         title: 'Activate Audio',
-        message: 'Click anywhere in TinyDAW once to activate browser audio for MIDI.',
+        message: 'Click anywhere in Beatsketch once to activate browser audio for MIDI.',
       });
     });
   }, [pushToast]);
@@ -2250,10 +2250,10 @@ export const App: React.FC = () => {
   return (
     <div className="studio-shell">
       <a href="#scene-main" className="skip-link visually-hidden">
-        Skip to Scene
+        Skip to Tracks
       </a>
       <h1 className="visually-hidden">
-        TinyDAW — Pick Up and Play Studio
+        Beatsketch — Beat and Song Sketchbook
       </h1>
       <TopTransportBar
         project={project}

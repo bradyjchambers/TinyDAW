@@ -9,7 +9,7 @@ export interface CuratedTagEntry {
 }
 
 export const CURATED_SOUND_TAGS: Record<string, CuratedTagEntry> = {
-  // --- Drum Kits (27 entries) ---
+  // --- Drum Kits (27 entries; 8 familiar kits featured in ★ Best fit for Drums) ---
   'kit:rolandtr909': {
     label: 'Roland TR-909',
     description: 'Punchy analog/sample hybrid techno & house kit',
@@ -34,8 +34,8 @@ export const CURATED_SOUND_TAGS: Record<string, CuratedTagEntry> = {
   'kit:rolandtr606': {
     label: 'Roland TR-606',
     description: 'Acid companion analog rhythm box',
-    bestRoles: ['drums', 'percussion'],
-    compatibleRoles: ['bass'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums', 'bass'],
     tags: ['kit', 'acid', 'analog']
   },
   'kit:linndrum': {
@@ -48,8 +48,8 @@ export const CURATED_SOUND_TAGS: Record<string, CuratedTagEntry> = {
   'kit:akailinn': {
     label: 'Akai / Linn',
     description: 'Crispy hip-hop & boom-bap acoustic/electronic snaps',
-    bestRoles: ['drums'],
-    compatibleRoles: ['percussion'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums'],
     tags: ['kit', 'hiphop', 'boombap']
   },
   'kit:emusp12': {
@@ -83,120 +83,120 @@ export const CURATED_SOUND_TAGS: Record<string, CuratedTagEntry> = {
   'kit:mpc1000': {
     label: 'MPC 1000',
     description: 'Modern classic workstation punchy production kit',
-    bestRoles: ['drums'],
-    compatibleRoles: ['sampler', 'percussion'],
+    bestRoles: ['sampler'],
+    compatibleRoles: ['drums', 'percussion'],
     tags: ['kit', 'modern', 'hiphop']
   },
   'kit:alesishr16': {
     label: 'Alesis HR-16',
     description: '16-bit classic digital drum machine sounds',
-    bestRoles: ['drums'],
-    compatibleRoles: ['percussion'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums'],
     tags: ['kit', 'digital', '80s']
   },
   'kit:alesissr16': {
     label: 'Alesis SR-16',
     description: 'Ubiquitous songwriting & pop percussion kit',
-    bestRoles: ['drums'],
-    compatibleRoles: ['percussion'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums'],
     tags: ['kit', 'pop', 'studio']
   },
   'kit:casiorz1': {
     label: 'Casio RZ-1',
     description: 'Sampling drum machine with gritty digital character',
-    bestRoles: ['drums'],
-    compatibleRoles: ['percussion', 'sampler'],
+    bestRoles: ['sampler'],
+    compatibleRoles: ['drums', 'percussion'],
     tags: ['kit', 'lofi', 'digital']
   },
   'kit:casiosk1': {
     label: 'Casio SK-1',
     description: 'Lo-fi toy keyboard sampling drum hits',
-    bestRoles: ['drums', 'percussion'],
-    compatibleRoles: ['sampler'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums', 'sampler'],
     tags: ['kit', 'toy', 'lofi']
   },
   'kit:emudrumulator': {
     label: 'E-mu Drumulator',
     description: 'Early 80s punchy sampled drum machine',
-    bestRoles: ['drums'],
-    compatibleRoles: ['percussion'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums'],
     tags: ['kit', '80s', 'electro']
   },
   'kit:korgm1': {
     label: 'Korg M1',
     description: 'Iconic workstation house piano & drum workstation',
-    bestRoles: ['drums', 'chords'],
-    compatibleRoles: ['percussion', 'lead'],
+    bestRoles: ['chords'],
+    compatibleRoles: ['drums', 'percussion', 'lead'],
     tags: ['kit', 'house', 'workstation']
   },
   'kit:korgkr55': {
     label: 'Korg KR-55',
     description: 'Vintage analog rhythm machine preset grooves',
-    bestRoles: ['drums', 'percussion'],
-    compatibleRoles: ['texture'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums', 'texture'],
     tags: ['kit', 'vintage', 'analog']
   },
   'kit:linn9000': {
     label: 'Linn 9000',
     description: 'High-end 80s drum computer & MIDI sequencer sound',
-    bestRoles: ['drums'],
-    compatibleRoles: ['percussion'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums'],
     tags: ['kit', '80s', 'studio']
   },
   'kit:linnlm1': {
     label: 'Linn LM-1',
     description: 'The original digital drum machine used by Prince',
-    bestRoles: ['drums'],
-    compatibleRoles: ['percussion'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums'],
     tags: ['kit', 'prince', '80s', 'classic']
   },
   'kit:rolandcompurhythm78': {
     label: 'Roland CR-78',
     description: 'Classic analog rhythm machine with warm wooden tones',
-    bestRoles: ['drums', 'percussion'],
-    compatibleRoles: ['texture'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums', 'texture'],
     tags: ['kit', 'analog', 'vintage']
   },
   'kit:rolandmc303': {
     label: 'Roland MC-303',
     description: 'Groovebox 90s dance & trance drum ROM',
-    bestRoles: ['drums'],
-    compatibleRoles: ['percussion', 'sampler'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums', 'sampler'],
     tags: ['kit', 'groovebox', 'trance']
   },
   'kit:rolandr8': {
     label: 'Roland R-8',
     description: 'Human rhythm composer legendary acoustic punch',
-    bestRoles: ['drums'],
-    compatibleRoles: ['percussion', 'sampler'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums', 'sampler'],
     tags: ['kit', 'acoustic', 'studio']
   },
   'kit:sequentialcircuitsdrumtracks': {
     label: 'SCI Drumtracks',
     description: 'Early MIDI drum machine with punchy analog filter',
-    bestRoles: ['drums'],
-    compatibleRoles: ['percussion'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums'],
     tags: ['kit', 'midi', '80s']
   },
   'kit:simmonssds5': {
     label: 'Simmons SDS-5',
     description: 'Hexagonal analog electronic drum kit with laser attack',
-    bestRoles: ['drums', 'percussion'],
-    compatibleRoles: ['bass'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums', 'bass'],
     tags: ['kit', 'electronic', 'rock', 'retrofuturistic']
   },
   'kit:yamaharx5': {
     label: 'Yamaha RX5',
     description: 'Advanced 12-bit digital percussion workstation',
-    bestRoles: ['drums', 'percussion'],
-    compatibleRoles: ['sampler'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums', 'sampler'],
     tags: ['kit', 'digital', '80s']
   },
   'kit:yamahary30': {
     label: 'Yamaha RY30',
     description: 'AWM synthesis rhythm machine with aggressive punch',
-    bestRoles: ['drums'],
-    compatibleRoles: ['percussion', 'bass'],
+    bestRoles: ['percussion'],
+    compatibleRoles: ['drums', 'bass'],
     tags: ['kit', 'awm', 'modern']
   },
 

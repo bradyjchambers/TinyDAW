@@ -167,12 +167,17 @@ describe('soundIndex — §6.6 auto-tagging rules', () => {
       'kit:rolandtr808',
       'kit:rolandtr707',
       'kit:oberheimdmx',
-      'kit:rolandcompurhythm78',
-      'kit:ajkpercusyn',
     ]) {
       const kit = index.byKey.get(percKitKey)!;
       expect(kit, `expected ${percKitKey}`).toBeDefined();
       expect(getSoundTierForRole(kit, 'drums')).toBe('best');
+    }
+
+    // Non-featured drum kits are compatible (not best, not off-role)
+    for (const compatKitKey of ['kit:rolandcompurhythm78', 'kit:ajkpercusyn']) {
+      const kit = index.byKey.get(compatKitKey)!;
+      expect(kit, `expected ${compatKitKey}`).toBeDefined();
+      expect(getSoundTierForRole(kit, 'drums')).toBe('compatible');
       expect(getSoundTierForRole(kit, 'percussion')).toBe('best');
     }
 
@@ -264,7 +269,7 @@ describe('soundIndex — §6.6 auto-tagging rules', () => {
     });
     const m1 = liveIndex.byKey.get('kit:korgm1')!;
     expect(getSoundTierForRole(m1, 'chords')).toBe('best');
-    expect(getSoundTierForRole(m1, 'drums')).toBe('best');
+    expect(getSoundTierForRole(m1, 'drums')).toBe('compatible');
   });
 });
 
@@ -445,6 +450,12 @@ describe('soundIndex — role helpers, off-role detection, and filtering', () =>
     });
     expect(kitsOnly.items.every((i) => i.section === 'kits')).toBe(true);
     expect(kitsOnly.bySection.map((s) => s.section)).toEqual(['kits']);
+    // Familiar kits lead ahead of alphabetical obscure kits
+    expect(kitsOnly.items[0].normalizedId).toBe('rolandtr909');
+    expect(kitsOnly.items[1].normalizedId).toBe('rolandtr808');
+    expect(kitsOnly.items.findIndex((i) => i.normalizedId === 'ajkpercusyn')).toBeGreaterThan(
+      kitsOnly.items.findIndex((i) => i.normalizedId === 'oberheimdmx'),
+    );
   });
 });
 

@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ModConfig, ModWave } from '../../types/studio';
 
 export interface KnobHoverInfo {
@@ -89,6 +89,7 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
 }) => {
   const [dragging, setDragging] = useState(false);
   const [modOpen, setModOpen] = useState(false);
+  const modFieldId = useId();
   const dragRef = useRef<{ startY: number; startNorm: number } | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const notifyHover = useContext(KnobHoverContext);
@@ -339,6 +340,8 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
             <label>
               <span>Min</span>
               <input
+                id={`${modFieldId}-min`}
+                name={`${modFieldId}-min`}
                 type="number"
                 step={step}
                 value={modConfig?.min ?? min}
@@ -356,6 +359,8 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
             <label>
               <span>Max</span>
               <input
+                id={`${modFieldId}-max`}
+                name={`${modFieldId}-max`}
                 type="number"
                 step={step}
                 value={modConfig?.max ?? max}
@@ -373,6 +378,8 @@ export const RotaryKnob: React.FC<RotaryKnobProps> = ({
             <label>
               <span>Slow (Cycles)</span>
               <input
+                id={`${modFieldId}-cycles`}
+                name={`${modFieldId}-cycles`}
                 type="number"
                 min={0.25}
                 max={32}

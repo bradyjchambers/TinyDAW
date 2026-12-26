@@ -451,36 +451,33 @@ export function createFactoryProjects(): StudioProject[] {
     },
   });
 
-  // 2. Sandstorm 2000 (Euro Trance) — Darude - Sandstorm Remake (136 BPM, B minor, 2 bars)
-  const sandstormLeadNotes = [
-    // Bar 1: B4x5 ~ B4x7 ~
-    'b4', 'b4', 'b4', 'b4', 'b4', '~',
-    'b4', 'b4', 'b4', 'b4', 'b4', 'b4', 'b4', '~',
-    // Bar 2: E5x7 ~ D5x7 ~ A4x2
-    'e5', 'e5', 'e5', 'e5', 'e5', 'e5', 'e5', '~',
-    'd5', 'd5', 'd5', 'd5', 'd5', 'd5', 'd5', '~',
-    'a4', 'a4',
+  // 2. Neon Horizon (Uplifting Trance) — Original A-minor trance example (138 BPM, A minor, 2 bars)
+  const tranceDawnLeadNotes = [
+    // Bar 1: soaring syncopated A-minor arpeggiated phrase
+    'a4', '~', 'c5', 'e5', '~', 'g5', '~', 'e5',
+    'f5', '~', 'e5', 'c5', '~', 'd5', '~', 'b4',
+    // Bar 2: answer climbing to A5 and resolving cleanly
+    'c5', '~', 'e5', 'g5', '~', 'a5', '~', 'g5',
+    'e5', '~', 'd5', 'c5', '~', 'b4', 'c5', '~',
   ];
-  const sandstormLeadVels = [
-    1.0, 0.82, 0.9, 0.82, 1.0, undefined,
-    0.88, 0.82, 0.95, 0.82, 0.9, 0.82, 1.0, undefined,
-    0.95, 0.82, 1.0, 0.82, 0.9, 0.82, 1.0, undefined,
-    0.95, 0.82, 1.0, 0.82, 0.9, 0.82, 1.0, undefined,
-    0.95, 1.0,
+  const tranceDawnLeadVels = [
+    0.95, undefined, 0.85, 0.92, undefined, 1.0, undefined, 0.85,
+    0.96, undefined, 0.88, 0.82, undefined, 0.92, undefined, 0.84,
+    0.92, undefined, 0.88, 0.95, undefined, 1.0, undefined, 0.9,
+    0.94, undefined, 0.88, 0.85, undefined, 0.82, 0.9, undefined,
   ];
-  const sandstormBassNotes = [
-    'b1', 'b2', 'b1', 'b2', 'b1', 'b2', 'b1', 'b2',
-    'b1', 'b2', 'b1', 'b2', 'b1', 'b2',
-    'e1', 'e2', 'e1', 'e2', 'e1', 'e2', 'e1', 'e2',
-    'd1', 'd2', 'd1', 'd2', 'd1', 'd2', 'd1', 'd2',
-    'a1', 'a2',
+  const tranceDawnBassNotes = [
+    'a1', 'a2', 'a2', 'a1', 'a2', 'a1', 'a2', 'a2',
+    'f1', 'f2', 'f2', 'f1', 'f2', 'f1', 'f2', 'f2',
+    'c2', 'c3', 'c3', 'c2', 'c3', 'c2', 'c3', 'c3',
+    'g1', 'g2', 'g2', 'g1', 'g2', 'g1', 'g2', 'g2',
   ];
-  const sandstormHatHits: Record<number, Partial<Cell>> = {};
+  const tranceDawnHatHits: Record<number, Partial<Cell>> = {};
   for (let i = 0; i < 32; i += 1) {
-    sandstormHatHits[i] = { velocity: i % 4 === 0 ? 0.9 : i % 2 === 0 ? 0.7 : 0.45 };
+    tranceDawnHatHits[i] = { velocity: i % 4 === 0 ? 0.9 : i % 2 === 0 ? 0.7 : 0.45 };
   }
 
-  const sandstormDrop: [Frame, Frame, Frame, Frame, Frame] = [
+  const tranceDawnDrop: [Frame, Frame, Frame, Frame, Frame] = [
     makeFrame({
       name: '909 Trance Kit',
       color: roleColorToken('drums'),
@@ -499,7 +496,7 @@ export function createFactoryProjects(): StudioProject[] {
           2: { velocity: 0.88 }, 6: { velocity: 0.88 }, 10: { velocity: 0.88 }, 14: { velocity: 0.88 },
           18: { velocity: 0.88 }, 22: { velocity: 0.88 }, 26: { velocity: 0.88 }, 30: { velocity: 0.9 },
         }),
-        makeDrumLane('hh', 32, sandstormHatHits),
+        makeDrumLane('hh', 32, tranceDawnHatHits),
       ],
       params: createDefaultParams({
         sound: 'bd',
@@ -523,7 +520,7 @@ export function createFactoryProjects(): StudioProject[] {
       solo: false,
       stepsPerBar: 16,
       source: { sound: 'sawtooth' },
-      cells: makeNoteCells(sandstormBassNotes),
+      cells: makeNoteCells(tranceDawnBassNotes),
       params: createDefaultParams({
         sound: 'sawtooth',
         noteOctave: 1,
@@ -542,7 +539,7 @@ export function createFactoryProjects(): StudioProject[] {
       transforms: createDefaultTransforms(),
     }),
     makeFrame({
-      name: 'Trance Supersaw Pad',
+      name: 'Horizon Supersaw Pad',
       color: roleColorToken('pad'),
       role: 'pad',
       presetId: 'pad-euphoric-shimmer',
@@ -555,10 +552,10 @@ export function createFactoryProjects(): StudioProject[] {
       source: { sound: 'supersaw' },
       cells: makeHeldChordCells(
         [
-          { chord: 'Bm', length: 3 },
-          { chord: 'Em', length: 2 },
-          { chord: 'D', length: 2 },
-          { chord: 'A', length: 1 },
+          { chord: 'Am', length: 2 },
+          { chord: 'F', length: 2 },
+          { chord: 'C', length: 2 },
+          { chord: 'G', length: 2 },
         ],
         8,
       ),
@@ -582,7 +579,7 @@ export function createFactoryProjects(): StudioProject[] {
       transforms: createDefaultTransforms(),
     }),
     makeFrame({
-      name: 'Sandstorm Trance Lead',
+      name: 'Horizon Pluck Lead',
       color: roleColorToken('lead'),
       role: 'lead',
       presetId: 'lead-trance-pluck',
@@ -593,26 +590,26 @@ export function createFactoryProjects(): StudioProject[] {
       solo: false,
       stepsPerBar: 16,
       source: { sound: 'sawtooth' },
-      cells: makeNoteCells(sandstormLeadNotes, sandstormLeadVels),
+      cells: makeNoteCells(tranceDawnLeadNotes, tranceDawnLeadVels),
       params: createDefaultParams({
         sound: 'sawtooth',
         noteOctave: 4,
-        gain: 0.78,
+        gain: 0.74,
         attack: 0.004,
-        decay: 0.11,
-        sustain: 0.08,
-        release: 0.07,
-        clip: 0.72,
-        lpf: 2600,
-        lpq: 5.5,
-        lpenv: 4.2,
-        lpd: 0.12,
-        hpf: 280,
-        shape: 0.16,
-        delay: 0.34,
+        decay: 0.14,
+        sustain: 0.1,
+        release: 0.12,
+        clip: 0.78,
+        lpf: 2800,
+        lpq: 4.5,
+        lpenv: 3.8,
+        lpd: 0.15,
+        hpf: 260,
+        shape: 0.12,
+        delay: 0.38,
         delayTime: 0.1875,
-        delayFeedback: 0.42,
-        room: 0.28,
+        delayFeedback: 0.46,
+        room: 0.34,
         orbit: 4,
       }),
       transforms: createDefaultTransforms(),
@@ -646,16 +643,16 @@ export function createFactoryProjects(): StudioProject[] {
     }),
   ];
 
-  const sandstormProject = buildEdmSongSuite({
-    id: 'proj_sandstorm',
-    prefix: 'sand',
-    name: 'Sandstorm 2000 (Euro Trance)',
-    bpm: 136,
-    key: { root: 'B', scale: 'minor' },
+  const tranceDawnProject = buildEdmSongSuite({
+    id: 'proj_trance_dawn',
+    prefix: 'trnc',
+    name: 'Neon Horizon (Uplifting Trance)',
+    bpm: 138,
+    key: { root: 'A', scale: 'minor' },
     loopBars: 2,
     grid: '1/16',
     swing: 0,
-    dropFrames: sandstormDrop,
+    dropFrames: tranceDawnDrop,
     customizeIntro: (frames) => {
       frames[1].muted = true;
       frames[2].params.gain = 0.32;
@@ -1672,9 +1669,91 @@ export function createFactoryProjects(): StudioProject[] {
     ],
   };
 
+  // 0. Start here — simple 2-track sketchbook starter (120 BPM, C minor, 1 bar)
+  const startHereVerse: Frame[] = [
+    makeFrame({
+      name: 'Drums',
+      color: roleColorToken('drums'),
+      role: 'drums',
+      presetId: 'drums-909-club',
+      muted: false,
+      solo: false,
+      stepsPerBar: 16,
+      source: { sound: 'bd', bank: 'RolandTR909' },
+      lanes: [
+        makeDrumLane('bd', 16, { 0: true, 4: true, 8: true, 12: true }),
+        makeDrumLane('cp', 16, { 4: true, 12: true }),
+        makeDrumLane('hh', 16, { 2: true, 6: true, 10: true, 14: true }),
+      ],
+      params: createDefaultParams({
+        sound: 'bd',
+        bank: 'RolandTR909',
+        gain: 0.82,
+        lpf: 14000,
+        orbit: 1,
+      }),
+      transforms: createDefaultTransforms(),
+    }),
+    makeFrame({
+      name: 'Bass',
+      color: roleColorToken('bass'),
+      role: 'bass',
+      presetId: 'bass-melodic-rolling',
+      pitchInput: 'degrees',
+      key: { mode: 'follow' },
+      muted: false,
+      solo: false,
+      stepsPerBar: 8,
+      source: { sound: 'sawtooth' },
+      cells: makeNoteCells(['0', '~', '0', '2', '3', '~', '2', '~']),
+      params: createDefaultParams({
+        sound: 'sawtooth',
+        noteOctave: 2,
+        gain: 0.72,
+        decay: 0.2,
+        sustain: 0.22,
+        release: 0.12,
+        lpf: 780,
+        lpq: 3.2,
+        lpenv: 2.2,
+        pump: 0.25,
+        orbit: 2,
+      }),
+      transforms: createDefaultTransforms(),
+    }),
+  ];
+
+  const startHereChorus = cloneFrames(startHereVerse);
+  startHereChorus[1].params.lpf = 1450;
+  startHereChorus[1].params.gain = 0.78;
+  startHereChorus[1].params.pump = 0.4;
+
+  const startHereProject: StudioProject = {
+    schemaVersion: 3,
+    id: 'proj_start_here',
+    name: 'Start here',
+    bpm: 120,
+    key: { root: 'C', scale: 'minor' },
+    loopBars: 1,
+    grid: '1/16',
+    masterGain: 0.9,
+    frames: cloneFrames(startHereVerse),
+    activeSnapshotId: 'sc_start_verse',
+    customCodeOverride: null,
+    snapshots: [
+      makeSnapshot('sc_start_verse', '1 · Verse', roleColorToken('drums'), 120, { root: 'C', scale: 'minor' }, startHereVerse),
+      makeSnapshot('sc_start_chorus', '2 · Chorus', roleColorToken('lead'), 120, { root: 'C', scale: 'minor' }, startHereChorus),
+    ],
+    songBlocks: [
+      { id: 'blk_start_1', snapshotId: 'sc_start_verse', bars: 4 },
+      { id: 'blk_start_2', snapshotId: 'sc_start_chorus', bars: 4 },
+    ],
+  };
+
   return [
+    startHereProject,
     technoProject,
-    sandstormProject,
+    tranceDawnProject,
     houseProject,
     ukgProject,
     jungleProject,

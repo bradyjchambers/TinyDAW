@@ -624,14 +624,14 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
     <section
       className={`sound-designer-shell ${embedded ? 'is-embedded' : ''} ${open ? 'is-open' : 'is-collapsed'}`}
       style={!embedded && open ? { height } : undefined}
-      aria-label="Sound Controls"
+      aria-label="Sound Panel"
     >
       {!embedded && open && onStartResize && (
         <div
           className={`resize-handle-y ${isResizing ? 'is-dragging' : ''}`}
           role="separator"
           aria-orientation="horizontal"
-          aria-label="Resize Sound Controls"
+          aria-label="Resize Sound Panel"
           onPointerDown={onStartResize}
         />
       )}
@@ -720,7 +720,7 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                           max={1}
                           step={0.05}
                           defaultValue={0}
-                          accentColor="var(--primary)"
+                          accentColor="var(--accent-secondary)"
                           format={(v) => (v <= 0.01 ? 'OFF' : `${Math.round(v * 100)}%`)}
                           onChange={(pump) => setParam('pump', pump > 0.01 ? pump : undefined)}
                         />
@@ -732,13 +732,13 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
             ) : (
               <div className="sd-macro-strip is-empty">
                 <span className="muted-hint">
-                  Custom code frame — edit raw Strudel code in the Scene row.
+                  Custom code track — edit raw Strudel code in the Track row.
                 </span>
               </div>
             )}
 
             {/* Row 2 — 8 Tabs */}
-            <div className="sd-tabs" role="tablist" aria-label="Sound Designer Sections">
+            <div className="sd-tabs" role="tablist" aria-label="Sound Sections">
               {SD_TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -1352,6 +1352,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                         JUX(REV)
                       </button>
                       <select
+                        id={`sd-space-orbit-${frame.id}`}
+                        name={`sd-space-orbit-${frame.id}`}
                         className="mini-select"
                         value={p.orbit}
                         onChange={(e) => setParam('orbit', Number(e.target.value))}
@@ -1452,6 +1454,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       >
                         <label className="sd-mod-enable">
                           <input
+                            id={`sd-mod-enable-${frame.id}-${meta.target}`}
+                            name={`sd-mod-enable-${frame.id}-${meta.target}`}
                             type="checkbox"
                             checked={isEnabled}
                             onChange={(e) => {
@@ -1474,6 +1478,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                         <label className="sd-mod-field">
                           <span>Wave</span>
                           <select
+                            id={`sd-mod-wave-${frame.id}-${meta.target}`}
+                            name={`sd-mod-wave-${frame.id}-${meta.target}`}
                             className="mini-select"
                             value={wave}
                             onChange={(e) =>
@@ -1493,6 +1499,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                         <label className="sd-mod-field">
                           <span>Min</span>
                           <input
+                            id={`sd-mod-min-${frame.id}-${meta.target}`}
+                            name={`sd-mod-min-${frame.id}-${meta.target}`}
                             type="number"
                             className="comb-num sd-mod-num"
                             min={meta.boundsMin}
@@ -1514,6 +1522,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                         <label className="sd-mod-field">
                           <span>Max</span>
                           <input
+                            id={`sd-mod-max-${frame.id}-${meta.target}`}
+                            name={`sd-mod-max-${frame.id}-${meta.target}`}
                             type="number"
                             className="comb-num sd-mod-num"
                             min={meta.boundsMin}
@@ -1535,6 +1545,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                         <label className="sd-mod-field">
                           <span>Cycles</span>
                           <input
+                            id={`sd-mod-cycles-${frame.id}-${meta.target}`}
+                            name={`sd-mod-cycles-${frame.id}-${meta.target}`}
                             type="number"
                             className="comb-num sd-mod-num"
                             min={0.25}
@@ -1656,6 +1668,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                     <div className="combinator-row">
                       <label className="comb-check">
                         <input
+                          id={`sd-every-enabled-${frame.id}`}
+                          name={`sd-every-enabled-${frame.id}`}
                           type="checkbox"
                           checked={tf.every.enabled}
                           onChange={(e) =>
@@ -1665,6 +1679,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                         <span>.every(</span>
                       </label>
                       <input
+                        id={`sd-every-cycles-${frame.id}`}
+                        name={`sd-every-cycles-${frame.id}`}
                         type="number"
                         className="comb-num"
                         min={2}
@@ -1679,6 +1695,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       />
                       <span>,</span>
                       <select
+                        id={`sd-every-action-${frame.id}`}
+                        name={`sd-every-action-${frame.id}`}
                         className="mini-select"
                         value={tf.every.action}
                         onChange={(e) =>
@@ -1704,6 +1722,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                     <div className="combinator-row">
                       <label className="comb-check">
                         <input
+                          id={`sd-sometimes-enabled-${frame.id}`}
+                          name={`sd-sometimes-enabled-${frame.id}`}
                           type="checkbox"
                           checked={tf.sometimes.enabled}
                           onChange={(e) =>
@@ -1716,6 +1736,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                         <span>.sometimesBy(</span>
                       </label>
                       <input
+                        id={`sd-sometimes-prob-${frame.id}`}
+                        name={`sd-sometimes-prob-${frame.id}`}
                         type="number"
                         className="comb-num"
                         min={0.1}
@@ -1731,6 +1753,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       />
                       <span>,</span>
                       <select
+                        id={`sd-sometimes-action-${frame.id}`}
+                        name={`sd-sometimes-action-${frame.id}`}
                         className="mini-select"
                         value={tf.sometimes.action}
                         onChange={(e) =>
@@ -1753,6 +1777,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       <div className="combinator-row">
                         <label className="comb-check">
                           <input
+                            id={`sd-off-enabled-${frame.id}`}
+                            name={`sd-off-enabled-${frame.id}`}
                             type="checkbox"
                             checked={tf.off.enabled}
                             onChange={(e) =>
@@ -1762,6 +1788,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                           <span>.off(</span>
                         </label>
                         <select
+                          id={`sd-off-time-${frame.id}`}
+                          name={`sd-off-time-${frame.id}`}
                           className="mini-select"
                           value={tf.off.time}
                           onChange={(e) =>
@@ -1778,6 +1806,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                         </select>
                         <span>, +</span>
                         <input
+                          id={`sd-off-semitones-${frame.id}`}
+                          name={`sd-off-semitones-${frame.id}`}
                           type="number"
                           className="comb-num"
                           min={-24}
@@ -1811,13 +1841,15 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       <span className="sd-field-label">Role</span>
                       <div className="sd-field-control sd-role-control">
                         <select
+                          id={`sd-track-role-${frame.id}`}
+                          name={`sd-track-role-${frame.id}`}
                           className="mini-select"
                           value={pendingRole ?? frame.role}
                           onChange={(e) => {
                             const nextRole = e.target.value as Role;
                             setPendingRole(nextRole === frame.role ? null : nextRole);
                           }}
-                          aria-label="Frame role"
+                          aria-label="Track role"
                         >
                           {ROLE_CATALOG.map((meta) => (
                             <option key={meta.id} value={meta.id}>
@@ -1925,6 +1957,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                           {frame.key.mode === 'custom' && (
                             <div className="sd-custom-key-selects">
                               <select
+                                id={`sd-track-key-root-${frame.id}`}
+                                name={`sd-track-key-root-${frame.id}`}
                                 className="mini-select"
                                 value={frame.key.root || projectKey.root}
                                 onChange={(e) => {
@@ -1945,6 +1979,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                                 ))}
                               </select>
                               <select
+                                id={`sd-track-key-scale-${frame.id}`}
+                                name={`sd-track-key-scale-${frame.id}`}
                                 className="mini-select"
                                 value={frame.key.scale || projectKey.scale}
                                 onChange={(e) => {
@@ -1976,6 +2012,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                         <span className="sd-field-label">Octave</span>
                         <div className="sd-field-control">
                           <select
+                            id={`sd-track-octave-${frame.id}`}
+                            name={`sd-track-octave-${frame.id}`}
                             className="mini-select"
                             value={frame.octave ?? p.noteOctave}
                             onChange={(e) => {
@@ -1986,7 +2024,7 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                                 params: { ...f.params, noteOctave: oct },
                               }));
                             }}
-                            aria-label="Frame octave"
+                            aria-label="Track octave"
                           >
                             {[1, 2, 3, 4, 5, 6].map((o) => (
                               <option key={o} value={o}>C{o}</option>
@@ -2002,6 +2040,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                         <span className="sd-field-label">Steps / bar</span>
                         <div className="sd-field-control sd-steps-control">
                           <select
+                            id={`sd-track-steps-preset-${frame.id}`}
+                            name={`sd-track-steps-preset-${frame.id}`}
                             className="mini-select"
                             value={isPresetSteps ? String(effectiveSteps) : 'custom'}
                             onChange={(e) => {
@@ -2020,6 +2060,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                             )}
                           </select>
                           <input
+                            id={`sd-track-steps-custom-${frame.id}`}
+                            name={`sd-track-steps-custom-${frame.id}`}
                             type="number"
                             className="comb-num sd-steps-input"
                             min={1}
@@ -2050,6 +2092,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       <span className="sd-field-label">Bank</span>
                       <div className="sd-field-control">
                         <select
+                          id={`sd-track-bank-${frame.id}`}
+                          name={`sd-track-bank-${frame.id}`}
                           className="mini-select"
                           value={frame.source.bank ?? p.bank ?? ''}
                           onChange={(e) => {
@@ -2063,7 +2107,7 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                               };
                             });
                           }}
-                          aria-label="Frame drum bank"
+                          aria-label="Track drum bank"
                         >
                           {DRUM_BANKS.map((b) => (
                             <option key={b.id || 'default'} value={b.id}>
@@ -2079,6 +2123,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                       <span className="sd-field-label">Orbit</span>
                       <div className="sd-field-control">
                         <select
+                          id={`sd-track-orbit-${frame.id}`}
+                          name={`sd-track-orbit-${frame.id}`}
                           className="mini-select"
                           value={p.orbit}
                           onChange={(e) => setParam('orbit', Number(e.target.value))}

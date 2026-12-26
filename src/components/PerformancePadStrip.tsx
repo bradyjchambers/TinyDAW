@@ -625,6 +625,8 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
             <label className="insp-field" title="Comma-separated notes or drum hits (e.g. c3,e3,g3)">
               <span>Notes / Hits</span>
               <input
+                id={`pad-insp-notes-${selectedCell.id}`}
+                name={`pad-insp-notes-${selectedCell.id}`}
                 type="text"
                 placeholder="e.g. c3,e3,g3"
                 value={notesDraft}
@@ -647,6 +649,8 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
             <label className="insp-field" title="Held note length in grid steps (1..16)">
               <span>Len ({selectedCell.length})</span>
               <input
+                id={`pad-insp-len-${selectedCell.id}`}
+                name={`pad-insp-len-${selectedCell.id}`}
                 type="number"
                 min={1}
                 max={16}
@@ -663,6 +667,8 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
               <label className="insp-field" title="Sample variation :n">
                 <span>Var :{selectedCell.variant ?? 0}</span>
                 <input
+                  id={`pad-insp-var-${selectedCell.id}`}
+                  name={`pad-insp-var-${selectedCell.id}`}
                   type="number"
                   min={0}
                   max={15}
@@ -678,6 +684,8 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
             <label className="insp-field" title="Ratchet / subdivision (*1..*8)">
               <span>Ratchet *{selectedCell.subdiv ?? 1}</span>
               <select
+                id={`pad-insp-ratchet-${selectedCell.id}`}
+                name={`pad-insp-ratchet-${selectedCell.id}`}
                 value={selectedCell.subdiv ?? 1}
                 onChange={(e) => {
                   const subdiv = Number(e.target.value);
@@ -693,6 +701,8 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
             <label className="insp-field" title="Trigger probability (?0.1..1.0)">
               <span>Prob {Math.round((selectedCell.probability ?? 1) * 100)}%</span>
               <input
+                id={`pad-insp-prob-${selectedCell.id}`}
+                name={`pad-insp-prob-${selectedCell.id}`}
                 type="range"
                 min={0.1}
                 max={1}
@@ -708,6 +718,8 @@ export const PerformancePadStrip: React.FC<PerformancePadStripProps> = React.mem
             <label className="insp-field wide" title="Cycle alternation <a b c> (comma-separated)">
               <span>Cycle Alt &lt;a,b&gt;</span>
               <input
+                id={`pad-insp-alt-${selectedCell.id}`}
+                name={`pad-insp-alt-${selectedCell.id}`}
                 type="text"
                 placeholder="e.g. bd,rim"
                 value={(selectedCell.altValues || []).join(',')}

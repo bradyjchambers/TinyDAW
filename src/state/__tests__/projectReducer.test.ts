@@ -12,7 +12,7 @@ import {
 } from '../projectReducer';
 
 function makeProject(): StudioProject {
-  return createFactoryProjects()[0];
+  return createFactoryProjects().find((p) => p.id === 'proj_techno_909')!;
 }
 
 describe('createFrameForRole & duplicateFrameItem', () => {

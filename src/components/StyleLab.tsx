@@ -93,9 +93,9 @@ const DERIVED_TOKEN_ROWS: ReadonlyArray<{ token: string; label: string; cssVar: 
   { token: '--text-dim', label: 'Secondary text', cssVar: 'var(--text-dim)' },
   { token: '--text-muted', label: 'Muted text', cssVar: 'var(--text-muted)' },
   { token: '--ink', label: 'Dark ink on bright fill', cssVar: 'var(--ink)' },
-  { token: '--accent', label: 'Primary accent (Bistro Ember)', cssVar: 'var(--accent)' },
-  { token: '--accent-secondary', label: 'Secondary accent (Espresso Crema)', cssVar: 'var(--accent-secondary)' },
-  { token: '--select', label: 'Selection / playhead (Golden Crêpe)', cssVar: 'var(--select)' },
+  { token: '--accent', label: 'Primary accent (Terracotta)', cssVar: 'var(--accent)' },
+  { token: '--accent-secondary', label: 'Secondary accent (Warm Ochre)', cssVar: 'var(--accent-secondary)' },
+  { token: '--select', label: 'Selection / playhead (Warm Gold)', cssVar: 'var(--select)' },
   { token: '--soft', label: 'Soft tint fill', cssVar: 'var(--soft)' },
 ];
 
@@ -205,7 +205,7 @@ export const StyleLab: React.FC<StyleLabProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'tinydaw-palette.json';
+    link.download = 'beatsketch-palette.json';
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -234,15 +234,15 @@ export const StyleLab: React.FC<StyleLabProps> = ({
         <div className="style-lab-header-left">
           <button type="button" className="mini-btn" onClick={onBackToStudio}>
             <ArrowLeft size={14} />
-            <span>Back to Studio</span>
+            <span>Back to Beatsketch</span>
           </button>
           <div className="style-lab-title-wrap">
             <h1 className="style-lab-title">
               <BrandLogo size={28} />
-              <span>TinyDAW Style Lab</span>
+              <span>Beatsketch Style Lab</span>
             </h1>
             <p className="style-lab-subtitle">
-              Live 5-colour token editor — changes update the real TinyDAW theme immediately
+              Live 5-colour token editor — changes update the real Beatsketch theme immediately
             </p>
           </div>
         </div>
@@ -271,6 +271,8 @@ export const StyleLab: React.FC<StyleLabProps> = ({
                   </div>
                   <div className="palette-swatch-row">
                     <input
+                      id={`style-lab-picker-${key}`}
+                      name={`style-lab-picker-${key}`}
                       type="color"
                       className="palette-color-picker"
                       value={palette[key]}
@@ -278,6 +280,8 @@ export const StyleLab: React.FC<StyleLabProps> = ({
                       onChange={(e) => handlePickerChange(key, e.target.value)}
                     />
                     <input
+                      id={`style-lab-hex-${key}`}
+                      name={`style-lab-hex-${key}`}
                       type="text"
                       className={`palette-hex-input ${isValidDraft ? '' : 'is-invalid'}`}
                       value={hexInputs[key]}
@@ -484,7 +488,7 @@ export const StyleLab: React.FC<StyleLabProps> = ({
 
             <div className="gallery-block gallery-split">
               <div>
-                <div className="gallery-label">Explorer Row</div>
+                <div className="gallery-label">Library Row</div>
                 <div className="browser-item selected">
                   <div className="browser-item-main">
                     <div className="browser-item-top">
@@ -557,6 +561,8 @@ export const StyleLab: React.FC<StyleLabProps> = ({
 
           <div className="style-lab-json-panel">
             <textarea
+              id="style-lab-json-input"
+              name="style-lab-json-input"
               className="style-lab-json-textarea"
               value={jsonInput}
               onChange={(e) => {

@@ -76,16 +76,16 @@ function deriveNeutralScale(quaternaryHex: string) {
 
 function deriveRoleShades(palette: StudioPalette, surface: string) {
   const pRgb = hexToRgb(palette.primary);
-  const pHsl = rgbToHsl(pRgb.r, pRgb.g, pRgb.b);
+  void pRgb;
   const qRgb = hexToRgb(palette.quaternary);
   const qHsl = rgbToHsl(qRgb.r, qRgb.g, qRgb.b);
   const tRgb = hexToRgb(palette.tertiary);
   const tHsl = rgbToHsl(tRgb.r, tRgb.g, tRgb.b);
 
-  const drums = palette.primary;
-  const percussion = hslToHex(pHsl.h, Math.min(100, pHsl.s * 1.02), Math.min(86, pHsl.l + 12.5));
+  const drums = mixHex(palette.secondary, palette.quaternary, 0.35);
+  const percussion = mixHex(palette.secondary, palette.quinary, 0.35);
   const sampler = ensureMinContrast(
-    hslToHex(pHsl.h, pHsl.s * 0.72, Math.max(24, pHsl.l - 12)),
+    hslToHex(qHsl.h - 14, Math.min(100, qHsl.s * 0.9), Math.max(24, qHsl.l - 4)),
     surface,
     3.1,
     'lighter'
@@ -338,18 +338,16 @@ export function deriveThemeTokens(
     '--knob-pointer': p.quinary,
     '--knob-pointer-mod': p.secondary,
 
-    // Brand mark tokens (plain café plate, folded crêpe, leaned cigarette & smoke)
-    '--brand-plate': p.quinary,
-    '--brand-plate-shade': mixHex(p.quinary, p.quaternary, 0.24),
-    '--brand-plate-edge': mixHex(p.quinary, p.quaternary, 0.4),
-    '--brand-crepe': p.secondary,
-    '--brand-crepe-toast': p.quaternary,
-    '--brand-cig-paper': mixHex(p.quinary, '#ffffff', 0.45),
-    '--brand-cig-filter': p.quaternary,
-    '--brand-ember': p.primary,
-    '--brand-smoke': p.tertiary,
+    // Sketchbook logo mark tokens
+    '--brand-paper': p.quinary,
+    '--brand-paper-edge': mixHex(p.quinary, p.quaternary, 0.35),
+    '--brand-rule': mixHex(p.quinary, p.quaternary, 0.22),
+    '--brand-step-fill': p.primary,
+    '--brand-step-empty': mixHex(p.quinary, p.quaternary, 0.45),
+    '--brand-step-stroke': p.quaternary,
+    '--brand-wave': p.tertiary,
 
-    // Frame palette (3 families, Golden Crêpe reserved for selection/playhead)
+    // Track role colour palette (terracotta reserved for transport/record/errors)
     '--frame-color-0': roles.drums,
     '--frame-color-1': roles.lead,
     '--frame-color-2': roles.chords,

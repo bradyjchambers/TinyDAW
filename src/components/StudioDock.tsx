@@ -25,7 +25,7 @@ export interface StudioDockProps {
 }
 
 const DOCK_TABS: ReadonlyArray<{ id: 'sound' | 'play'; label: string; title: string }> = [
-  { id: 'sound', label: 'Shape', title: 'Macros, synth, filter, FX & track controls' },
+  { id: 'sound', label: 'Sound', title: 'Macros, synth, filter, FX & track controls' },
   { id: 'play', label: 'Jam', title: 'Live keyboard, scale pads, chord pads & drum pads (P)' },
 ];
 
@@ -52,20 +52,20 @@ export const StudioDock: React.FC<StudioDockProps> = ({
     <section
       className={`studio-dock ${open ? 'is-open' : 'is-collapsed'}`}
       style={open ? { height } : undefined}
-      aria-label="Studio Dock"
+      aria-label="Sound and Jam Panel"
     >
       {open && onStartResize && (
         <div
           className={`resize-handle-y ${isResizing ? 'is-dragging' : ''}`}
           role="separator"
           aria-orientation="horizontal"
-          aria-label="Resize Studio Dock"
+          aria-label="Resize Sound Panel"
           onPointerDown={onStartResize}
         />
       )}
 
       <div className="studio-dock-header">
-        <div className="studio-dock-tabs" role="tablist" aria-label="Studio Dock Views">
+        <div className="studio-dock-tabs" role="tablist" aria-label="Panel Views">
           {DOCK_TABS.map((tab) => {
             const isActive = open && activeTab === tab.id;
             return (
@@ -97,6 +97,8 @@ export const StudioDock: React.FC<StudioDockProps> = ({
             </span>
           )}
           <select
+            id="studio-dock-active-track"
+            name="studio-dock-active-track"
             className="studio-select studio-dock-track-select"
             value={selectedFrame?.id ?? ''}
             disabled={project.frames.length === 0}
@@ -131,18 +133,18 @@ export const StudioDock: React.FC<StudioDockProps> = ({
               type="button"
               className="mini-btn"
               onClick={onExpandStage}
-              title="Expand Play surface to full-stage Focus view"
+              title="Expand Jam to full screen"
             >
               <Maximize2 size={12} aria-hidden="true" />
-              <span>Focus</span>
+              <span>Full Screen</span>
             </button>
           )}
           <button
             type="button"
             className="mini-icon-btn"
             onClick={onToggleOpen}
-            title={open ? 'Collapse Studio Dock' : 'Expand Studio Dock'}
-            aria-label={open ? 'Collapse Studio Dock' : 'Expand Studio Dock'}
+            title={open ? 'Collapse Panel' : 'Expand Panel'}
+            aria-label={open ? 'Collapse Panel' : 'Expand Panel'}
           >
             {open ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
           </button>

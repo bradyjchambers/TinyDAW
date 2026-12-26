@@ -318,6 +318,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               </label>
               <input
                 id="settings-latency-slider"
+                name="settings-latency-slider"
                 type="range"
                 className="settings-range"
                 min={MIN_LATENCY_MS}
@@ -426,6 +427,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </button>
 
                 <select
+                  id="settings-midi-device"
+                  name="settings-midi-device"
                   className="mini-select settings-midi-select"
                   aria-label="MIDI Input Device"
                   value={midiState.activeDeviceId ?? ''}
@@ -459,6 +462,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               <label className="settings-inline-field">
                 <span>Record Mode</span>
                 <select
+                  id="settings-record-mode"
+                  name="settings-record-mode"
                   className="mini-select"
                   value={recordMode}
                   onChange={(e) => onChangeRecordMode(e.target.value as RecordMode)}
@@ -472,6 +477,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
               <label className="settings-check-field">
                 <input
+                  id="settings-count-in"
+                  name="settings-count-in"
                   type="checkbox"
                   checked={countIn}
                   onChange={onToggleCountIn}
@@ -486,7 +493,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
             <section className="settings-section" aria-label="Custom Sample Packs">
               <div className="settings-section-head">
                 <h3>
-                  <PackagePlus size={12} /> Custom Sample Packs (samples())
+                  <PackagePlus size={12} /> Custom Sample Packs
                 </h3>
                 <span className="settings-readout">{customSampleUrls.length} / 12</span>
               </div>
@@ -506,6 +513,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 }}
               >
                 <input
+                  id="settings-custom-pack-url"
+                  name="settings-custom-pack-url"
                   type="text"
                   className="settings-pack-input"
                   placeholder="https://.../strudel.json or github:user/repo"
@@ -529,7 +538,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
               {customSampleUrls.length === 0 ? (
                 <p className="muted-hint">
-                  Add community Strudel sample manifests (JSON) to expand TinyDAW with custom EDM kits &amp; one-shots.
+                  Add community Strudel sample manifests (JSON) to expand Beatsketch with custom kits &amp; one-shots.
                 </p>
               ) : (
                 <ul className="settings-pack-list">

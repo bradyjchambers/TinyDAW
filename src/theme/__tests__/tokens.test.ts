@@ -167,7 +167,7 @@ describe('derived theme tokens & contrast checks', () => {
 
     expect(customTokens['--bg']).not.toBe(defaultTokens['--bg']);
     expect(customTokens['--surface']).not.toBe(defaultTokens['--surface']);
-    expect(customTokens['--role-drums']).toBe('#f97316');
+    expect(customTokens['--role-drums']).toBe(mixHex(custom.secondary, custom.quaternary, 0.35));
     expect(customTokens['--role-lead']).toBe('#6d597a');
     expect(customTokens['--role-chords']).toBe('#b8a9c9');
     expect(customTokens['--role-percussion']).not.toBe(defaultTokens['--role-percussion']);

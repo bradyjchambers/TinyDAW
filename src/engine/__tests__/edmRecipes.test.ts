@@ -5,7 +5,7 @@ import { applyEdmRecipeToFrames, buildDefaultSongBlocks, generateBassFromChords 
 
 describe('edmRecipes', () => {
   it('builds default 4-bar SongBlocks for every snapshot', () => {
-    const proj = createFactoryProjects()[0];
+    const proj = createFactoryProjects().find((p) => p.id === 'proj_techno_909')!;
     const blocks = buildDefaultSongBlocks(proj.snapshots);
     expect(blocks).toHaveLength(proj.snapshots.length);
     for (let i = 0; i < proj.snapshots.length; i++) {
@@ -15,7 +15,7 @@ describe('edmRecipes', () => {
   });
 
   it('applies breakdown recipe non-mutatingly (mutes drums, softens bass, opens space)', () => {
-    const proj = createFactoryProjects()[0];
+    const proj = createFactoryProjects().find((p) => p.id === 'proj_techno_909')!;
     const origKickMuted = proj.frames[0].muted;
     const origBassLpf = proj.frames.find((f) => f.role === 'bass')!.params.lpf;
     const res = applyEdmRecipeToFrames(proj.frames, 'breakdown', proj.loopBars, proj.grid, proj.key);
@@ -35,7 +35,7 @@ describe('edmRecipes', () => {
   });
 
   it('applies buildup recipe (adds HPF sweep, drum fast2 every(2), and riser texture if missing)', () => {
-    const proj = createFactoryProjects()[0];
+    const proj = createFactoryProjects().find((p) => p.id === 'proj_techno_909')!;
     const withoutTexture = proj.frames.filter((f) => f.role !== 'texture');
     const res = applyEdmRecipeToFrames(withoutTexture, 'buildup', proj.loopBars, proj.grid, proj.key);
 
@@ -53,7 +53,7 @@ describe('edmRecipes', () => {
   });
 
   it('applies dropPeak recipe (unmutes drums/bass, clears HPF sweep, adds sidechain pump)', () => {
-    const proj = createFactoryProjects()[0];
+    const proj = createFactoryProjects().find((p) => p.id === 'proj_techno_909')!;
     const breakdown = applyEdmRecipeToFrames(proj.frames, 'breakdown', proj.loopBars, proj.grid, proj.key);
     const buildup = applyEdmRecipeToFrames(breakdown.frames, 'buildup', proj.loopBars, proj.grid, proj.key);
     const drop = applyEdmRecipeToFrames(buildup.frames, 'dropPeak', proj.loopBars, proj.grid, proj.key);
@@ -72,7 +72,7 @@ describe('edmRecipes', () => {
   });
 
   it('generates bass cells locked to chords track roots in notes and degrees modes', () => {
-    const proj = createFactoryProjects()[0];
+    const proj = createFactoryProjects().find((p) => p.id === 'proj_techno_909')!;
     const chords = proj.frames.find((f) => f.role === 'chords')!;
     const bass = proj.frames.find((f) => f.role === 'bass')!;
 

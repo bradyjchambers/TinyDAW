@@ -148,7 +148,7 @@ export const SceneRack: React.FC<SceneRackProps> = ({
           <div className="scene-empty-state" role="status">
             <p>
               No tracks yet. Click <strong>+ Add Track</strong> below to pick an instrument,
-              or drag any sound from the Sound Library to start.
+              or drag any sound from the Library to start.
             </p>
           </div>
         ) : (

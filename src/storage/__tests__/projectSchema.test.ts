@@ -410,9 +410,9 @@ describe('projectSchema', () => {
     expect(res.project.frames[0].role).toBe('drums');
   });
 
-  it('validates all 8 native v3 factory projects and 37 snapshots losslessly with identical compiled output', () => {
+  it('validates all 9 native v3 factory projects and 39 snapshots losslessly with identical compiled output', () => {
     const factories = createFactoryProjects();
-    expect(factories).toHaveLength(8);
+    expect(factories).toHaveLength(9);
 
     let totalSnapshots = 0;
     for (const factory of factories) {
@@ -431,7 +431,7 @@ describe('projectSchema', () => {
       expect(compileProject(res.project)).toBe(compileProject(factory));
     }
 
-    expect(totalSnapshots).toBe(37);
+    expect(totalSnapshots).toBe(39);
   });
 
   it('auto-migrates tinydaw_project_v2 to _v3 on loadStoredProject while keeping _v2 intact', () => {

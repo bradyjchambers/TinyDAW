@@ -168,7 +168,7 @@ export const SongStrip: React.FC<SongStripProps> = ({
   return (
     <section
       className={`song-strip ${collapsed ? 'is-collapsed' : ''}`}
-      aria-label="Song Sections and Arrangement"
+      aria-label="Song Sections"
     >
       <div className="song-strip-left">
         <button
@@ -176,8 +176,8 @@ export const SongStrip: React.FC<SongStripProps> = ({
           className="mini-icon-btn song-strip-collapse"
           onClick={() => setCollapsed((v) => !v)}
           aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Expand Song Strip' : 'Collapse Song Strip'}
-          title={collapsed ? 'Expand Song Strip' : 'Collapse Song Strip'}
+          aria-label={collapsed ? 'Expand Song' : 'Collapse Song'}
+          title={collapsed ? 'Expand Song' : 'Collapse Song'}
         >
           {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
         </button>
@@ -206,7 +206,7 @@ export const SongStrip: React.FC<SongStripProps> = ({
         {collapsed && (
           <span className="song-strip-summary">
             {playMode === 'song'
-              ? `${songBlocks.length} blocks · ${totalBars}B (${formatDuration(totalBars, bpm)})`
+              ? `${songBlocks.length} sections · ${totalBars}B (${formatDuration(totalBars, bpm)})`
               : `${snapshots.length} sections`}
           </span>
         )}
@@ -265,6 +265,8 @@ export const SongStrip: React.FC<SongStripProps> = ({
                         <div className="song-popover song-section-popover" role="dialog" aria-label={`Edit ${label}`}>
                           <div className="song-rename-row">
                             <input
+                              id={`song-section-rename-${sc.id}`}
+                              name={`song-section-rename-${sc.id}`}
                               type="text"
                               value={renameDraft}
                               onChange={(e) => setRenameDraft(e.target.value)}
@@ -296,7 +298,7 @@ export const SongStrip: React.FC<SongStripProps> = ({
                             }}
                           >
                             <Save size={12} aria-hidden="true" />
-                            <span>Update with current mix</span>
+                            <span>Update with current tracks</span>
                           </button>
                           {snapshots.length > 1 && (
                             <button
@@ -344,7 +346,7 @@ export const SongStrip: React.FC<SongStripProps> = ({
                       }}
                     >
                       <Save size={12} aria-hidden="true" />
-                      <span>Save Current Mix</span>
+                      <span>Save Current Section</span>
                     </button>
                     <button
                       type="button"
@@ -417,7 +419,7 @@ export const SongStrip: React.FC<SongStripProps> = ({
                         type="button"
                         className="song-block-bars"
                         onClick={() => cycleBlockBars(block.id)}
-                        title="Click to cycle block length (2B → 4B → 8B → 16B)"
+                        title="Click to cycle section length (2B → 4B → 8B → 16B)"
                       >
                         {isCurrent ? `B${activeSongBlockBar + 1}/${block.bars}` : `${block.bars}B`}
                       </button>
@@ -449,8 +451,8 @@ export const SongStrip: React.FC<SongStripProps> = ({
                             type="button"
                             className="song-block-mini-btn"
                             onClick={() => removeBlock(block.id)}
-                            aria-label={`Remove ${label} block`}
-                            title="Remove block"
+                            aria-label={`Remove ${label} section`}
+                            title="Remove section"
                           >
                             <X size={10} />
                           </button>
@@ -472,10 +474,10 @@ export const SongStrip: React.FC<SongStripProps> = ({
                   aria-haspopup="menu"
                   aria-expanded={blockMenuOpen}
                   onClick={() => setBlockMenuOpen((v) => !v)}
-                  title="Append a section block to the song arrangement"
+                  title="Append a section to the song"
                 >
                   <Plus size={12} />
-                  <span>Block</span>
+                  <span>Section</span>
                 </button>
                 {blockMenuOpen && (
                   <div className="song-popover" role="menu" aria-label="Append Section Block">
@@ -513,6 +515,8 @@ export const SongStrip: React.FC<SongStripProps> = ({
         <label className="song-swing-control" title="Global Swing groove applied to off-beat 8ths">
           <span className="lcd-label">SWING</span>
           <select
+            id="song-swing-select"
+            name="song-swing-select"
             className="studio-select compact-select"
             value={swingValue}
             onChange={(e) => onSwingChange(Number(e.target.value))}

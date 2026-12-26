@@ -409,8 +409,8 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
 
   const laneSoundOptions = useMemo(
     () => [
-      ...DRUM_HITS.map((d) => ({ id: d.id, label: `${d.id} · ${d.label}` })),
-      ...DIRT_SAMPLES.map((s) => ({ id: s.id, label: `${s.id} · ${s.label}` })),
+      ...DRUM_HITS.map((d) => ({ id: d.id, label: `${d.label} · ${d.id}` })),
+      ...DIRT_SAMPLES.map((s) => ({ id: s.id, label: `${s.shortLabel} · ${s.id}` })),
     ],
     [],
   );
@@ -488,9 +488,9 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
     });
   };
 
-  const formatCellDisplay = (cell: Cell): { main: string; sub?: string } => {
+  const formatCellDisplay = (cell: Cell): { main: string; sub?: string; isWordMain?: boolean } => {
     if (cell.notes.length === 0) {
-      return { main: '+', sub: 'empty' };
+      return { main: '' };
     }
     if (frame.role === 'sampler') {
       const sliceCount = Math.max(1, Math.round(frame.sampler?.sliceCount ?? 8));
@@ -526,10 +526,15 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
       }
     }
     if ((laneMode || frame.pitchInput === 'none') && cell.notes.length === 1) {
-      return {
-        main,
-        sub: drumLabelMap.get(cell.notes[0]),
-      };
+      const plainLabel = drumLabelMap.get(cell.notes[0]);
+      if (plainLabel) {
+        return {
+          main: plainLabel,
+          sub: cell.notes[0],
+          isWordMain: true,
+        };
+      }
+      return { main };
     }
     return { main };
   };
@@ -1004,307 +1009,335 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
     }
   };
 
-  const renderCellGrid = (cells: Cell[], laneId?: string, laneBank?: string, laneSound?: string) => (
-    <div className="step-chips">
-      {cells.map((cell, idx) => {
-        const isPlayingNow = activePlayheadStep === idx;
-        const isCellSelected = selectedCellId === cell.id;
-        const isTrialCell = Boolean(
-          trialState &&
-            trialState.frameId === frame.id &&
-            trialState.cellId === cell.id &&
-            trialState.laneId === laneId,
-        );
-        const displayCell =
-          isTrialCell && trialState ? applyTrialCandidateToCell(cell, trialState) : cell;
-        const isEmptySlot = !isTrialCell && isEmptyRestCell(cell);
-        const isDropTarget = dropOverCellId === cell.id;
-        const display = formatCellDisplay(displayCell);
+  const renderCellGrid = (cells: Cell[], laneId?: string, laneBank?: string, laneSound?: string) => {
+    const ROW_LEN = 16;
+    const rows: Array<{ startIdx: number; items: Cell[] }> = [];
+    for (let i = 0; i < cells.length; i += ROW_LEN) {
+      rows.push({ startIdx: i, items: cells.slice(i, i + ROW_LEN) });
+    }
+    if (rows.length === 0) rows.push({ startIdx: 0, items: [] });
 
-        return (
-          <div
-            key={cell.id}
-            role="button"
-            tabIndex={0}
-            aria-pressed={cell.active && !isEmptySlot}
-            aria-current={isCellSelected ? 'step' : undefined}
-            aria-label={
-              isTrialCell && trialState
-                ? `Step ${idx + 1}, Trial candidate ${trialState.candidate.label}`
-                : isEmptySlot
-                  ? `Step ${idx + 1}, empty`
-                  : `Step ${idx + 1}, ${display.main}, ${cell.active ? 'active' : 'muted'}`
-            }
-            draggable={!laneMode}
-            onDragStart={
-              !laneMode
-                ? (e) => {
-                    e.stopPropagation();
-                    setStudioDragData(
-                      e,
-                      { kind: 'step', frameId: frame.id, cellId: cell.id, ...(laneId ? { laneId } : {}) },
-                      cell.notes.join(',') || '~',
-                    );
-                  }
-                : undefined
-            }
-            onDragOver={(e) => {
-              if (hasStudioDragData(e)) {
-                e.preventDefault();
-                e.stopPropagation();
-                setDropOverCellId(cell.id);
-                setDropOverRow(false);
-              }
-            }}
-            onDragLeave={() => {
-              if (dropOverCellId === cell.id) setDropOverCellId(null);
-            }}
-            onDrop={(e) => handleDropOnCell(e, cell.id, laneId)}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (!isSelected) onSelectFrame();
-              onSelectCell(cell.id, laneId ?? null);
-              onToggleCellActive(cell.id, laneId);
-            }}
-            onPointerDown={
-              laneMode
-                ? (e) => {
-                    if (e.button !== 0) return;
-                    if ((e.target as HTMLElement).closest('.step-led-btn, .step-vel-handle')) return;
-                    e.stopPropagation();
-                    if (e.altKey && isEmptySlot) {
-                      onStartTrial?.(cell.id, laneId ?? null);
-                      return;
+    return (
+      <div className="step-chips">
+        {rows.map((row) => {
+          const isSparse = row.items.length > 0 && row.items.length <= 8;
+          return (
+            <div
+              key={`${laneId ?? 'main'}-row-${row.startIdx}`}
+              className={`step-chips-row ${isSparse ? 'is-sparse' : ''}`}
+            >
+              {row.items.map((cell, localIdx) => {
+                const idx = row.startIdx + localIdx;
+                const isPlayingNow = activePlayheadStep === idx;
+                const isCellSelected = selectedCellId === cell.id;
+                const isTrialCell = Boolean(
+                  trialState &&
+                    trialState.frameId === frame.id &&
+                    trialState.cellId === cell.id &&
+                    trialState.laneId === laneId,
+                );
+                const displayCell =
+                  isTrialCell && trialState ? applyTrialCandidateToCell(cell, trialState) : cell;
+                const isEmptySlot = !isTrialCell && isEmptyRestCell(cell);
+                const isDropTarget = dropOverCellId === cell.id;
+                const display = formatCellDisplay(displayCell);
+
+                return (
+                  <div
+                    key={cell.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={cell.active && !isEmptySlot}
+                    aria-current={isCellSelected ? 'step' : undefined}
+                    aria-label={
+                      isTrialCell && trialState
+                        ? `Step ${idx + 1}, Trial candidate ${trialState.candidate.label}`
+                        : isEmptySlot
+                          ? `Step ${idx + 1}, empty`
+                          : `Step ${idx + 1}, ${display.main}, ${cell.active ? 'active' : 'muted'}`
                     }
-                    const nextActive = !(cell.active && cell.notes.length > 0);
-                    const coalesceKey = `paint:${frame.id}:${laneId ?? ''}`;
-                    onBeginPaintGesture?.();
-                    paintRef.current = {
-                      laneId: laneId ?? '',
-                      targetActive: nextActive,
-                      touched: new Set([cell.id]),
-                      coalesceKey,
-                    };
-                    if (!isSelected) onSelectFrame();
-                    onSelectCell(cell.id, laneId ?? null);
-                    if (onSetCellActive) {
-                      onSetCellActive(cell.id, nextActive, laneId, coalesceKey);
-                    } else {
+                    draggable={!laneMode}
+                    onDragStart={
+                      !laneMode
+                        ? (e) => {
+                            e.stopPropagation();
+                            setStudioDragData(
+                              e,
+                              { kind: 'step', frameId: frame.id, cellId: cell.id, ...(laneId ? { laneId } : {}) },
+                              cell.notes.join(',') || '~',
+                            );
+                          }
+                        : undefined
+                    }
+                    onDragOver={(e) => {
+                      if (hasStudioDragData(e)) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDropOverCellId(cell.id);
+                        setDropOverRow(false);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dropOverCellId === cell.id) setDropOverCellId(null);
+                    }}
+                    onDrop={(e) => handleDropOnCell(e, cell.id, laneId)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (!isSelected) onSelectFrame();
+                      onSelectCell(cell.id, laneId ?? null);
                       onToggleCellActive(cell.id, laneId);
+                    }}
+                    onPointerDown={
+                      laneMode
+                        ? (e) => {
+                            if (e.button !== 0) return;
+                            if ((e.target as HTMLElement).closest('.step-led-btn, .step-vel-handle')) return;
+                            e.stopPropagation();
+                            if (e.altKey && isEmptySlot) {
+                              onStartTrial?.(cell.id, laneId ?? null);
+                              return;
+                            }
+                            const nextActive = !(cell.active && cell.notes.length > 0);
+                            const coalesceKey = `paint:${frame.id}:${laneId ?? ''}`;
+                            onBeginPaintGesture?.();
+                            paintRef.current = {
+                              laneId: laneId ?? '',
+                              targetActive: nextActive,
+                              touched: new Set([cell.id]),
+                              coalesceKey,
+                            };
+                            if (!isSelected) onSelectFrame();
+                            onSelectCell(cell.id, laneId ?? null);
+                            if (onSetCellActive) {
+                              onSetCellActive(cell.id, nextActive, laneId, coalesceKey);
+                            } else {
+                              onToggleCellActive(cell.id, laneId);
+                            }
+                            if (nextActive) {
+                              const hitNotes = cell.notes.length > 0 ? cell.notes : laneSound ? [laneSound] : [];
+                              auditionCellOnFrame(hitNotes, cell.variant ?? 0, laneBank);
+                            }
+                          }
+                        : undefined
                     }
-                    if (nextActive) {
-                      const hitNotes = cell.notes.length > 0 ? cell.notes : laneSound ? [laneSound] : [];
-                      auditionCellOnFrame(hitNotes, cell.variant ?? 0, laneBank);
+                    onPointerEnter={
+                      laneMode
+                        ? () => {
+                            const paint = paintRef.current;
+                            if (!paint || paint.laneId !== (laneId ?? '') || paint.touched.has(cell.id)) return;
+                            paint.touched.add(cell.id);
+                            onSetCellActive?.(cell.id, paint.targetActive, laneId, paint.coalesceKey);
+                            if (paint.targetActive) {
+                              const hitNotes = cell.notes.length > 0 ? cell.notes : laneSound ? [laneSound] : [];
+                              auditionCellOnFrame(hitNotes, cell.variant ?? 0, laneBank);
+                            }
+                          }
+                        : undefined
                     }
-                  }
-                : undefined
-            }
-            onPointerEnter={
-              laneMode
-                ? () => {
-                    const paint = paintRef.current;
-                    if (!paint || paint.laneId !== (laneId ?? '') || paint.touched.has(cell.id)) return;
-                    paint.touched.add(cell.id);
-                    onSetCellActive?.(cell.id, paint.targetActive, laneId, paint.coalesceKey);
-                    if (paint.targetActive) {
-                      const hitNotes = cell.notes.length > 0 ? cell.notes : laneSound ? [laneSound] : [];
-                      auditionCellOnFrame(hitNotes, cell.variant ?? 0, laneBank);
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === 'Enter' || (laneMode && e.key === ' ')) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (!isSelected) onSelectFrame();
+                        onSelectCell(cell.id, laneId ?? null);
+                        if (laneMode) {
+                          const activating = !(cell.active && cell.notes.length > 0);
+                          onToggleCellActive(cell.id, laneId);
+                          if (activating) {
+                            const hitNotes = cell.notes.length > 0 ? cell.notes : laneSound ? [laneSound] : [];
+                            auditionCellOnFrame(hitNotes, cell.variant ?? 0, laneBank);
+                          }
+                        } else if (cell.active && cell.notes.length > 0) {
+                          auditionCellOnFrame(cell.notes, cell.variant ?? 0, laneBank);
+                        }
+                      } else if (e.key === 'm' || e.key === 'M') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (!isSelected) onSelectFrame();
+                        onSelectCell(cell.id, laneId ?? null);
+                        onToggleCellActive(cell.id, laneId);
+                      }
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (laneMode) return;
+                      if (e.altKey && isEmptySlot) {
+                        onStartTrial?.(cell.id, null);
+                        return;
+                      }
+                      onSelectCell(cell.id, laneId ?? null);
+                      if (cell.active && cell.notes.length > 0) {
+                        auditionCellOnFrame(cell.notes, cell.variant ?? 0, laneBank);
+                      }
+                    }}
+                    onDoubleClick={
+                      laneMode
+                        ? (e) => {
+                            e.stopPropagation();
+                            onInspectStep?.(cell.id, laneId ?? null);
+                          }
+                        : undefined
                     }
-                  }
-                : undefined
-            }
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.key === 'Enter' || (laneMode && e.key === ' ')) {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!isSelected) onSelectFrame();
-                onSelectCell(cell.id, laneId ?? null);
-                if (laneMode) {
-                  const activating = !(cell.active && cell.notes.length > 0);
-                  onToggleCellActive(cell.id, laneId);
-                  if (activating) {
-                    const hitNotes = cell.notes.length > 0 ? cell.notes : laneSound ? [laneSound] : [];
-                    auditionCellOnFrame(hitNotes, cell.variant ?? 0, laneBank);
-                  }
-                } else if (cell.active && cell.notes.length > 0) {
-                  auditionCellOnFrame(cell.notes, cell.variant ?? 0, laneBank);
-                }
-              } else if (e.key === 'm' || e.key === 'M') {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!isSelected) onSelectFrame();
-                onSelectCell(cell.id, laneId ?? null);
-                onToggleCellActive(cell.id, laneId);
-              }
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (laneMode) return;
-              if (e.altKey && isEmptySlot) {
-                onStartTrial?.(cell.id, null);
-                return;
-              }
-              onSelectCell(cell.id, laneId ?? null);
-              if (cell.active && cell.notes.length > 0) {
-                auditionCellOnFrame(cell.notes, cell.variant ?? 0, laneBank);
-              }
-            }}
-            onDoubleClick={
-              laneMode
-                ? (e) => {
-                    e.stopPropagation();
-                    onInspectStep?.(cell.id, laneId ?? null);
-                  }
-                : undefined
-            }
-            className={`step-chip ${laneMode ? 'is-lane-step' : ''} ${
-              idx > 0 && idx % 4 === 0 ? 'is-beat-start' : ''
-            } ${Math.floor(idx / 4) % 2 === 1 ? 'is-beat-alt' : ''} ${
-              isTrialCell
-                ? 'is-trial'
-                : isEmptySlot
-                  ? 'empty-slot'
-                  : cell.active
-                    ? 'active'
-                    : 'muted-step'
-            } ${isPlayingNow ? 'playhead' : ''} ${
-              isCellSelected ? 'step-selected' : ''
-            } ${isDropTarget ? 'drop-target' : ''}`}
-            title={
-              isTrialCell && trialState
-                ? `Trial (${trialState.candidate.label}) — ←/→ candidate, ↑/↓ variation, Enter Keep, Esc Cancel`
-                : laneMode
-                  ? isEmptySlot
-                    ? `Step ${idx + 1} (Empty) — Click or drag to paint hits · Alt+Click to Trial · Drop a sound here`
-                    : `Step ${idx + 1}: ${cell.notes.join(', ')} — Click or drag to toggle · Right-click to mute`
-                  : isEmptySlot
-                    ? `Step ${idx + 1} (Empty) — Click to select · Alt+Click to Trial · Drag any sound/pad here`
-                    : `Step ${idx + 1}: ${cell.notes.join(', ')} — Click to select/inspect · Click LED or Right-Click to mute · Drag to swap (Alt+Drag to copy)`
-            }
-          >
-            <div className="step-top-bar">
-              <span className="step-idx">{idx + 1}</span>
-              {isTrialCell ? (
-                <span className="step-trial-pill">Trial</span>
-              ) : (
-                <button
-                  type="button"
-                  className={`step-led-btn ${cell.active && !isEmptySlot ? 'on' : ''}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!isSelected) onSelectFrame();
-                    onSelectCell(cell.id, laneId ?? null);
-                    onToggleCellActive(cell.id, laneId);
-                  }}
-                  title={cell.active && !isEmptySlot ? 'Mute this step (~)' : 'Activate this step'}
-                  aria-label={`Toggle step ${idx + 1} active`}
-                />
-              )}
+                    className={`step-chip ${laneMode ? 'is-lane-step' : ''} ${
+                      localIdx > 0 && localIdx % 4 === 0 ? 'is-beat-start' : ''
+                    } ${Math.floor(idx / 4) % 2 === 1 ? 'is-beat-alt' : ''} ${
+                      isTrialCell
+                        ? 'is-trial'
+                        : isEmptySlot
+                          ? 'empty-slot'
+                          : cell.active
+                            ? 'active'
+                            : 'muted-step'
+                    } ${isPlayingNow ? 'playhead' : ''} ${
+                      isCellSelected ? 'step-selected' : ''
+                    } ${isDropTarget ? 'drop-target' : ''}`}
+                    title={
+                      isTrialCell && trialState
+                        ? `Trial (${trialState.candidate.label}) — ←/→ candidate, ↑/↓ variation, Enter Keep, Esc Cancel`
+                        : laneMode
+                          ? isEmptySlot
+                            ? `Step ${idx + 1} (Empty) — Click or drag to paint hits · Alt+Click to Trial · Drop a sound here`
+                            : `Step ${idx + 1}: ${cell.notes.join(', ')} — Click or drag to toggle · Right-click to mute`
+                          : isEmptySlot
+                            ? `Step ${idx + 1} (Empty) — Click to select · Alt+Click to Trial · Drag any sound/pad here`
+                            : `Step ${idx + 1}: ${cell.notes.join(', ')} — Click to select/inspect · Click LED or Right-Click to mute · Drag to swap (Alt+Drag to copy)`
+                    }
+                  >
+                    {isEmptySlot ? (
+                      <span className="step-empty-dot" aria-hidden="true" />
+                    ) : (
+                      <>
+                        <div className="step-top-bar">
+                          <span className="step-idx">{idx + 1}</span>
+                          {isTrialCell ? (
+                            <span className="step-trial-pill">Trial</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className={`step-led-btn ${cell.active ? 'on' : ''}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!isSelected) onSelectFrame();
+                                onSelectCell(cell.id, laneId ?? null);
+                                onToggleCellActive(cell.id, laneId);
+                              }}
+                              title={cell.active ? 'Mute this step (~)' : 'Activate this step'}
+                              aria-label={`Toggle step ${idx + 1} active`}
+                            />
+                          )}
+                        </div>
+
+                        {displayCell.altValues && displayCell.altValues.length > 1 ? (
+                          <span className="step-alt-slots" aria-label={`Alternates: ${displayCell.altValues.join(', ')}`}>
+                            {displayCell.altValues.slice(0, 4).map((altTok, altIdx) => (
+                              <span key={altIdx} className="step-alt-seg">
+                                {altTok === '~' ? '·' : altTok}
+                              </span>
+                            ))}
+                          </span>
+                        ) : (
+                          <>
+                            <span className={`step-val ${display.isWordMain ? 'is-word-val' : ''}`}>
+                              {display.main}
+                            </span>
+                            {display.sub ? <span className="step-sub">{display.sub}</span> : null}
+                          </>
+                        )}
+
+                        <span className="step-badges">
+                          {displayCell.length > 1 ? <em className="step-len-badge">×{displayCell.length}</em> : null}
+                          {displayCell.variant ? <em className="badge-var">:{displayCell.variant}</em> : null}
+                          {displayCell.subdiv && displayCell.subdiv > 1 ? <em className="badge-rat">*{displayCell.subdiv}</em> : null}
+                          {displayCell.probability && displayCell.probability < 0.99 ? (
+                            <em className="badge-prob">?{Math.round(displayCell.probability * 100)}</em>
+                          ) : null}
+                        </span>
+
+                        {cell.active && (
+                          <div
+                            className="step-vel-handle"
+                            role="slider"
+                            aria-label={`Step ${idx + 1} velocity`}
+                            aria-valuemin={15}
+                            aria-valuemax={100}
+                            aria-valuenow={Math.round((cell.velocity ?? 1) * 100)}
+                            title={`Velocity ${Math.round((cell.velocity ?? 1) * 100)}% — drag vertically to adjust`}
+                            onPointerDown={(e) => {
+                              if (e.button !== 0) return;
+                              e.stopPropagation();
+                              e.preventDefault();
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                              onBeginPaintGesture?.();
+                              const startVel = cell.velocity ?? 1;
+                              velDragRef.current = {
+                                cellId: cell.id,
+                                laneId,
+                                startY: e.clientY,
+                                startVel,
+                                lastVel: startVel,
+                                notes: cell.notes,
+                                variant: cell.variant ?? 0,
+                                laneBank,
+                              };
+                              setVelDragReadout({ cellId: cell.id, pct: Math.round(startVel * 100) });
+                            }}
+                            onPointerMove={(e) => {
+                              const drag = velDragRef.current;
+                              if (!drag || drag.cellId !== cell.id) return;
+                              e.stopPropagation();
+                              const dy = drag.startY - e.clientY;
+                              const nextRaw = Math.max(0.15, Math.min(1, drag.startVel + dy / 100));
+                              const rounded = Number(nextRaw.toFixed(2));
+                              drag.lastVel = rounded;
+                              setVelDragReadout({ cellId: cell.id, pct: Math.round(rounded * 100) });
+                              setCellVelocity(cell.id, rounded >= 0.99 ? undefined : rounded, laneId);
+                            }}
+                            onPointerUp={(e) => {
+                              const drag = velDragRef.current;
+                              if (!drag || drag.cellId !== cell.id) return;
+                              e.stopPropagation();
+                              velDragRef.current = null;
+                              setVelDragReadout(null);
+                              try {
+                                e.currentTarget.releasePointerCapture(e.pointerId);
+                              } catch {
+                                // ignore
+                              }
+                              onEndPaintGesture?.();
+                              if (drag.notes.length > 0) {
+                                auditionCellOnFrame(drag.notes, drag.variant, drag.laneBank);
+                              }
+                            }}
+                            onPointerCancel={(e) => {
+                              if (!velDragRef.current || velDragRef.current.cellId !== cell.id) return;
+                              e.stopPropagation();
+                              velDragRef.current = null;
+                              setVelDragReadout(null);
+                              onEndPaintGesture?.();
+                            }}
+                          >
+                            <span
+                              className="step-vel-fill"
+                              style={{ width: `${Math.round((cell.velocity ?? 1) * 100)}%` }}
+                            />
+                            {velDragReadout?.cellId === cell.id && (
+                              <span className="step-vel-readout">{velDragReadout.pct}%</span>
+                            )}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-
-            {displayCell.altValues && displayCell.altValues.length > 1 ? (
-              <span className="step-alt-slots" aria-label={`Alternates: ${displayCell.altValues.join(', ')}`}>
-                {displayCell.altValues.slice(0, 4).map((altTok, altIdx) => (
-                  <span key={altIdx} className="step-alt-seg">
-                    {altTok === '~' ? '·' : altTok}
-                  </span>
-                ))}
-              </span>
-            ) : (
-              <>
-                <span className="step-val">{display.main}</span>
-                {display.sub ? <span className="step-sub">{display.sub}</span> : null}
-              </>
-            )}
-
-            <span className="step-badges">
-              {displayCell.length > 1 ? <em className="step-len-badge">×{displayCell.length}</em> : null}
-              {displayCell.variant ? <em className="badge-var">:{displayCell.variant}</em> : null}
-              {displayCell.subdiv && displayCell.subdiv > 1 ? <em className="badge-rat">*{displayCell.subdiv}</em> : null}
-              {displayCell.probability && displayCell.probability < 0.99 ? (
-                <em className="badge-prob">?{Math.round(displayCell.probability * 100)}</em>
-              ) : null}
-            </span>
-
-            {cell.active && !isEmptySlot && (
-              <div
-                className="step-vel-handle"
-                role="slider"
-                aria-label={`Step ${idx + 1} velocity`}
-                aria-valuemin={15}
-                aria-valuemax={100}
-                aria-valuenow={Math.round((cell.velocity ?? 1) * 100)}
-                title={`Velocity ${Math.round((cell.velocity ?? 1) * 100)}% — drag vertically to adjust`}
-                onPointerDown={(e) => {
-                  if (e.button !== 0) return;
-                  e.stopPropagation();
-                  e.preventDefault();
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  onBeginPaintGesture?.();
-                  const startVel = cell.velocity ?? 1;
-                  velDragRef.current = {
-                    cellId: cell.id,
-                    laneId,
-                    startY: e.clientY,
-                    startVel,
-                    lastVel: startVel,
-                    notes: cell.notes,
-                    variant: cell.variant ?? 0,
-                    laneBank,
-                  };
-                  setVelDragReadout({ cellId: cell.id, pct: Math.round(startVel * 100) });
-                }}
-                onPointerMove={(e) => {
-                  const drag = velDragRef.current;
-                  if (!drag || drag.cellId !== cell.id) return;
-                  e.stopPropagation();
-                  const dy = drag.startY - e.clientY;
-                  const nextRaw = Math.max(0.15, Math.min(1, drag.startVel + dy / 100));
-                  const rounded = Number(nextRaw.toFixed(2));
-                  drag.lastVel = rounded;
-                  setVelDragReadout({ cellId: cell.id, pct: Math.round(rounded * 100) });
-                  setCellVelocity(cell.id, rounded >= 0.99 ? undefined : rounded, laneId);
-                }}
-                onPointerUp={(e) => {
-                  const drag = velDragRef.current;
-                  if (!drag || drag.cellId !== cell.id) return;
-                  e.stopPropagation();
-                  velDragRef.current = null;
-                  setVelDragReadout(null);
-                  try {
-                    e.currentTarget.releasePointerCapture(e.pointerId);
-                  } catch {
-                    // ignore
-                  }
-                  onEndPaintGesture?.();
-                  if (drag.notes.length > 0) {
-                    auditionCellOnFrame(drag.notes, drag.variant, drag.laneBank);
-                  }
-                }}
-                onPointerCancel={(e) => {
-                  if (!velDragRef.current || velDragRef.current.cellId !== cell.id) return;
-                  e.stopPropagation();
-                  velDragRef.current = null;
-                  setVelDragReadout(null);
-                  onEndPaintGesture?.();
-                }}
-              >
-                <span
-                  className="step-vel-fill"
-                  style={{ width: `${Math.round((cell.velocity ?? 1) * 100)}%` }}
-                />
-                {velDragReadout?.cellId === cell.id && (
-                  <span className="step-vel-readout">{velDragReadout.pct}%</span>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
+          );
+        })}
+      </div>
+    );
+  };
 
   return (
     <div
@@ -1341,12 +1374,14 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 setCollapsed((prev) => !prev);
               }}
               aria-expanded={!collapsed}
-              aria-label={collapsed ? 'Expand frame' : 'Collapse frame'}
-              title={collapsed ? 'Expand frame' : 'Collapse frame'}
+              aria-label={collapsed ? 'Expand track' : 'Collapse track'}
+              title={collapsed ? 'Expand track' : 'Collapse track'}
             >
               {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
             </button>
             <input
+              id={`track-name-${frame.id}`}
+              name={`track-name-${frame.id}`}
               type="text"
               className="track-name-input"
               value={frame.name}
@@ -1361,7 +1396,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 const name = e.target.value;
                 onUpdateFrame((f) => ({ ...f, name }));
               }}
-              aria-label="Frame name"
+              aria-label="Track name"
             />
             {isOffRole && (
               <span
@@ -1415,7 +1450,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 className="role-badge-btn"
                 aria-haspopup="dialog"
                 aria-expanded={rolePickerOpen}
-                aria-label={`Frame role: ${roleMeta.name}. Click to change role`}
+                aria-label={`Track role: ${roleMeta.name}. Click to change role`}
                 onClick={() => {
                   setRolePickerOpen((prev) => {
                     if (prev) setPendingRole(null);
@@ -1435,7 +1470,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                   ref={rolePopoverRef}
                   className="role-picker-popover"
                   role="dialog"
-                  aria-label="Change frame role"
+                  aria-label="Change track role"
                   style={
                     rolePopoverPos
                       ? {
@@ -1521,8 +1556,10 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
 
             {frame.role !== 'custom' && (
               <select
+                id={`track-preset-${frame.id}`}
+                name={`track-preset-${frame.id}`}
                 className="mini-select preset-select"
-                aria-label="Frame preset"
+                aria-label="Track preset"
                 value={matchedPresetId}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -1552,6 +1589,8 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                   Boolean(currentBank) && !DRUM_BANKS.some((b) => b.id === currentBank);
                 return (
                   <select
+                    id={`track-bank-${frame.id}`}
+                    name={`track-bank-${frame.id}`}
                     className="mini-select"
                     value={currentBank}
                     onChange={(e) => {
@@ -1578,6 +1617,8 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                   Boolean(currentSound) && !baseOptions.some((s) => s.id === currentSound);
                 return (
                   <select
+                    id={`track-synth-${frame.id}`}
+                    name={`track-synth-${frame.id}`}
                     className="mini-select"
                     value={currentSound}
                     onChange={(e) => {
@@ -1669,8 +1710,8 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 type="button"
                 className="mini-icon-btn"
                 onClick={onDuplicateFrame}
-                title="Duplicate Frame"
-                aria-label="Duplicate Frame"
+                title="Duplicate Track"
+                aria-label="Duplicate Track"
               >
                 <Copy size={13} />
               </button>
@@ -1679,8 +1720,8 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                   type="button"
                   className="mini-icon-btn danger"
                   onClick={onDeleteFrame}
-                  title="Delete Frame"
-                  aria-label="Delete Frame"
+                  title="Delete Track"
+                  aria-label="Delete Track"
                 >
                   <Trash2 size={13} />
                 </button>
@@ -1697,7 +1738,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                   type="button"
                   className="mini-icon-btn"
                   onClick={onDuplicateFrame}
-                  title="Duplicate Frame"
+                  title="Duplicate Track"
                 >
                   <Copy size={13} />
                 </button>
@@ -1706,14 +1747,17 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                     type="button"
                     className="mini-icon-btn danger"
                     onClick={onDeleteFrame}
-                    title="Delete Frame"
+                    title="Delete Track"
                   >
                     <Trash2 size={13} />
                   </button>
                 )}
               </div>
               <textarea
+                id={`track-custom-code-${frame.id}`}
+                name={`track-custom-code-${frame.id}`}
                 value={frame.customCode}
+                aria-label={`Custom Strudel code for ${frame.name}`}
                 placeholder='s("bd [sd,cp] hh*4").bank("RolandTR909").room(0.4)'
                 onChange={(e) => {
                   const customCode = e.target.value;
@@ -1753,6 +1797,8 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                     <label>
                       Sound
                       <input
+                        id={`track-euclid-sound-${frame.id}`}
+                        name={`track-euclid-sound-${frame.id}`}
                         type="text"
                         value={frame.transforms.euclid.sound}
                         onChange={(e) =>
@@ -1769,6 +1815,8 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                     <label>
                       Pulses ({frame.transforms.euclid.pulses})
                       <input
+                        id={`track-euclid-pulses-${frame.id}`}
+                        name={`track-euclid-pulses-${frame.id}`}
                         type="range"
                         min={0}
                         max={frame.transforms.euclid.steps}
@@ -1787,6 +1835,8 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                     <label>
                       Steps ({frame.transforms.euclid.steps})
                       <input
+                        id={`track-euclid-steps-${frame.id}`}
+                        name={`track-euclid-steps-${frame.id}`}
                         type="range"
                         min={2}
                         max={24}
@@ -1812,6 +1862,8 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                     <label>
                       Rot ({frame.transforms.euclid.offset})
                       <input
+                        id={`track-euclid-offset-${frame.id}`}
+                        name={`track-euclid-offset-${frame.id}`}
                         type="range"
                         min={0}
                         max={Math.max(0, frame.transforms.euclid.steps - 1)}
@@ -1857,6 +1909,8 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                       >
                         <div className="drum-lane-head" onClick={(e) => e.stopPropagation()}>
                           <select
+                            id={`lane-sound-${lane.id}`}
+                            name={`lane-sound-${lane.id}`}
                             className="mini-select"
                             value={lane.sound}
                             onChange={(e) => {
@@ -2098,8 +2152,11 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 </button>
                 {frame.useRawMini ? (
                   <input
+                    id={`track-raw-mini-${frame.id}`}
+                    name={`track-raw-mini-${frame.id}`}
                     type="text"
                     className="mini-raw-input"
+                    aria-label={`Raw mini-notation for ${frame.name}`}
                     value={frame.rawMini}
                     onChange={(e) => {
                       const rawMini = e.target.value;

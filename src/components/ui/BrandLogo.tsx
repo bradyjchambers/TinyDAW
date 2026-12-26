@@ -8,9 +8,8 @@ interface BrandLogoProps {
 }
 
 /**
- * Minimalist TinyDAW café-plate still-life emblem:
- * plain porcelain plate, folded golden crêpe, physical cigarette leaned on the rim,
- * and a single velvet-smoke curl — driven 100% by CSS theme tokens.
+ * Beatsketch emblem: a warm sketchbook page with a row of 4 step squares
+ * (2 filled in terracotta) and a subtle waveform underline — driven 100% by CSS theme tokens.
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   size = 26,
@@ -28,72 +27,57 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       className={`brand-logo-svg ${className}`.trim()}
       aria-hidden={decorative || undefined}
       role={decorative ? undefined : 'img'}
-      aria-label={decorative ? undefined : 'TinyDAW logo'}
+      aria-label={decorative ? undefined : 'Beatsketch logo'}
     >
-      {/* Subtle tabletop shadow beneath plate */}
-      <ellipse cx="36.5" cy="39.8" rx="22" ry="8.8" fill="var(--bg)" opacity="0.48" />
+      {/* Subtle page edge / backing */}
+      <rect x="11" y="6" width="46" height="40" rx="5" fill="var(--brand-paper-edge)" opacity="0.72" />
 
-      {/* Plain round white porcelain café plate */}
-      <ellipse cx="35.5" cy="36.8" rx="22.5" ry="9.6" fill="var(--brand-plate-edge)" />
-      <ellipse cx="35.5" cy="35.1" rx="22.5" ry="9.3" fill="var(--brand-plate)" />
-      <ellipse cx="35.5" cy="34.9" rx="15.2" ry="6.0" fill="var(--brand-plate-shade)" opacity="0.52" />
+      {/* Main notebook page */}
+      <rect x="8" y="3" width="46" height="40" rx="5" fill="var(--brand-paper)" />
 
-      {/* Soft shadow beneath folded crêpe */}
-      <path d="M27.8 38.6 L50.6 35.1 L48.2 38.6 Z" fill="var(--brand-plate-edge)" opacity="0.4" />
+      {/* Spiral / binding ticks on left edge */}
+      <rect x="5" y="10" width="6" height="3.2" rx="1.6" fill="var(--brand-step-stroke)" />
+      <rect x="5" y="21.4" width="6" height="3.2" rx="1.6" fill="var(--brand-step-stroke)" />
+      <rect x="5" y="32.8" width="6" height="3.2" rx="1.6" fill="var(--brand-step-stroke)" />
 
-      {/* Folded golden triangular crêpe seated on the plate */}
-      <path
-        d="M28.4 37.8 C27.4 37.7 27.2 36.2 28.6 35.0 L47.8 31.3 C49.6 31.0 50.4 32.9 49.0 34.3 C45.0 37.1 34.6 38.5 28.4 37.8 Z"
-        fill="var(--brand-crepe-toast)"
-      />
-      <path
-        d="M28.6 35.8 C27.6 35.2 27.8 33.6 29.0 32.0 L36.8 21.4 C37.8 20.0 39.6 20.1 40.8 21.2 L49.6 29.4 C50.7 30.4 50.3 31.9 48.8 32.5 C43.4 34.7 34.4 36.6 28.6 35.8 Z"
-        fill="var(--brand-crepe)"
-        stroke="var(--brand-crepe-toast)"
+      {/* Faint ruled notebook lines */}
+      <line x1="16" y1="11.5" x2="47" y2="11.5" stroke="var(--brand-rule)" strokeWidth="1.4" strokeLinecap="round" />
+      <line x1="16" y1="30.5" x2="47" y2="30.5" stroke="var(--brand-rule)" strokeWidth="1.4" strokeLinecap="round" />
+
+      {/* 4 step squares: 2 filled terracotta, 2 outlined */}
+      <rect x="16" y="16.5" width="7" height="7" rx="1.6" fill="var(--brand-step-fill)" />
+      <rect
+        x="25.3"
+        y="16.5"
+        width="7"
+        height="7"
+        rx="1.6"
+        fill="var(--brand-step-empty)"
+        fillOpacity="0.28"
+        stroke="var(--brand-step-stroke)"
         strokeWidth="1.2"
+      />
+      <rect x="34.6" y="16.5" width="7" height="7" rx="1.6" fill="var(--brand-step-fill)" />
+      <rect
+        x="43.9"
+        y="16.5"
+        width="7"
+        height="7"
+        rx="1.6"
+        fill="var(--brand-step-empty)"
+        fillOpacity="0.28"
+        stroke="var(--brand-step-stroke)"
+        strokeWidth="1.2"
+      />
+
+      {/* Pencil-line waveform underline */}
+      <path
+        d="M16 36.2 C20 36.2 21.5 32.8 24 32.8 C26.5 32.8 27.5 38.8 30 38.8 C32.5 38.8 34 32.2 36.5 32.2 C39 32.2 40.5 37.6 43 37.6 C45.2 37.6 46 35.8 49 35.8"
+        fill="none"
+        stroke="var(--brand-wave)"
+        strokeWidth="2.1"
+        strokeLinecap="round"
         strokeLinejoin="round"
-      />
-      <path
-        d="M30.8 34.1 C35.8 33.6 42.6 32.0 47.6 30.2"
-        fill="none"
-        stroke="var(--brand-crepe-toast)"
-        strokeWidth="1.05"
-        strokeLinecap="round"
-        opacity="0.7"
-      />
-      <circle cx="38.5" cy="26.7" r="0.9" fill="var(--brand-crepe-toast)" opacity="0.55" />
-      <circle cx="42.6" cy="28.9" r="0.75" fill="var(--brand-crepe-toast)" opacity="0.45" />
-
-      {/* Subtle cast shadow on plate under the cigarette */}
-      <path
-        d="M17.2 39.2 L26.0 33.4"
-        stroke="var(--brand-plate-edge)"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        opacity="0.42"
-      />
-
-      {/* Physical cigarette leaned casually against the plate's outer left rim */}
-      <g transform="translate(16.8 36.2) rotate(-40)">
-        <rect x="-11.5" y="-2.1" width="7.6" height="4.2" rx="1.6" fill="var(--brand-cig-filter)" />
-        <rect x="-4.4" y="-2.1" width="14.2" height="4.2" rx="0.6" fill="var(--brand-cig-paper)" />
-        <rect x="-4.5" y="-2.1" width="0.9" height="4.2" fill="var(--brand-plate-edge)" opacity="0.55" />
-        <rect x="9.0" y="-2.1" width="2.5" height="4.2" rx="1.1" fill="var(--brand-ember)" />
-      </g>
-
-      {/* Single minimalist curl of velvet smoke rising from the ember */}
-      <path
-        d="M25.0 27.6 C26.8 23.0 21.2 20.2 22.4 14.8 C23.3 10.8 27.0 8.8 25.2 3.8 C26.9 8.0 25.6 11.4 24.6 14.8 C23.5 18.8 28.6 22.2 25.0 27.6 Z"
-        fill="var(--brand-smoke)"
-        opacity="0.92"
-      />
-      <path
-        d="M23.7 18.4 C21.4 15.0 22.2 11.6 23.8 9.4"
-        fill="none"
-        stroke="var(--brand-smoke)"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-        opacity="0.55"
       />
     </svg>
   );

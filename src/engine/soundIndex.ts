@@ -173,6 +173,21 @@ const UNPREFIXED_DRUM_HIT_SET = new Set<string>([
 
 const PERC_KIT_PATTERN = /(808|707|dmx|cr78|compurhythm|percusyn)/i;
 
+/** Familiar, widely recognized drum kits featured first in ★ Best fit (max 8). */
+export const FEATURED_DRUM_KIT_ORDER: readonly string[] = Object.freeze([
+  'rolandtr909',
+  'rolandtr808',
+  'linndrum',
+  'akaimpc60',
+  'rolandtr707',
+  'bossdr110',
+  'oberheimdmx',
+  'emusp12',
+]);
+const FEATURED_KIT_RANK = new Map<string, number>(
+  FEATURED_DRUM_KIT_ORDER.map((id, idx) => [id, idx]),
+);
+
 const KEYWORD_RULES: ReadonlyArray<{ pattern: RegExp; roles: readonly RoleId[] }> = [
   { pattern: /bass|sub|moog|jvbass/i, roles: ['bass'] },
   { pattern: /pad|string|choir|warm/i, roles: ['pad'] },
@@ -291,12 +306,17 @@ function computeAutoTags(
   }
 
   if (section === 'kits') {
-    const bestRoles: Role[] = PERC_KIT_PATTERN.test(normalizedId)
-      ? ['drums', 'percussion']
-      : ['drums'];
-    const compatibleRoles: Role[] = bestRoles.includes('percussion')
-      ? ['sampler']
-      : ['percussion', 'sampler'];
+    const isFeatured = FEATURED_KIT_RANK.has(normalizedId);
+    const isPerc = PERC_KIT_PATTERN.test(normalizedId);
+    if (isFeatured) {
+      const bestRoles: Role[] = isPerc ? ['drums', 'percussion'] : ['drums'];
+      const compatibleRoles: Role[] = isPerc ? ['sampler'] : ['percussion', 'sampler'];
+      return { bestRoles, compatibleRoles, autoTags: ['kit', 'drum-machine'] };
+    }
+    const bestRoles: Role[] = isPerc ? ['percussion'] : [];
+    const compatibleRoles: Role[] = isPerc
+      ? ['drums', 'sampler']
+      : ['drums', 'percussion', 'sampler'];
     return { bestRoles, compatibleRoles, autoTags: ['kit', 'drum-machine'] };
   }
 
@@ -780,6 +800,11 @@ export function filterAndGroupSounds(
     const tierDiff =
       TIER_RANK[getSoundTierForRole(a, role)] - TIER_RANK[getSoundTierForRole(b, role)];
     if (tierDiff !== 0) return tierDiff;
+    if (a.section === 'kits' && b.section === 'kits') {
+      const rankA = FEATURED_KIT_RANK.get(a.normalizedId) ?? 999;
+      const rankB = FEATURED_KIT_RANK.get(b.normalizedId) ?? 999;
+      if (rankA !== rankB) return rankA - rankB;
+    }
     return compareAlpha(a, b);
   };
 

@@ -3,8 +3,9 @@ import { createFactoryProjects } from '../../data/factoryProjects';
 import { compileProject } from '../compiler';
 
 const EXPECTED_PROJECT_IDS = [
+  'proj_start_here',
   'proj_techno_909',
-  'proj_sandstorm',
+  'proj_trance_dawn',
   'proj_house',
   'proj_ukg',
   'proj_jungle',
@@ -29,12 +30,21 @@ function assertValidCompiledOutput(code: string) {
 }
 
 describe('factory project golden compile snapshots', () => {
-  it('returns all 8 expected factory projects', () => {
+  it('returns all 9 expected factory projects', () => {
     expect(factoryProjects.map((project) => project.id)).toEqual(EXPECTED_PROJECT_IDS);
   });
 
-  it('gives every full EDM suite project 5 core tracks, 5 sections, and valid songBlocks', () => {
+  it('gives starter projects compact layouts and every full EDM suite 5 tracks, 5 sections, and 32B songBlocks', () => {
     for (const proj of factoryProjects) {
+      if (proj.id === 'proj_start_here') {
+        expect(proj.frames).toHaveLength(2);
+        expect(proj.frames.map((f) => f.role)).toEqual(['drums', 'bass']);
+        expect(proj.snapshots).toHaveLength(2);
+        expect(proj.songBlocks).toHaveLength(2);
+        expect((proj.songBlocks ?? []).reduce((sum, b) => sum + b.bars, 0)).toBe(8);
+        continue;
+      }
+
       if (proj.id === 'proj_init') {
         expect(proj.frames).toHaveLength(4);
         expect(proj.snapshots).toHaveLength(2);
@@ -60,10 +70,11 @@ describe('factory project golden compile snapshots', () => {
       expect(totalBars).toBe(32);
     }
 
-    const sandstorm = factoryProjects.find((p) => p.id === 'proj_sandstorm')!;
-    const sandstormCode = compileProject(sandstorm);
-    expect(sandstormCode).toContain('setcpm(34)');
-    expect(sandstormCode).toContain('b4 b4 b4 b4 b4 ~ b4 b4 b4 b4 b4 b4 b4 ~ e5 e5 e5 e5 e5 e5 e5 ~ d5 d5 d5 d5 d5 d5 d5 ~ a4 a4');
+    const tranceDawn = factoryProjects.find((p) => p.id === 'proj_trance_dawn')!;
+    const tranceDawnCode = compileProject(tranceDawn);
+    expect(tranceDawnCode).toContain('setcpm(34.5)');
+    expect(tranceDawnCode).toContain('a4 ~ c5 e5 ~ g5 ~ e5');
+    expect(JSON.stringify(factoryProjects)).not.toMatch(/sandstorm/i);
   });
 
   it.each(factoryProjects.map((project) => ({ key: project.id, project })))(

@@ -10,6 +10,7 @@ html, body, #root {
   height: 100%;
   width: 100%;
   overflow: hidden;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
@@ -75,6 +76,7 @@ html, body, #root {
   width: 100%;
   max-width: 100vw;
   overflow: hidden;
+  overflow-x: clip;
   background: var(--bg);
 }
 
@@ -386,7 +388,7 @@ button {
   width: 6px;
   height: 6px;
   border-radius: var(--radius-pill);
-  background: var(--primary);
+  background: var(--tertiary);
   flex-shrink: 0;
 }
 
@@ -1660,7 +1662,7 @@ button {
 
 .badge-var  { color: var(--accent-secondary); }
 .badge-rat  { color: var(--select); }
-.badge-prob { color: var(--primary); }
+.badge-prob { color: var(--tertiary); }
 .badge-alt  { color: var(--tertiary); }
 
 .track-step-tools {
@@ -2169,14 +2171,14 @@ button {
 
 .sd-tab.is-active {
   color: var(--text);
-  border-bottom: 2px solid var(--accent);
+  border-bottom: 2px solid var(--select);
 }
 
 .sd-tab-badge {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-secondary);
 }
 
 .sd-tab-panel {
@@ -3724,9 +3726,9 @@ kbd {
 }
 
 .explorer-fav-btn.is-favorite {
-  color: var(--primary);
-  border-color: var(--border-red-45);
-  background: var(--tint-red-12);
+  color: var(--select);
+  border-color: var(--border-gold-55);
+  background: var(--tint-yellow-12);
 }
 
 .explorer-play-btn {
@@ -3775,13 +3777,13 @@ kbd {
 
 /* ---------- P5b Top Bar Perform / Metronome & Perform Mode Takeover ---------- */
 .perform-toggle-btn.active {
-  background: var(--primary);
-  border-color: var(--primary);
+  background: var(--accent-secondary);
+  border-color: var(--accent-secondary);
   color: var(--ink);
 }
 
 .perform-toggle-btn.active:hover {
-  background: var(--primary);
+  background: var(--accent-secondary);
   border-color: var(--select);
   color: var(--ink);
 }
@@ -4202,7 +4204,7 @@ kbd {
 }
 
 .perform-pad-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 700;
   color: var(--text);
@@ -5326,7 +5328,7 @@ dialog.studio-dialog.settings-dialog {
 }
 
 .brand-dot.idle {
-  background: var(--primary);
+  background: var(--tertiary);
 }
 
 .panic-btn {
@@ -6173,4 +6175,277 @@ dialog.studio-dialog.settings-dialog {
 /* ---------- Phase 4: EDM Presets in Sound Library ---------- */
 .explorer-preset-row {
   gap: 8px;
+}
+
+/* ==========================================================================
+   Phase 1: Clarity + Laptop Fit (Beatsketch)
+   - Zero horizontal scroll / 1366px top-bar fit
+   - Top bar Loop/Grid labels + Tools (⋯) menu
+   - Compact track header (no tall empty box, no VOL clipping)
+   - 16 steps on one row, quiet empty dot steps, 4-step beat grouping
+   - Plain name big (sans) / code token small (mono)
+   ========================================================================== */
+
+.transport-bar-slim {
+  overflow-x: clip;
+  overflow-y: visible;
+  max-width: 100vw;
+}
+
+.transport-row-single {
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.transport-row-single .project-select {
+  max-width: 132px;
+}
+
+.transport-row-single .key-scale-select {
+  max-width: 84px;
+}
+
+.transport-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.transport-field-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.tools-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.tools-menu-btn {
+  position: relative;
+}
+
+.tools-menu-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--status-ok);
+  pointer-events: none;
+}
+
+.tools-menu-dot.is-pulse {
+  background: var(--select);
+}
+
+.export-popover-item.is-checked {
+  color: var(--accent-secondary);
+}
+
+.transport-row-single .viz-canvas {
+  width: 56px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* Prevent horizontal overflow on compact laptops */
+@media (max-width: 1400px) {
+  .transport-row-single .master-vol input[type='range'] {
+    width: 42px;
+  }
+
+  .transport-row-single .project-select {
+    max-width: 120px;
+  }
+}
+
+/* Track row & compact header (no tall stretched empty box, no VOL clipping) */
+.track-row {
+  align-items: flex-start;
+  min-height: 68px;
+}
+
+.track-header {
+  align-self: flex-start;
+  width: 224px;
+  gap: 6px;
+  overflow: visible;
+  padding: 6px 7px;
+}
+
+.track-body {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Full-width step grid above compact actions strip */
+.steps-grid-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+}
+
+.steps-grid-wrap .track-step-tools {
+  justify-content: flex-end;
+}
+
+/* Single-row 16-step chunks (two crisp aligned rows for 32-step tracks) */
+.step-chips {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.step-chips-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+}
+
+.step-chips-row.is-sparse .step-chip {
+  max-width: 76px;
+}
+
+.drum-lane-row {
+  gap: 5px;
+  padding: 3px 5px;
+  min-width: 0;
+}
+
+.drum-lane-head {
+  min-width: 96px;
+  gap: 3px;
+}
+
+.drum-lane-head .mini-select {
+  max-width: 76px;
+  font-size: 10.5px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+/* Individual step sizing: fit all 16 cleanly at 1366px */
+.step-chip {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 3px 2px 4px;
+}
+
+.step-chip.is-beat-start {
+  margin-left: 6px;
+}
+
+.step-badges {
+  flex-wrap: nowrap;
+  gap: 1px;
+  font-size: 7.5px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.step-badges em {
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+/* Slightly roomier Library row so "Roland TR-909 / TR-808" fit cleanly */
+.explorer-row {
+  gap: 5px;
+  padding: 5px 6px;
+}
+
+.explorer-row .browser-item-actions {
+  gap: 3px;
+}
+
+.explorer-row .browser-item-top {
+  gap: 4px;
+}
+
+.explorer-row .browser-item-top strong {
+  font-size: 11.5px;
+}
+
+/* Quiet empty steps — faint dot only */
+.step-chip.empty-slot {
+  border-style: solid;
+  border-color: var(--border);
+  background: var(--bg-chip);
+  justify-content: center;
+  align-items: center;
+  opacity: 0.92;
+}
+
+.step-chip.empty-slot.is-beat-alt {
+  background: var(--surface);
+}
+
+.step-chip.empty-slot:hover {
+  border-color: var(--border-strong);
+  background: var(--hover);
+  opacity: 1;
+}
+
+.step-empty-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  opacity: 0.55;
+  pointer-events: none;
+  transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+}
+
+.step-chip.empty-slot:hover .step-empty-dot {
+  transform: scale(1.35);
+  opacity: 0.95;
+  background: var(--accent-secondary);
+}
+
+/* Word-first filled step labels (sans for plain name, mono for code token) */
+.step-val {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.step-val.is-word-val {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.step-sub {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  max-width: 100%;
+  opacity: 0.78;
+}
+
+.step-idx {
+  font-size: 8.5px;
+}
+
+.step-led-btn {
+  width: 11px;
+  height: 6px;
 }

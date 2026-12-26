@@ -468,6 +468,8 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
           <label className="insp-field" title="Comma-separated notes or hits (e.g. c3,e3,g3)">
             <span>Notes / Hits</span>
             <input
+              id={`step-insp-notes-${selectedCell.id}`}
+              name={`step-insp-notes-${selectedCell.id}`}
               type="text"
               placeholder="e.g. c3,e3,g3"
               value={notesDraft}
@@ -490,6 +492,8 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
           <label className="insp-field" title="Held note length in grid steps (1..16)">
             <span>Len ({selectedCell.length})</span>
             <input
+              id={`step-insp-len-${selectedCell.id}`}
+              name={`step-insp-len-${selectedCell.id}`}
               type="number"
               min={1}
               max={16}
@@ -506,6 +510,8 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
             <label className="insp-field" title="Sample variation :n">
               <span>Var :{selectedCell.variant ?? 0}</span>
               <input
+                id={`step-insp-var-${selectedCell.id}`}
+                name={`step-insp-var-${selectedCell.id}`}
                 type="number"
                 min={0}
                 max={15}
@@ -521,6 +527,8 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
           <label className="insp-field" title="Ratchet / subdivision (*1..*8)">
             <span>Ratchet *{selectedCell.subdiv ?? 1}</span>
             <select
+              id={`step-insp-ratchet-${selectedCell.id}`}
+              name={`step-insp-ratchet-${selectedCell.id}`}
               value={selectedCell.subdiv ?? 1}
               onChange={(e) => {
                 const subdiv = Number(e.target.value);
@@ -536,6 +544,8 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
           <label className="insp-field" title="Trigger probability (?0.1..1.0)">
             <span>Prob {Math.round((selectedCell.probability ?? 1) * 100)}%</span>
             <input
+              id={`step-insp-prob-${selectedCell.id}`}
+              name={`step-insp-prob-${selectedCell.id}`}
               type="range"
               min={0.1}
               max={1}
@@ -551,6 +561,8 @@ export const StepInspectorPopover: React.FC<StepInspectorPopoverProps> = ({
           <label className="insp-field" title="Step loudness / accent (15%–100%)">
             <span>Vel {Math.round((selectedCell.velocity ?? 1) * 100)}%</span>
             <input
+              id={`step-insp-vel-${selectedCell.id}`}
+              name={`step-insp-vel-${selectedCell.id}`}
               type="range"
               min={0.15}
               max={1}

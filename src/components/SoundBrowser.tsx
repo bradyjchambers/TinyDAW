@@ -13,11 +13,10 @@ import {
   PanelLeftOpen,
   Play,
   Search,
-  Sparkles,
   Wind,
   X,
 } from 'lucide-react';
-import { getPresetsForRole, ROLE_CATALOG, type RolePreset } from '../data/roleCatalog';
+import { ROLE_CATALOG } from '../data/roleCatalog';
 import { COMMON_CHORDS } from '../data/soundCatalog';
 import { isLaneRole, resolveEffectiveKey } from '../engine/frameHelpers';
 import { expandChordSymbol, getDiatonicChords } from '../engine/musicTheory';
@@ -85,11 +84,6 @@ type ExplorerRow =
       item: IndexedSound;
       tier: SoundTier;
       sectionKey: string;
-    }
-  | {
-      kind: 'preset';
-      key: string;
-      preset: RolePreset;
     }
   | {
       kind: 'progression';
@@ -207,7 +201,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
   onToggleOpen,
   onToggleFavorite,
   onApplyExplorerSound,
-  onApplyPreset,
+  onApplyPreset: _unusedApplyPreset,
   onApplyProgression,
   onStampToken,
 }) => {
@@ -488,38 +482,6 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
       }
     }
 
-    const matchingPresets =
-      browseRole !== 'custom'
-        ? getPresetsForRole(browseRole).filter(
-            (p) =>
-              !q ||
-              p.name.toLowerCase().includes(q) ||
-              p.description.toLowerCase().includes(q) ||
-              p.sound.toLowerCase().includes(q),
-          )
-        : [];
-
-    if (matchingPresets.length > 0 && onApplyPreset) {
-      const presetsCollapsed = q ? false : Boolean(collapsedSections.presets);
-      rows.push({
-        kind: 'section-header',
-        key: 'sec:presets',
-        sectionKey: 'presets',
-        title: 'EDM Presets',
-        count: matchingPresets.length,
-        collapsed: presetsCollapsed,
-      });
-      if (!presetsCollapsed) {
-        for (const preset of matchingPresets) {
-          rows.push({
-            kind: 'preset',
-            key: `preset:${preset.id}`,
-            preset,
-          });
-        }
-      }
-    }
-
     const matchingProgressions = progressions.filter(
       (p) =>
         !q ||
@@ -641,7 +603,6 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
     effectiveKey.root,
     effectiveKey.scale,
     selectedFrame,
-    onApplyPreset,
   ]);
 
   const estimateRowSize = useCallback((row: ExplorerRow): number => {
@@ -650,8 +611,6 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
         return 34;
       case 'tier-subheader':
         return 24;
-      case 'preset':
-        return 50;
       case 'sound':
         return 54;
       case 'progression':
@@ -688,65 +647,6 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
           <div className={`explorer-tier-header is-${row.tier}`}>
             <span>{row.label}</span>
             <span className="explorer-tier-count">{row.count}</span>
-          </div>
-        );
-      }
-
-      if (row.kind === 'preset') {
-        const { preset } = row;
-        const isCurrent = selectedFrame?.presetId === preset.id;
-        const useFallback = Boolean(
-          preset.requiresSample &&
-            (soundIndex.sampleStatus === 'offline-synths-only' ||
-              !strudelRuntime.isSoundAvailable(preset.sound, preset.bank)),
-        );
-        const canApply = Boolean(selectedFrame && selectedFrame.role === preset.role);
-        return (
-          <div
-            className={`browser-item explorer-row explorer-preset-row ${isCurrent ? 'selected' : ''}`}
-            onClick={() => {
-              if (preset.requiresSample && useFallback && preset.fallbackSound) {
-                void strudelRuntime.audition({ note: `${effectiveKey.root.toLowerCase()}${preset.octave ?? 3}`, s: preset.fallbackSound, gain: 0.55 }, 0.35);
-              } else if (isLaneRole(preset.role)) {
-                void strudelRuntime.audition({ s: preset.sound, ...(preset.bank ? { bank: preset.bank } : {}), gain: 0.65 }, 0.35);
-              } else if (preset.role === 'texture') {
-                void strudelRuntime.audition({ s: preset.sound, gain: 0.45 }, 0.45);
-              } else {
-                void strudelRuntime.audition(
-                  {
-                    note: `${effectiveKey.root.toLowerCase()}${preset.octave ?? 3}`,
-                    s: preset.sound,
-                    gain: 0.55,
-                    ...(typeof preset.params.lpf === 'number' ? { lpf: preset.params.lpf } : {}),
-                  },
-                  0.4,
-                );
-              }
-            }}
-            title={preset.description}
-          >
-            <Sparkles size={12} className="explorer-source-icon" aria-hidden="true" />
-            <div className="browser-item-main">
-              <div className="browser-item-top">
-                <strong>{preset.name}</strong>
-              </div>
-              <div className="browser-item-sub">{preset.description}</div>
-            </div>
-            {onApplyPreset && canApply && (
-              <div
-                className="browser-item-actions"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <button
-                  type="button"
-                  className="mini-btn accent"
-                  onClick={() => onApplyPreset(preset.id, useFallback)}
-                  title={`Apply ${preset.name} preset to ${selectedFrame?.name ?? 'track'}`}
-                >
-                  Use
-                </button>
-              </div>
-            )}
           </div>
         );
       }
@@ -873,7 +773,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
           }
           onClick={() => auditionItem(item)}
           onDoubleClick={() => onApplyExplorerSound(item)}
-          title={`Click to audition · Double-click or Use to apply · Drag onto Frame, Lane, or + Add Frame`}
+          title={`Click to audition · Double-click or Use to apply · Drag onto Track, Lane, or + Add Track`}
         >
           <GripVertical size={12} className="drag-grip" />
           <SectionIcon section={item.section} />
@@ -951,15 +851,15 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
   if (!open) {
     if (isOverlay) return null;
     return (
-      <aside className="collapsed-rail left-rail" aria-label="Expand Sound Library">
+      <aside className="collapsed-rail left-rail" aria-label="Expand Library">
         <button
           type="button"
           className="rail-expand-btn"
           onClick={onToggleOpen}
-          title="Expand Sound Library"
+          title="Expand Library"
         >
           <PanelLeftOpen size={14} />
-          <span className="rail-vertical-label">SOUNDS</span>
+          <span className="rail-vertical-label">LIBRARY</span>
         </button>
       </aside>
     );
@@ -969,14 +869,20 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
     <aside
       className={isOverlay ? 'sound-browser is-overlay' : 'sound-browser'}
       style={!isOverlay && width ? { width } : undefined}
-      aria-label="Sound Library"
+      aria-label="Library"
     >
       <div className="browser-head">
-        <span className="panel-title">SOUND LIBRARY</span>
+        <span className="panel-title">LIBRARY</span>
         <div className="browser-head-right">
           <div className="variant-picker" title="Sample variation index (0–7)">
             <span>SAMPLE</span>
-            <select value={variant} onChange={(e) => setVariant(Number(e.target.value))}>
+            <select
+              id="library-sample-variant"
+              name="library-sample-variant"
+              aria-label="Sample variation index"
+              value={variant}
+              onChange={(e) => setVariant(Number(e.target.value))}
+            >
               {[0, 1, 2, 3, 4, 5, 6, 7].map((v) => (
                 <option key={v} value={v}>#{v}</option>
               ))}
@@ -986,8 +892,8 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
             type="button"
             className="mini-icon-btn"
             onClick={onToggleOpen}
-            title="Collapse Sound Library"
-            aria-label="Collapse Sound Library"
+            title="Collapse Library"
+            aria-label="Collapse Library"
           >
             <PanelLeftClose size={13} />
           </button>
@@ -997,12 +903,14 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
       <div className="browser-search">
         <Search size={13} />
         <input
+          id="library-search-input"
+          name="library-search-input"
           ref={searchInputRef}
           type="text"
           placeholder="Search 808, piano, supersaw… (/)"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          aria-label="Search Sound Library"
+          aria-label="Search Library"
         />
         {searchInput && (
           <button
@@ -1027,6 +935,8 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
             <RoleIcon role={browseRole} size={12} />
           </span>
           <select
+            id="library-role-filter"
+            name="library-role-filter"
             className="mini-select explorer-role-select"
             value={browseRole}
             aria-label="Filter library by instrument role"
@@ -1099,7 +1009,7 @@ export const SoundBrowser: React.FC<SoundBrowserProps> = React.memo(({
           renderItem={renderRow}
           overscan={8}
           className="browser-list explorer-virtual-list"
-          ariaLabel="Explorer sound list"
+          ariaLabel="Library sound list"
         />
       )}
     </aside>

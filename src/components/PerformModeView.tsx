@@ -1125,7 +1125,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
     <section
       className={`perform-mode-shell ${docked ? 'is-docked' : ''} ${armed ? 'is-armed' : ''}`}
       style={{ '--frame-color': roleColor } as React.CSSProperties}
-      aria-label={`Play Mode — ${frame.name}`}
+      aria-label={`Jam — ${frame.name}`}
     >
       {/* Perform Header (full-stage mode only; docked mode uses StudioDock header) */}
       {!docked && (
@@ -1133,7 +1133,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
         <div className="perform-header-left">
           <span className="perform-badge">
             <RoleIcon role={frame.role} size={13} />
-            <span>PLAY</span>
+            <span>JAM</span>
           </span>
           <h2 className="perform-title">
             {frame.name} · {roleMeta.name} · Key: {effectiveKeyLabel}
@@ -1165,17 +1165,17 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
             className={`mini-btn ${sceneMixOpen ? 'active' : ''}`}
             aria-expanded={sceneMixOpen}
             onClick={() => setSceneMixOpen((v) => !v)}
-            title="Toggle Track Mix Mute/Solo drawer"
+            title="Toggle Tracks Mute/Solo drawer"
           >
             <Sliders size={13} />
-            <span>Track Mix</span>
+            <span>Tracks</span>
           </button>
 
           <button
             type="button"
             className="mini-btn perform-exit-btn"
             onClick={onExit}
-            title="Exit Focus Stage (Esc)"
+            title="Exit Jam Full Screen (Esc)"
           >
             <X size={13} />
             <span>Exit (Esc)</span>
@@ -1212,7 +1212,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
 
             {frame.role === 'custom' ? (
               <div className="perform-loop-custom-note muted-hint">
-                Custom raw Strudel frame — edit code in Scene; live loop stays active.
+                Custom raw Strudel track — edit code in Tracks; live loop stays active.
               </div>
             ) : (
               <>
@@ -1311,7 +1311,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
           )}
 
           {/* Record Bar (controls wired cleanly for P5c/P5d) */}
-          <div className="perform-record-bar" aria-label="Perform Record Controls">
+          <div className="perform-record-bar" aria-label="Jam Record Controls">
             <div className="perform-record-controls">
               <button
                 type="button"
@@ -1341,6 +1341,8 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
               <label className="perform-rec-field">
                 <span>Mode</span>
                 <select
+                  id={docked ? 'jam-dock-record-mode' : 'jam-full-record-mode'}
+                  name={docked ? 'jam-dock-record-mode' : 'jam-full-record-mode'}
                   className="mini-select"
                   value={recordMode}
                   onChange={(e) => {
@@ -1358,6 +1360,8 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
 
               <label className="perform-rec-check">
                 <input
+                  id={docked ? 'jam-dock-count-in' : 'jam-full-count-in'}
+                  name={docked ? 'jam-dock-count-in' : 'jam-full-count-in'}
                   type="checkbox"
                   checked={countIn}
                   onChange={() => {
@@ -1406,7 +1410,7 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
                 )}
               </div>
 
-              <span className="perform-input-badge" title="Active Play Input Source">
+              <span className="perform-input-badge" title="Active Jam Input Source">
                 <span aria-hidden="true">{midiDeviceName ? 'MIDI' : 'KEYS'}</span>
                 <span>{midiDeviceName || inputBadgeLabel}</span>
               </span>
@@ -1416,16 +1420,16 @@ export const PerformModeView: React.FC<PerformModeViewProps> = ({
 
         {/* Compact Right-Edge Scene Mix Drawer (full-stage mode only) */}
         {!docked && sceneMixOpen && (
-          <aside className="perform-scene-mix" aria-label="Track Mix">
+          <aside className="perform-scene-mix" aria-label="Tracks">
             <div className="perform-scene-mix-head">
               <span className="panel-title">
-                <Layers size={12} /> TRACK MIX
+                <Layers size={12} /> TRACKS
               </span>
               <button
                 type="button"
                 className="mini-icon-btn"
                 onClick={() => setSceneMixOpen(false)}
-                aria-label="Close Track Mix"
+                aria-label="Close Tracks"
               >
                 <X size={12} />
               </button>

@@ -80,26 +80,28 @@ Principles (use these to break ties):
 
 ---
 
-## 3. Vocabulary (use exactly these words in UI and code)
+## 3. Vocabulary (unified — see `docs/PRODUCT_DIRECTION.md` §4)
 
-| Term               | Meaning                                                                                                                                                | Replaces                                            |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| **Scene**          | The live play space: all frames currently sounding (centre of screen).                                                                                 | (new meaning)                                       |
-| **Snapshot**       | A saved full arrangement the user can recall (keys 1–6).                                                                                               | old "Scene"                                         |
-| **Frame**          | One role-based instrument lane in the Scene.                                                                                                           | "Track"                                             |
-| **Role**           | A frame's type (Drums, Bass, …).                                                                                                                       | "TrackMode"                                         |
-| **Lane**           | A single hit row inside a Drums/Percussion frame.                                                                                                      | (new)                                               |
-| **Step / Cell**    | One grid slot in a frame.                                                                                                                              | StepItem                                            |
-| **Preset**         | A named starting sound for a role (source + params).                                                                                                   | (new)                                               |
-| **Step Editor**    | Strip under the Scene: pads/stamp modes + edit the selected step (variant, ratchet, probability, alternation). User's screenshot calls it "Inspector". | "PerformancePadStrip" / "Step Inspector"            |
-| **Playground**     | The user's informal word for the Scene (centre). Use **Scene** in UI.                                                                                  |                                                     |
-| **Macro**          | One of 6 featured knobs per role at the top of the Sound Designer.                                                                                     | (new)                                               |
-| **Explorer**       | Left panel: browse all sound sources.                                                                                                                  | "SoundBrowser"                                      |
-| **Sound Designer** | Bottom panel: every sound modifier of the _selected frame_ (macros + full tabs).                                                                       | "DeviceChainRack" ("all available sound modifiers") |
-| **Perform Mode**   | Live-input takeover mode.                                                                                                                              | (new)                                               |
-| **Take**           | One recorded pass, undoable as a unit.                                                                                                                 | (new)                                               |
-| **Trial**          | Auditioning candidates in an empty slot, in context.                                                                                                   | (new)                                               |
-| **Master**         | bpm, project key, master gain, limiter (top bar). Never lives in the Sound Designer.                                                                   |                                                     |
+> **Phase 1 update (2026-12-25):** This table is updated to match the single user-facing vocabulary in [`docs/PRODUCT_DIRECTION.md`](./PRODUCT_DIRECTION.md) §4 for **Beatsketch**.
+
+| Use this | Retire | Meaning |
+| --- | --- | --- |
+| **Track** | Frame | One instrument row (Drums, Bass, Lead…) |
+| **Pattern** | — | The notes/hits in a track's loop |
+| **Section** | Snapshot, Block, "Mix" | A saved arrangement of all tracks (Intro, Verse, Chorus…) |
+| **Song** | Song Strip | Sections in order, played start to finish |
+| **Sound** panel | Sound Designer, Shape, Studio Dock | Knobs for the selected track |
+| **Jam** | Perform Mode, Play Dock, Focus Stage | Play live with keys/pads/MIDI |
+| **Library** | Explorer, Sound Library | Browse sounds |
+| **Code** | Live Code Drawer | Optional peek at the Strudel code |
+| **Help** | Producer Guide | Help |
+| **Role** | "TrackMode" | A track's type (Drums, Bass, …) |
+| **Lane** | (new) | A single hit row inside a Drums/Percussion track |
+| **Step / Cell** | StepItem | One grid slot in a track |
+| **Macro** | (new) | One of 6 featured knobs per role at the top of the Sound panel |
+| **Take** | (new) | One recorded pass, undoable as a unit |
+| **Trial** | (new) | Auditioning candidates in an empty slot, in context |
+| **Master** | — | BPM, project key, master gain (top bar) |
 
 ---
 

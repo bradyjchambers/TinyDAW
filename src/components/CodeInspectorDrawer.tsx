@@ -143,7 +143,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'tinydaw-pattern.strudel.js';
+    a.download = 'beatsketch-pattern.strudel.js';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -154,7 +154,7 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
     <aside
       className={isOverlay ? 'code-drawer is-overlay' : 'code-drawer'}
       style={!isOverlay && width ? { width } : undefined}
-      aria-label="Live Strudel Code Inspector"
+      aria-label="Code Panel"
     >
       <div className="drawer-head">
         <span className="panel-title">CODE</span>
@@ -192,11 +192,13 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
       <div className="override-bar">
         <label className="override-toggle">
           <input
+            id="code-override-toggle"
+            name="code-override-toggle"
             type="checkbox"
             checked={isOverride}
             onChange={(e) => onToggleOverride(e.target.checked)}
           />
-          <span>Live Code Override</span>
+          <span>Code Override</span>
         </label>
 
         {isOverride && (
@@ -226,6 +228,8 @@ export const CodeInspectorDrawer: React.FC<CodeInspectorDrawerProps> = React.mem
 
       {isOverride ? (
         <textarea
+          id="code-override-editor"
+          name="code-override-editor"
           className="code-editor"
           spellCheck={false}
           value={customCodeOverride}
