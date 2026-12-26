@@ -7358,3 +7358,97 @@ dialog.studio-dialog.starter-picker-dialog {
     white-space: normal;
   }
 }
+
+/* ==========================================================================
+   Phase 5: Code Peek Selected-Track Highlight & Share Menu
+   (Token-only styling — zero raw color literals)
+   ========================================================================== */
+
+.code-track-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--radius-control);
+  background: var(--bg-chip);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.code-track-pill strong {
+  color: var(--text);
+}
+
+.code-track-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--frame-color, var(--accent-secondary));
+  flex-shrink: 0;
+}
+
+.code-track-status {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.code-line.is-selected-track {
+  background: var(--tint-cyan-12);
+  border-left-color: var(--frame-color, var(--accent-secondary));
+}
+
+.code-line.is-selected-track-start {
+  font-weight: 700;
+}
+
+.code-line.is-highlighted {
+  background: var(--tint-amber-22);
+  border-left-color: var(--select);
+}
+
+.code-cheatsheet-details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-chip);
+  padding: 6px 8px;
+  flex-shrink: 0;
+}
+
+.code-cheatsheet-details summary {
+  cursor: pointer;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  user-select: none;
+}
+
+.code-cheatsheet-details[open] summary {
+  margin-bottom: 6px;
+  color: var(--text);
+}
+
+.code-cheatsheet-details .ref-list {
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.share-popover-heading {
+  padding: 4px 8px 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.share-popover-heading:not(:first-child) {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}

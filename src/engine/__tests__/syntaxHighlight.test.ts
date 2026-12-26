@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFactoryProjects } from '../../data/factoryProjects';
 import { compileProject } from '../compiler';
-import { tokenizeStrudel } from '../syntaxHighlight';
+import { computeHighlightedCodeLines, tokenizeStrudel } from '../syntaxHighlight';
 
 describe('tokenizeStrudel', () => {
   it('losslessly round-trips arbitrary code and all factory project outputs', () => {
@@ -55,5 +55,79 @@ describe('tokenizeStrudel', () => {
     const unterminatedTokens = tokenizeStrudel(unterminated);
     expect(unterminatedTokens.map((t) => t.text).join('')).toBe(unterminated);
     expect(unterminatedTokens.some((t) => t.type === 'string' && t.text === '"bd')).toBe(true);
+  });
+});
+
+describe('computeHighlightedCodeLines', () => {
+  const multiTrack = [
+    'setcpm(30)',
+    '',
+    'stack(',
+    '  // Drums',
+    '  stack(',
+    '    s("bd ~ ~ ~")',
+    '    .bank("RolandTR909")',
+    '  ),',
+    '',
+    '  // Bass',
+    '  n("0 ~ 0 2")',
+    '    // Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms',
+    '    .slow(2)',
+    '    .lpf(780)',
+    ')',
+  ].join('\n');
+
+  it('highlights only the selected track block and sets isSelectedTrackStart on its first line', () => {
+    const lines = computeHighlightedCodeLines(multiTrack, {
+      selectedTrackName: 'Bass',
+    });
+
+    const selected = lines.filter((l) => l.isSelectedTrack);
+    expect(selected.map((l) => l.line.trim())).toEqual([
+      '// Bass',
+      'n("0 ~ 0 2")',
+      '// Multi-bar loop scaling (.slow(loopBars)) runs before user .fast/.slow transforms',
+      '.slow(2)',
+      '.lpf(780)',
+    ]);
+
+    const starts = lines.filter((l) => l.isSelectedTrackStart);
+    expect(starts).toHaveLength(1);
+    expect(starts[0].line.trim()).toBe('// Bass');
+    expect(lines.find((l) => l.line.includes('// Drums'))?.isSelectedTrack).toBe(false);
+  });
+
+  it('works on single-track compiled output without stack()', () => {
+    const single = [
+      'setcpm(30)',
+      '',
+      '// Drums',
+      's("bd*4")',
+      '  .bank("RolandTR909")',
+    ].join('\n');
+
+    const lines = computeHighlightedCodeLines(single, {
+      selectedTrackName: 'Drums',
+    });
+
+    expect(lines.filter((l) => l.isSelectedTrack).map((l) => l.line.trim())).toEqual([
+      '// Drums',
+      's("bd*4")',
+      '.bank("RolandTR909")',
+    ]);
+    expect(lines.filter((l) => l.isSelectedTrackStart)).toHaveLength(1);
+  });
+
+  it('returns no selected lines when a track is muted/absent and preserves hovered method highlight', () => {
+    const mutedLines = computeHighlightedCodeLines(multiTrack, {
+      selectedTrackName: 'Chords',
+      hoveredFrameName: 'Bass',
+      hoveredMethod: '.lpf(cutoff)',
+    });
+
+    expect(mutedLines.every((l) => !l.isSelectedTrack)).toBe(true);
+    expect(mutedLines.filter((l) => l.isMethodHighlight).map((l) => l.line.trim())).toEqual([
+      '.lpf(780)',
+    ]);
   });
 });

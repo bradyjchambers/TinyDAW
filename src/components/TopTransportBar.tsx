@@ -7,7 +7,6 @@ import {
   Circle,
   Clock,
   Code2,
-  Download,
   HelpCircle,
   Link2,
   MoreHorizontal,
@@ -16,6 +15,7 @@ import {
   Redo2,
   Save,
   Settings,
+  Share2,
   Square,
   Undo2,
   Upload,
@@ -553,46 +553,56 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
                 className={`mini-btn export-menu-btn ${exportMenuOpen ? 'active' : ''}`}
                 aria-haspopup="menu"
                 aria-expanded={exportMenuOpen}
+                aria-label="Share and export"
                 onClick={() => {
                   setToolsMenuOpen(false);
                   setExportMenuOpen((prev) => !prev);
                 }}
-                title="Export audio, save, or open project"
+                title="Share strudel.cc link, save project, or export audio"
               >
-                <Download size={12} />
-                <span>Export</span>
+                <Share2 size={12} />
+                <span>Share</span>
                 <ChevronDown size={11} aria-hidden="true" />
               </button>
             )}
 
             {exportMenuOpen && !recording && (
-              <div className="export-popover" role="menu" aria-label="Export and Project Menu">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="export-popover-item"
-                  onClick={() => {
-                    setExportMenuOpen(false);
-                    void handleRecordToggle();
-                  }}
-                >
-                  <Circle size={12} aria-hidden="true" />
-                  <span>Bounce Live Audio (.webm)</span>
-                </button>
-                {onBounceSong && (
+              <div className="export-popover" role="menu" aria-label="Share and Export Menu">
+                <div className="share-popover-heading" role="presentation">
+                  strudel.cc
+                </div>
+                {onCopyStrudelUrl && (
                   <button
                     type="button"
                     role="menuitem"
                     className="export-popover-item"
                     onClick={() => {
                       setExportMenuOpen(false);
-                      onBounceSong();
+                      onCopyStrudelUrl();
                     }}
                   >
-                    <Play size={12} aria-hidden="true" />
-                    <span>{songBouncing ? 'Stop Song Bounce' : 'Bounce Full Song'}</span>
+                    <Code2 size={12} aria-hidden="true" />
+                    <span>Copy strudel.cc Link</span>
                   </button>
                 )}
+                {onOpenImportStrudelUrl && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="export-popover-item"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      onOpenImportStrudelUrl();
+                    }}
+                  >
+                    <Link2 size={12} aria-hidden="true" />
+                    <span>Import strudel.cc URL…</span>
+                  </button>
+                )}
+
+                <div className="share-popover-heading" role="presentation">
+                  Project &amp; Audio
+                </div>
                 <button
                   type="button"
                   role="menuitem"
@@ -617,32 +627,30 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
                   <Upload size={12} aria-hidden="true" />
                   <span>Open Project (.json)</span>
                 </button>
-                {onOpenImportStrudelUrl && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="export-popover-item"
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    void handleRecordToggle();
+                  }}
+                >
+                  <Circle size={12} aria-hidden="true" />
+                  <span>Bounce Live Audio (.webm)</span>
+                </button>
+                {onBounceSong && (
                   <button
                     type="button"
                     role="menuitem"
                     className="export-popover-item"
                     onClick={() => {
                       setExportMenuOpen(false);
-                      onOpenImportStrudelUrl();
+                      onBounceSong();
                     }}
                   >
-                    <Link2 size={12} aria-hidden="true" />
-                    <span>Import strudel.cc URL…</span>
-                  </button>
-                )}
-                {onCopyStrudelUrl && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="export-popover-item"
-                    onClick={() => {
-                      setExportMenuOpen(false);
-                      onCopyStrudelUrl();
-                    }}
-                  >
-                    <Code2 size={12} aria-hidden="true" />
-                    <span>Copy strudel.cc Link</span>
+                    <Play size={12} aria-hidden="true" />
+                    <span>{songBouncing ? 'Stop Song Bounce' : 'Bounce Full Song'}</span>
                   </button>
                 )}
               </div>

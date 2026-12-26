@@ -114,11 +114,9 @@ export const INTRO_SANDBOX_META: ReadonlyArray<IntroSandboxMeta> = [
     minutes: '~1 min',
     optional: true,
     summary: 'Two simple tracks next to the live Strudel code they write.',
-    coachTip: 'Tap dots on Drums or Bass and watch the matching Strudel line update live on the right.',
+    coachTip: 'Tap dots on Drums or Bass — the highlighted Strudel code updates live.',
     suggestedMode: 'make',
     openCodeOnLoad: true,
-    ctaLabel: 'Toggle Code',
-    ctaAction: 'code',
     nextId: null,
   },
 ];

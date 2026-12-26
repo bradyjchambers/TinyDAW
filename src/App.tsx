@@ -2614,6 +2614,9 @@ export const App: React.FC = () => {
             highlightedHint={
               hoveredKnob ? { ...hoveredKnob, frameName: selectedFrame?.name } : null
             }
+            selectedTrackName={selectedFrame?.name ?? null}
+            selectedTrackColor={selectedFrame?.color ?? null}
+            selectedTrackMuted={Boolean(selectedFrame?.muted)}
             onToggleOpen={toggleCode}
             onToggleOverride={handleToggleOverride}
             onChangeCustomCode={handleChangeCustomCode}
