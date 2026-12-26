@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
+  CopyPlus,
   MoreHorizontal,
   Plus,
   Save,
@@ -9,6 +10,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { EdmSectionRecipe } from '../engine/edmRecipes';
+import {
+  SECTION_PRESETS,
+  SECTION_RECIPES,
+  cleanSectionName,
+} from '../engine/sectionPresets';
 import type { Snapshot } from '../types/studio';
 
 export interface SongStripProps {
@@ -18,11 +24,12 @@ export interface SongStripProps {
   isPlaying: boolean;
   swing: number;
   onTriggerSnapshot: (snapshotId: string) => void;
-  onCaptureSnapshot: () => void;
+  onCaptureSnapshot: (opts?: { name?: string; color?: string }) => void;
   onUpdateSnapshot: (snapshotId: string) => void;
-  onRenameSnapshot: (snapshotId: string, name: string) => void;
+  onRenameSnapshot: (snapshotId: string, name: string, color?: string) => void;
   onDeleteSnapshot: (snapshotId: string) => void;
-  onCreateRecipeSnapshot: (recipe: EdmSectionRecipe) => void;
+  onCreateRecipeSnapshot: (recipe: EdmSectionRecipe, opts?: { name?: string; color?: string }) => void;
+  onCreateVariationSnapshot: (sourceSnapshotId: string) => void;
   onSwingChange: (swing: number) => void;
 }
 
@@ -33,10 +40,6 @@ const SWING_OPTIONS: ReadonlyArray<{ value: number; label: string }> = [
   { value: 0.25, label: '25%' },
   { value: 0.33, label: '33%' },
 ];
-
-function cleanSectionName(raw: string): string {
-  return raw.replace(/^\s*\d+\s*·\s*/, '').trim() || raw;
-}
 
 /**
  * Pure Section picker for Make mode: switches between saved Sections
@@ -54,6 +57,7 @@ export const SongStrip: React.FC<SongStripProps> = ({
   onRenameSnapshot,
   onDeleteSnapshot,
   onCreateRecipeSnapshot,
+  onCreateVariationSnapshot,
   onSwingChange,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
@@ -94,6 +98,9 @@ export const SongStrip: React.FC<SongStripProps> = ({
       Math.abs(opt.value - swing) < Math.abs(best.value - swing) ? opt : best,
     SWING_OPTIONS[0],
   ).value;
+
+  const activeSnap = snapshots.find((s) => s.id === activeSnapshotId) ?? null;
+  const activeLabel = activeSnap ? cleanSectionName(activeSnap.name) : null;
 
   return (
     <section
@@ -153,7 +160,7 @@ export const SongStrip: React.FC<SongStripProps> = ({
                       type="button"
                       className="song-section-more-btn"
                       aria-label={`Manage ${label}`}
-                      title="Rename, update, or delete section"
+                      title="Rename, make a variation, update, or delete section"
                       onClick={(e) => {
                         e.stopPropagation();
                         if (isEditing) {
@@ -196,6 +203,39 @@ export const SongStrip: React.FC<SongStripProps> = ({
                           Save
                         </button>
                       </div>
+
+                      <div className="song-popover-presets">
+                        <span className="song-popover-label">Quick labels</span>
+                        <div className="song-preset-grid">
+                          {SECTION_PRESETS.map((preset) => (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              className="song-preset-pill"
+                              style={{ '--snapshot-color': preset.color } as React.CSSProperties}
+                              onClick={() => {
+                                onRenameSnapshot(sc.id, preset.name, preset.color);
+                                setEditingSnapId(null);
+                              }}
+                            >
+                              {preset.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="song-popover-item"
+                        onClick={() => {
+                          onCreateVariationSnapshot(sc.id);
+                          setEditingSnapId(null);
+                        }}
+                      >
+                        <CopyPlus size={12} aria-hidden="true" />
+                        <span>Make a variation</span>
+                      </button>
+
                       <button
                         type="button"
                         className="song-popover-item"
@@ -207,6 +247,7 @@ export const SongStrip: React.FC<SongStripProps> = ({
                         <Save size={12} aria-hidden="true" />
                         <span>Update with current tracks</span>
                       </button>
+
                       {snapshots.length > 1 && (
                         <button
                           type="button"
@@ -234,7 +275,7 @@ export const SongStrip: React.FC<SongStripProps> = ({
               aria-haspopup="menu"
               aria-expanded={recipeMenuOpen}
               onClick={() => setRecipeMenuOpen((v) => !v)}
-              title="Save current tracks as a new section or create a recipe"
+              title="Save current tracks as a new section, make a variation, or try a quick idea"
             >
               <Plus size={12} />
               <span>Section</span>
@@ -243,63 +284,68 @@ export const SongStrip: React.FC<SongStripProps> = ({
 
             {recipeMenuOpen && (
               <div className="song-popover song-recipe-popover" role="menu" aria-label="Add Section">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="song-popover-item"
-                  onClick={() => {
-                    onCaptureSnapshot();
-                    setRecipeMenuOpen(false);
-                  }}
-                >
-                  <Save size={12} aria-hidden="true" />
-                  <span>Save Current Section</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="song-popover-item"
-                  onClick={() => {
-                    onCreateRecipeSnapshot('breakdown');
-                    setRecipeMenuOpen(false);
-                  }}
-                >
-                  <Sparkles size={12} aria-hidden="true" />
-                  <span className="song-recipe-text">
-                    <strong>+ Breakdown</strong>
-                    <small>Mute drums, soften bass, open space</small>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="song-popover-item"
-                  onClick={() => {
-                    onCreateRecipeSnapshot('buildup');
-                    setRecipeMenuOpen(false);
-                  }}
-                >
-                  <Sparkles size={12} aria-hidden="true" />
-                  <span className="song-recipe-text">
-                    <strong>+ Buildup</strong>
-                    <small>Filter sweep, faster drums &amp; riser</small>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="song-popover-item"
-                  onClick={() => {
-                    onCreateRecipeSnapshot('dropPeak');
-                    setRecipeMenuOpen(false);
-                  }}
-                >
-                  <Sparkles size={12} aria-hidden="true" />
-                  <span className="song-recipe-text">
-                    <strong>+ Drop Peak</strong>
-                    <small>Full drums, bright synths &amp; pump</small>
-                  </span>
-                </button>
+                <div className="song-popover-presets">
+                  <span className="song-popover-label">Save current as</span>
+                  <div className="song-preset-grid">
+                    {SECTION_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        role="menuitem"
+                        className="song-preset-pill"
+                        style={{ '--snapshot-color': preset.color } as React.CSSProperties}
+                        onClick={() => {
+                          onCaptureSnapshot({ name: preset.name, color: preset.color });
+                          setRecipeMenuOpen(false);
+                        }}
+                      >
+                        {preset.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {activeSnap && activeLabel && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="song-popover-item"
+                    onClick={() => {
+                      onCreateVariationSnapshot(activeSnap.id);
+                      setRecipeMenuOpen(false);
+                    }}
+                  >
+                    <CopyPlus size={12} aria-hidden="true" />
+                    <span className="song-recipe-text">
+                      <strong>Make a variation of {activeLabel}</strong>
+                      <small>Drum fill &amp; groove twist</small>
+                    </span>
+                  </button>
+                )}
+
+                <div className="song-popover-divider" aria-hidden="true" />
+
+                {SECTION_RECIPES.map((rec) => (
+                  <button
+                    key={rec.recipe}
+                    type="button"
+                    role="menuitem"
+                    className="song-popover-item"
+                    onClick={() => {
+                      onCreateRecipeSnapshot(rec.recipe, {
+                        name: rec.sectionName,
+                        color: rec.color,
+                      });
+                      setRecipeMenuOpen(false);
+                    }}
+                  >
+                    <Sparkles size={12} aria-hidden="true" />
+                    <span className="song-recipe-text">
+                      <strong>+ {rec.label}</strong>
+                      <small>{rec.description}</small>
+                    </span>
+                  </button>
+                ))}
               </div>
             )}
           </div>

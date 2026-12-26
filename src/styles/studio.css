@@ -6646,7 +6646,7 @@ dialog.studio-dialog.settings-dialog {
 }
 
 .song-palette {
-  width: 248px;
+  width: 264px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -6945,5 +6945,204 @@ dialog.studio-dialog.settings-dialog {
 @media (max-width: 720px) {
   .help-steps-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Phase 3: Song Mode Presets, Variations & Drag-and-Drop
+   (Token-only styling — zero raw color literals)
+   ========================================================================== */
+
+.song-palette-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  cursor: grab;
+  transition: border-color var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out);
+}
+
+.song-palette-item:active {
+  cursor: grabbing;
+}
+
+.song-palette-item:hover {
+  border-color: var(--select);
+  border-left-color: var(--snapshot-color, var(--accent-secondary));
+  background: var(--hover);
+}
+
+.song-palette-item.is-dragging {
+  opacity: 0.45;
+}
+
+.song-drag-grip {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.song-palette-item:hover .song-drag-grip,
+.song-timeline-block:hover .song-drag-grip {
+  color: var(--text-dim);
+  opacity: 1;
+}
+
+.song-palette-item-actions {
+  gap: 4px;
+  padding-left: 18px;
+  justify-content: flex-start;
+}
+
+.song-palette-add-btn {
+  padding: 2px 7px;
+  font-size: 10.5px;
+}
+
+.song-palette-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.song-palette-group-label,
+.song-popover-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.song-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.song-preset-pill {
+  padding: 4px 6px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--snapshot-color, var(--accent-secondary));
+  background: var(--raised);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+
+.song-preset-pill:hover {
+  border-color: var(--select);
+  border-left-color: var(--snapshot-color, var(--accent-secondary));
+  background: var(--hover);
+  color: var(--select);
+}
+
+.song-palette-relabel-hint {
+  width: 100%;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.song-flow-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.song-flow-steps strong {
+  color: var(--select);
+  font-family: var(--font-mono);
+}
+
+.song-timeline-range-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.song-timeline-block {
+  cursor: grab;
+}
+
+.song-timeline-block:active {
+  cursor: grabbing;
+}
+
+.song-timeline-block.is-dragging {
+  opacity: 0.45;
+}
+
+.song-timeline-block.is-drop-before {
+  box-shadow: -4px 0 0 0 var(--select);
+}
+
+.song-timeline-block.is-drop-after {
+  box-shadow: 4px 0 0 0 var(--select);
+}
+
+.song-timeline-drop-zone {
+  flex: 0 0 116px;
+  min-width: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: var(--space-2);
+  border-radius: var(--radius-panel);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-chip);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  transition: border-color var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+
+.song-timeline-drop-zone.is-drag-over {
+  border-color: var(--border-amber-70);
+  background: var(--tint-amber-22);
+  color: var(--select);
+  box-shadow: var(--shadow-drop-target);
+}
+
+.song-popover-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 6px 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+}
+
+.song-popover-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 3px 0;
+}
+
+.song-section-popover {
+  min-width: 248px;
+}
+
+.song-recipe-popover {
+  min-width: 248px;
+}
+
+@media (max-width: 900px) {
+  .song-flow-steps {
+    display: none;
   }
 }

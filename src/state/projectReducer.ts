@@ -3,8 +3,16 @@ import { FRAME_COLORS } from '../data/soundCatalog';
 import { compileProject } from '../engine/compiler';
 import {
   applyEdmRecipeToFrames,
+  buildDefaultSongBlocks,
   type EdmSectionRecipe,
 } from '../engine/edmRecipes';
+import {
+  buildVariationFrames,
+  nextVariationName,
+  pickDefaultSectionPreset,
+  SECTION_PRESETS,
+  uniqueSectionName,
+} from '../engine/sectionPresets';
 import {
   getTargetCellCount,
   isLaneRole,
@@ -69,11 +77,29 @@ export type ProjectAction =
   | { type: 'DELETE_CELL'; frameId: string; cellId: string; laneId?: string }
   | { type: 'REMOVE_LAST_CELL'; frameId: string; laneId?: string }
   | { type: 'TRIGGER_SNAPSHOT'; snapshotId: string }
-  | { type: 'CAPTURE_SNAPSHOT'; id?: string }
+  | {
+      type: 'CAPTURE_SNAPSHOT';
+      id?: string;
+      name?: string;
+      color?: string;
+      addToSong?: boolean;
+    }
   | { type: 'UPDATE_SNAPSHOT'; snapshotId: string }
-  | { type: 'RENAME_SNAPSHOT'; snapshotId: string; name: string }
+  | { type: 'RENAME_SNAPSHOT'; snapshotId: string; name: string; color?: string }
   | { type: 'DELETE_SNAPSHOT'; snapshotId: string }
-  | { type: 'CREATE_RECIPE_SNAPSHOT'; recipe: EdmSectionRecipe; id?: string }
+  | {
+      type: 'CREATE_RECIPE_SNAPSHOT';
+      recipe: EdmSectionRecipe;
+      id?: string;
+      name?: string;
+      color?: string;
+    }
+  | {
+      type: 'CREATE_VARIATION_SNAPSHOT';
+      sourceSnapshotId: string;
+      id?: string;
+      addToSong?: boolean;
+    }
   | { type: 'SET_SONG_BLOCKS'; blocks: SongBlock[] }
   | { type: 'TOGGLE_CODE_OVERRIDE'; enabled: boolean }
   | { type: 'SET_CUSTOM_CODE'; code: string };
@@ -511,12 +537,23 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
     }
 
     case 'CAPTURE_SNAPSHOT': {
-      const idx = state.snapshots.length + 1;
+      const idx = Math.min(6, state.snapshots.length + 1);
       const id = action.id ?? `sc_${Date.now()}`;
+      const preset = action.name
+        ? {
+            name: uniqueSectionName(action.name.trim(), state.snapshots),
+            color:
+              action.color ??
+              SECTION_PRESETS.find(
+                (p) => p.name.toLowerCase() === action.name!.trim().toLowerCase(),
+              )?.color ??
+              FRAME_COLORS[(idx - 1) % FRAME_COLORS.length],
+          }
+        : pickDefaultSectionPreset(state.snapshots);
       const newSnapshot: Snapshot = {
         id,
-        name: `${idx} · Snapshot ${idx}`,
-        color: FRAME_COLORS[(idx - 1) % FRAME_COLORS.length],
+        name: `${idx} · ${preset.name}`,
+        color: preset.color,
         bpm: state.bpm,
         key: { ...state.key },
         loopBars: state.loopBars,
@@ -524,10 +561,24 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
         ...(state.swing && state.swing > 0 ? { swing: state.swing } : {}),
         frames: JSON.parse(JSON.stringify(state.frames)) as Frame[],
       };
+      const kept = state.snapshots.slice(0, 5);
+      const evictedIds = new Set(state.snapshots.slice(5).map((s) => s.id));
+      const nextSnapshots = [...kept, newSnapshot];
+      let nextBlocks = state.songBlocks;
+      if (action.addToSong) {
+        const baseBlocks =
+          state.songBlocks && state.songBlocks.length > 0
+            ? state.songBlocks.filter((b) => !evictedIds.has(b.snapshotId))
+            : buildDefaultSongBlocks(kept);
+        nextBlocks = [...baseBlocks, { id: `blk_${Date.now()}`, snapshotId: id, bars: 4 }];
+      } else if (evictedIds.size > 0 && state.songBlocks) {
+        nextBlocks = state.songBlocks.filter((b) => !evictedIds.has(b.snapshotId));
+      }
       return {
         ...state,
-        snapshots: [...state.snapshots.slice(0, 5), newSnapshot],
+        snapshots: nextSnapshots,
         activeSnapshotId: id,
+        ...(nextBlocks !== undefined ? { songBlocks: nextBlocks } : {}),
       };
     }
 
@@ -553,9 +604,12 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
       const trimmed = action.name.trim();
       if (!trimmed) return state;
       const idx = state.snapshots.findIndex((s) => s.id === action.snapshotId);
-      if (idx === -1 || state.snapshots[idx].name === trimmed) return state;
+      if (idx === -1) return state;
+      const prevSnap = state.snapshots[idx];
+      const nextColor = action.color ?? prevSnap.color;
+      if (prevSnap.name === trimmed && prevSnap.color === nextColor) return state;
       const snapshots = state.snapshots.slice();
-      snapshots[idx] = { ...snapshots[idx], name: trimmed };
+      snapshots[idx] = { ...prevSnap, name: trimmed, color: nextColor };
       return { ...state, snapshots };
     }
 
@@ -586,10 +640,12 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
       );
       const idx = Math.min(6, state.snapshots.length + 1);
       const id = action.id ?? `sc_rec_${Date.now()}`;
+      const name = uniqueSectionName(action.name ?? res.name, state.snapshots);
+      const color = action.color ?? res.color;
       const newSnapshot: Snapshot = {
         id,
-        name: `${idx} · ${res.name}`,
-        color: res.color,
+        name: `${idx} · ${name}`,
+        color,
         bpm: state.bpm,
         key: { ...state.key },
         loopBars: state.loopBars,
@@ -597,13 +653,63 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
         ...(state.swing && state.swing > 0 ? { swing: state.swing } : {}),
         frames: JSON.parse(JSON.stringify(res.frames)) as Frame[],
       };
-      const nextSnapshots = [...state.snapshots.slice(0, 5), newSnapshot];
+      const kept = state.snapshots.slice(0, 5);
+      const evictedIds = new Set(state.snapshots.slice(5).map((s) => s.id));
+      const nextSnapshots = [...kept, newSnapshot];
       const nextBlocks = state.songBlocks
-        ? [...state.songBlocks, { id: `blk_${Date.now()}`, snapshotId: id, bars: 4 }]
+        ? [
+            ...state.songBlocks.filter((b) => !evictedIds.has(b.snapshotId)),
+            { id: `blk_${Date.now()}`, snapshotId: id, bars: 4 },
+          ]
         : undefined;
       return {
         ...state,
         frames: res.frames,
+        snapshots: nextSnapshots,
+        activeSnapshotId: id,
+        customCodeOverride: null,
+        ...(nextBlocks !== undefined ? { songBlocks: nextBlocks } : {}),
+      };
+    }
+
+    case 'CREATE_VARIATION_SNAPSHOT': {
+      const source = state.snapshots.find((s) => s.id === action.sourceSnapshotId);
+      if (!source) return state;
+      const variationFrames = buildVariationFrames(source.frames);
+      const idx = Math.min(6, state.snapshots.length + 1);
+      const id = action.id ?? `sc_var_${Date.now()}`;
+      const name = nextVariationName(source.name, state.snapshots);
+      const newSnapshot: Snapshot = {
+        id,
+        name: `${idx} · ${name}`,
+        color: source.color,
+        bpm: source.bpm,
+        key: { ...source.key },
+        loopBars: source.loopBars,
+        grid: source.grid,
+        ...(source.swing && source.swing > 0 ? { swing: source.swing } : {}),
+        frames: variationFrames,
+      };
+      const kept = state.snapshots.slice(0, 5);
+      const evictedIds = new Set(state.snapshots.slice(5).map((s) => s.id));
+      const nextSnapshots = [...kept, newSnapshot];
+      let nextBlocks = state.songBlocks;
+      if (action.addToSong !== false && state.songBlocks) {
+        nextBlocks = [
+          ...state.songBlocks.filter((b) => !evictedIds.has(b.snapshotId)),
+          { id: `blk_${Date.now()}`, snapshotId: id, bars: 4 },
+        ];
+      } else if (action.addToSong === true && !state.songBlocks) {
+        nextBlocks = [
+          ...buildDefaultSongBlocks(kept),
+          { id: `blk_${Date.now()}`, snapshotId: id, bars: 4 },
+        ];
+      } else if (evictedIds.size > 0 && state.songBlocks) {
+        nextBlocks = state.songBlocks.filter((b) => !evictedIds.has(b.snapshotId));
+      }
+      return {
+        ...state,
+        frames: JSON.parse(JSON.stringify(variationFrames)) as Frame[],
         snapshots: nextSnapshots,
         activeSnapshotId: id,
         customCodeOverride: null,

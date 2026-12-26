@@ -397,6 +397,7 @@ export const App: React.FC = () => {
     handleRenameSnapshot,
     handleDeleteSnapshot,
     handleCreateRecipeSnapshot,
+    handleCreateVariationSnapshot,
     setSongBlocks,
     handleExportProject,
     handleImportProject,
@@ -2281,7 +2282,7 @@ export const App: React.FC = () => {
         onMasterGainChange={setMasterGain}
         onLoadProject={handleLoadFactoryProject}
         onTriggerSnapshot={handleRequestTriggerSnapshot}
-        onCaptureSnapshot={handleCaptureSnapshot}
+        onCaptureSnapshot={() => handleCaptureSnapshot()}
         onBounceSong={() => void handleBounceSong()}
         songBouncing={songBounceActive}
         onExportProject={handleExportProject}
@@ -2387,11 +2388,22 @@ export const App: React.FC = () => {
             isPlaying={runtimeStatus.playing}
             swing={project.swing ?? 0}
             onTriggerSnapshot={handleRequestTriggerSnapshot}
-            onCaptureSnapshot={handleCaptureSnapshot}
+            onCaptureSnapshot={(opts) => handleCaptureSnapshot(opts)}
             onUpdateSnapshot={handleUpdateSnapshot}
             onRenameSnapshot={handleRenameSnapshot}
             onDeleteSnapshot={handleDeleteSnapshot}
-            onCreateRecipeSnapshot={handleCreateRecipeSnapshot}
+            onCreateRecipeSnapshot={(recipe, opts) => handleCreateRecipeSnapshot(recipe, opts)}
+            onCreateVariationSnapshot={(sourceSnapshotId) => {
+              const capped = project.snapshots.length >= 6;
+              handleCreateVariationSnapshot(sourceSnapshotId, { addToSong: true });
+              pushToast({
+                severity: 'info',
+                title: 'Created variation',
+                message: capped
+                  ? 'Updated the 6th section slot and added it to your timeline.'
+                  : 'Added to Sections and the end of your timeline.',
+              });
+            }}
             onSwingChange={setSwing}
           />
           <SceneRack
@@ -2704,8 +2716,21 @@ export const App: React.FC = () => {
             }}
             onBounceSong={() => void handleBounceSong()}
             onChangeSongBlocks={setSongBlocks}
-            onCaptureSnapshot={handleCaptureSnapshot}
-            onCreateRecipeSnapshot={handleCreateRecipeSnapshot}
+            onCaptureSnapshot={(opts) => handleCaptureSnapshot(opts)}
+            onRenameSnapshot={handleRenameSnapshot}
+            onDeleteSnapshot={handleDeleteSnapshot}
+            onCreateRecipeSnapshot={(recipe, opts) => handleCreateRecipeSnapshot(recipe, opts)}
+            onCreateVariationSnapshot={(sourceSnapshotId) => {
+              const capped = project.snapshots.length >= 6;
+              handleCreateVariationSnapshot(sourceSnapshotId, { addToSong: true });
+              pushToast({
+                severity: 'info',
+                title: 'Created variation',
+                message: capped
+                  ? 'Updated the 6th section slot and added it to your timeline.'
+                  : 'Added to Sections and the end of your timeline.',
+              });
+            }}
             onEditSectionInMake={(snapshotId) => {
               handleTriggerSnapshot(snapshotId);
               handleChangeAppMode('make');

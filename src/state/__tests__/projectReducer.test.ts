@@ -627,6 +627,67 @@ describe('projectReducer', () => {
     expect(withBuildup.snapshots.some((s) => s.id === 'sc_build_test')).toBe(true);
     expect(withBuildup.frames.some((f) => f.role === 'texture')).toBe(true);
     expect(withBuildup.songBlocks?.some((b) => b.snapshotId === 'sc_build_test')).toBe(true);
+
+    // CREATE_RECIPE_SNAPSHOT with friendly plain-word name & color
+    const withPlainBreak = projectReducer(withBlocks, {
+      type: 'CREATE_RECIPE_SNAPSHOT',
+      recipe: 'breakdown',
+      id: 'sc_quiet_break',
+      name: 'Quiet Break',
+      color: 'var(--role-pad)',
+    });
+    const plainBreakSnap = withPlainBreak.snapshots.find((s) => s.id === 'sc_quiet_break')!;
+    expect(plainBreakSnap.name).toContain('Quiet Break');
+    expect(plainBreakSnap.color).toBe('var(--role-pad)');
+
+    // CAPTURE_SNAPSHOT with preset name, color & addToSong
+    const startHere = createFactoryProjects().find((p) => p.id === 'proj_start_here')!;
+    const capturedOutro = projectReducer(startHere, {
+      type: 'CAPTURE_SNAPSHOT',
+      id: 'sc_outro_cap',
+      name: 'Outro',
+      color: 'var(--role-pad)',
+      addToSong: true,
+    });
+    const outroSnap = capturedOutro.snapshots.find((s) => s.id === 'sc_outro_cap')!;
+    expect(outroSnap.name).toBe('3 · Outro');
+    expect(outroSnap.color).toBe('var(--role-pad)');
+    expect(capturedOutro.songBlocks?.some((b) => b.snapshotId === 'sc_outro_cap')).toBe(true);
+
+    // CAPTURE_SNAPSHOT with default uses friendly preset (never "Snapshot")
+    const capturedDefault = projectReducer(startHere, {
+      type: 'CAPTURE_SNAPSHOT',
+      id: 'sc_default_cap',
+    });
+    const defaultSnap = capturedDefault.snapshots.find((s) => s.id === 'sc_default_cap')!;
+    expect(defaultSnap.name).not.toContain('Snapshot');
+    expect(defaultSnap.name).toBe('3 · Intro');
+
+    // RENAME_SNAPSHOT with optional color update
+    const relabeled = projectReducer(startHere, {
+      type: 'RENAME_SNAPSHOT',
+      snapshotId: startHere.snapshots[0].id,
+      name: 'Bridge',
+      color: 'var(--role-chords)',
+    });
+    expect(relabeled.snapshots[0].name).toBe('Bridge');
+    expect(relabeled.snapshots[0].color).toBe('var(--role-chords)');
+
+    // CREATE_VARIATION_SNAPSHOT creates Chorus 2, keeps color, adds 4-bar block
+    const chorusId = startHere.snapshots[1].id;
+    const withVar = projectReducer(startHere, {
+      type: 'CREATE_VARIATION_SNAPSHOT',
+      sourceSnapshotId: chorusId,
+      id: 'sc_chorus_var',
+    });
+    const varSnap = withVar.snapshots.find((s) => s.id === 'sc_chorus_var')!;
+    expect(varSnap.name).toBe('3 · Chorus 2');
+    expect(varSnap.color).toBe(startHere.snapshots[1].color);
+    expect(withVar.activeSnapshotId).toBe('sc_chorus_var');
+    expect(withVar.songBlocks?.some((b) => b.snapshotId === 'sc_chorus_var')).toBe(true);
+    expect(
+      withVar.frames[0].lanes!.find((l) => l.sound === 'cp')!.cells[14].active,
+    ).toBe(true);
   });
 });
 

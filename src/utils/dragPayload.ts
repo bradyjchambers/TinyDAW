@@ -32,6 +32,15 @@ export type StudioDragPayload =
       sound: string;
       bank?: string;
       bestRole: Role;
+    }
+  | {
+      kind: 'song-section';
+      snapshotId: string;
+    }
+  | {
+      kind: 'song-block';
+      blockId: string;
+      fromIndex: number;
     };
 
 export function setStudioDragData(
@@ -46,8 +55,13 @@ export function setStudioDragData(
     e.dataTransfer.setData('text/plain', payload.value);
   } else if (payload.kind === 'explorer-sound') {
     e.dataTransfer.setData('text/plain', payload.bank || payload.sound);
+  } else if (payload.kind === 'song-section') {
+    e.dataTransfer.setData('text/plain', payload.snapshotId);
+  } else if (payload.kind === 'song-block') {
+    e.dataTransfer.setData('text/plain', payload.blockId);
   }
-  e.dataTransfer.effectAllowed = payload.kind === 'step' ? 'copyMove' : 'copy';
+  e.dataTransfer.effectAllowed =
+    payload.kind === 'song-block' ? 'move' : payload.kind === 'step' ? 'copyMove' : 'copy';
 }
 
 export function getStudioDragData(e: React.DragEvent<HTMLElement>): StudioDragPayload | null {

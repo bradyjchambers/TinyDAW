@@ -867,12 +867,15 @@ export function useProject({
     });
   }, []);
 
-  const handleCaptureSnapshot = useCallback(() => {
-    dispatch({
-      type: 'PROJECT_ACTION',
-      action: { type: 'CAPTURE_SNAPSHOT' },
-    });
-  }, []);
+  const handleCaptureSnapshot = useCallback(
+    (opts?: { name?: string; color?: string; addToSong?: boolean }) => {
+      dispatch({
+        type: 'PROJECT_ACTION',
+        action: { type: 'CAPTURE_SNAPSHOT', ...opts },
+      });
+    },
+    [],
+  );
 
   const handleUpdateSnapshot = useCallback((snapshotId: string) => {
     dispatch({
@@ -881,12 +884,15 @@ export function useProject({
     });
   }, []);
 
-  const handleRenameSnapshot = useCallback((snapshotId: string, name: string) => {
-    dispatch({
-      type: 'PROJECT_ACTION',
-      action: { type: 'RENAME_SNAPSHOT', snapshotId, name },
-    });
-  }, []);
+  const handleRenameSnapshot = useCallback(
+    (snapshotId: string, name: string, color?: string) => {
+      dispatch({
+        type: 'PROJECT_ACTION',
+        action: { type: 'RENAME_SNAPSHOT', snapshotId, name, color },
+      });
+    },
+    [],
+  );
 
   const handleDeleteSnapshot = useCallback((snapshotId: string) => {
     dispatch({
@@ -895,12 +901,25 @@ export function useProject({
     });
   }, []);
 
-  const handleCreateRecipeSnapshot = useCallback((recipe: EdmSectionRecipe) => {
-    dispatch({
-      type: 'PROJECT_ACTION',
-      action: { type: 'CREATE_RECIPE_SNAPSHOT', recipe },
-    });
-  }, []);
+  const handleCreateRecipeSnapshot = useCallback(
+    (recipe: EdmSectionRecipe, opts?: { name?: string; color?: string }) => {
+      dispatch({
+        type: 'PROJECT_ACTION',
+        action: { type: 'CREATE_RECIPE_SNAPSHOT', recipe, ...opts },
+      });
+    },
+    [],
+  );
+
+  const handleCreateVariationSnapshot = useCallback(
+    (sourceSnapshotId: string, opts?: { addToSong?: boolean }) => {
+      dispatch({
+        type: 'PROJECT_ACTION',
+        action: { type: 'CREATE_VARIATION_SNAPSHOT', sourceSnapshotId, ...opts },
+      });
+    },
+    [],
+  );
 
   const setSongBlocks = useCallback((blocks: SongBlock[]) => {
     dispatch({
@@ -1009,6 +1028,7 @@ export function useProject({
     handleRenameSnapshot,
     handleDeleteSnapshot,
     handleCreateRecipeSnapshot,
+    handleCreateVariationSnapshot,
     setSongBlocks,
     handleExportProject,
     handleImportProject,
