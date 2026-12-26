@@ -42,7 +42,7 @@ describe('prefs storage', () => {
     expect(DEFAULT_PREFS).toEqual({
       version: 1,
       panels: {
-        browserOpen: true,
+        browserOpen: false,
         codeOpen: false,
         rackOpen: true,
         stepEditorOpen: true,
@@ -236,7 +236,7 @@ describe('prefs storage', () => {
     expect(loaded).toEqual({
       version: 1,
       panels: {
-        browserOpen: true,
+        browserOpen: false,
         codeOpen: true,
         rackOpen: true,
         stepEditorOpen: true,
@@ -270,7 +270,7 @@ describe('prefs storage', () => {
     });
     const clamped = loadPrefs(storageClamps);
     expect(clamped.panels).toEqual({
-      browserOpen: true,
+      browserOpen: false,
       codeOpen: false,
       rackOpen: true,
       stepEditorOpen: false,
@@ -347,7 +347,7 @@ describe('prefs storage', () => {
     ).toEqual({
       version: 1,
       panels: {
-        browserOpen: true,
+        browserOpen: false,
         codeOpen: false,
         rackOpen: true,
         stepEditorOpen: true,

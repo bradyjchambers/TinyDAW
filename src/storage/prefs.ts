@@ -61,7 +61,7 @@ const VALID_RECORD_MODES: ReadonlySet<RecordMode> = new Set([
 export const DEFAULT_PREFS: StudioPrefs = Object.freeze({
   version: 1,
   panels: Object.freeze({
-    browserOpen: true,
+    browserOpen: false,
     codeOpen: false,
     rackOpen: true,
     stepEditorOpen: true,

@@ -1,60 +1,50 @@
 import React from 'react';
-import { ChevronDown, ChevronUp, Keyboard, Maximize2, Sliders } from 'lucide-react';
+import { ChevronDown, ChevronUp, Sliders } from 'lucide-react';
 import { roleColorToken } from '../engine/frameHelpers';
-import type { DockTab } from '../storage/prefs';
 import type { Frame, StudioProject } from '../types/studio';
 import { RoleIcon } from './ui/RoleIcon';
 
 export interface StudioDockProps {
   project: StudioProject;
   selectedFrame: Frame | undefined;
-  activeTab: DockTab;
   open: boolean;
+  detailsOpen: boolean;
   height: number;
   isResizing?: boolean;
   midiConnected?: boolean;
-  onSelectTab: (tab: DockTab) => void;
   onToggleOpen: () => void;
+  onToggleDetails: () => void;
   onStartResize?: (e: React.PointerEvent) => void;
   onSelectFrame: (frameId: string) => void;
-  onExpandStage?: () => void;
   soundContent: React.ReactNode;
-  playContent: React.ReactNode;
-  stepsContent?: React.ReactNode;
   stepEditButton?: React.ReactNode;
 }
-
-const DOCK_TABS: ReadonlyArray<{ id: 'sound' | 'play'; label: string; title: string }> = [
-  { id: 'sound', label: 'Sound', title: 'Macros, synth, filter, FX & track controls' },
-  { id: 'play', label: 'Jam', title: 'Live keyboard, scale pads, chord pads & drum pads (P)' },
-];
 
 export const StudioDock: React.FC<StudioDockProps> = ({
   project,
   selectedFrame,
-  activeTab,
   open,
+  detailsOpen,
   height,
   isResizing = false,
   midiConnected = false,
-  onSelectTab,
   onToggleOpen,
+  onToggleDetails,
   onStartResize,
   onSelectFrame,
-  onExpandStage,
   soundContent,
-  playContent,
   stepEditButton,
 }) => {
-  const roleColor = selectedFrame ? roleColorToken(selectedFrame.role) : 'var(--accent)';
+  const roleColor = selectedFrame ? roleColorToken(selectedFrame.role) : 'var(--accent-secondary)';
+  const showResize = open && detailsOpen && Boolean(onStartResize);
 
   return (
     <section
-      className={`studio-dock ${open ? 'is-open' : 'is-collapsed'}`}
-      style={open ? { height } : undefined}
-      aria-label="Sound and Jam Panel"
+      className={`studio-dock ${open ? 'is-open' : 'is-collapsed'} ${open && !detailsOpen ? 'is-compact' : ''}`}
+      style={open && detailsOpen ? { height } : undefined}
+      aria-label="Sound Panel"
     >
-      {open && onStartResize && (
+      {showResize && (
         <div
           className={`resize-handle-y ${isResizing ? 'is-dragging' : ''}`}
           role="separator"
@@ -65,28 +55,11 @@ export const StudioDock: React.FC<StudioDockProps> = ({
       )}
 
       <div className="studio-dock-header">
-        <div className="studio-dock-tabs" role="tablist" aria-label="Panel Views">
-          {DOCK_TABS.map((tab) => {
-            const isActive = open && activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                className={`studio-dock-tab ${isActive ? 'active' : ''}`}
-                title={tab.title}
-                onClick={() => onSelectTab(tab.id)}
-              >
-                {tab.id === 'sound' && <Sliders size={12} aria-hidden="true" />}
-                {tab.id === 'play' && <Keyboard size={12} aria-hidden="true" />}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
         <div className="studio-dock-track-wrap">
+          <span className="studio-dock-title">
+            <Sliders size={12} aria-hidden="true" />
+            <span>SOUND</span>
+          </span>
           {selectedFrame && (
             <span
               className="studio-dock-role-dot"
@@ -104,7 +77,7 @@ export const StudioDock: React.FC<StudioDockProps> = ({
             disabled={project.frames.length === 0}
             onChange={(e) => onSelectFrame(e.target.value)}
             aria-label="Active Track"
-            title="Switch active track for Sound, Play, Steps & MIDI"
+            title="Switch active track for Sound & MIDI"
           >
             {project.frames.length === 0 ? (
               <option value="">No tracks</option>
@@ -128,23 +101,24 @@ export const StudioDock: React.FC<StudioDockProps> = ({
 
         <div className="studio-dock-actions">
           {stepEditButton}
-          {open && activeTab === 'play' && onExpandStage && selectedFrame && (
+          {open && (
             <button
               type="button"
-              className="mini-btn"
-              onClick={onExpandStage}
-              title="Expand Jam to full screen"
+              className={`mini-btn sound-more-btn ${detailsOpen ? 'is-active' : ''}`}
+              aria-expanded={detailsOpen}
+              onClick={onToggleDetails}
+              title={detailsOpen ? 'Hide detailed sound tabs' : 'Show detailed sound tabs (Envelope, Filter, Space, FX…)'}
             >
-              <Maximize2 size={12} aria-hidden="true" />
-              <span>Full Screen</span>
+              {detailsOpen ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronUp size={12} aria-hidden="true" />}
+              <span>{detailsOpen ? 'Fewer sound controls' : 'More sound controls'}</span>
             </button>
           )}
           <button
             type="button"
             className="mini-icon-btn"
             onClick={onToggleOpen}
-            title={open ? 'Collapse Panel' : 'Expand Panel'}
-            aria-label={open ? 'Collapse Panel' : 'Expand Panel'}
+            title={open ? 'Collapse Sound Panel' : 'Expand Sound Panel'}
+            aria-label={open ? 'Collapse Sound Panel' : 'Expand Sound Panel'}
           >
             {open ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
           </button>
@@ -153,7 +127,7 @@ export const StudioDock: React.FC<StudioDockProps> = ({
 
       {open && (
         <div className="studio-dock-body">
-          {activeTab === 'play' ? playContent : soundContent}
+          {soundContent}
         </div>
       )}
     </section>

@@ -3,12 +3,13 @@ import { CodeInspectorDrawer } from './components/CodeInspectorDrawer';
 import { DeviceChainRack } from './components/DeviceChainRack';
 import { PerformModeView, type MelodicSurface, type PerformHitSignal } from './components/PerformModeView';
 import { SettingsDialog } from './components/SettingsDialog';
+import { SongModeView } from './components/SongModeView';
 import { SongStrip } from './components/SongStrip';
 import { SoundBrowser } from './components/SoundBrowser';
 import { StepInspectorPopover } from './components/StepInspectorPopover';
 import { StrudelUrlModal } from './components/StrudelUrlModal';
 import { StudioDock } from './components/StudioDock';
-import { TopTransportBar } from './components/TopTransportBar';
+import { TopTransportBar, type AppMode } from './components/TopTransportBar';
 import { SceneRack } from './components/SceneRack';
 import { StyleLab } from './components/StyleLab';
 import { HelpModal } from './components/ui/HelpModal';
@@ -134,7 +135,11 @@ export const App: React.FC = () => {
   const { toasts, pushToast, dismissToast } = useToasts({
     pauseAutoDismiss: helpOpen || settingsOpen || toastsPaused,
   });
-  const [performModeOpen, setPerformModeOpen] = useState(false);
+  const [appMode, setAppMode] = useState<AppMode>('make');
+  const [soundDetailsOpen, setSoundDetailsOpen] = useState(false);
+  const performModeOpen = appMode === 'jam';
+  const songModeOpen = appMode === 'song';
+  const isFullStageMode = appMode !== 'make';
   const performModeOpenRef = useRef(performModeOpen);
   performModeOpenRef.current = performModeOpen;
   const [metronomeEnabled, setMetronomeEnabled] = useState(false);
@@ -308,16 +313,15 @@ export const App: React.FC = () => {
     toggleCode,
     toggleRack,
     toggleDock,
-    setDockTab,
+    setDockTab: _unusedSetDockTab,
     closeOverlayDrawers,
     startResizeBrowser,
     startResizeCode,
     startResizeRack,
   } = useLayout();
 
-  const activeDockTab: 'sound' | 'play' = panels.dockTab === 'play' ? 'play' : 'sound';
   const dockOpen = panels.dockOpen !== false;
-  const isPlaySurfaceActive = performModeOpen || (dockOpen && activeDockTab === 'play');
+  const isPlaySurfaceActive = performModeOpen;
   const isPlaySurfaceActiveRef = useRef(isPlaySurfaceActive);
   isPlaySurfaceActiveRef.current = isPlaySurfaceActive;
 
@@ -876,69 +880,65 @@ export const App: React.FC = () => {
     void handleTogglePlay();
   }, [handleTogglePlay]);
 
+  const handleChangeAppMode = useCallback(
+    (nextMode: AppMode) => {
+      if (nextMode === appMode) return;
+      if (appMode === 'jam') {
+        handleCancelTrial();
+        disarmAndCommitTake();
+        setActivePerformCodes(new Set());
+        setLastPerformHit(null);
+      }
+      if (nextMode === 'jam' && project.frames.length > 0) {
+        const targetFrame = selectedFrame ?? project.frames[0];
+        if (!selectedFrame || selectedFrame.id !== targetFrame.id) {
+          setSelectedFrameId(targetFrame.id);
+          setSelectedLaneId(targetFrame.lanes?.[0]?.id ?? null);
+          setSelectedCellId(null);
+        }
+        setPerformOctave(
+          Math.max(1, Math.min(6, targetFrame.octave ?? targetFrame.params.noteOctave ?? 3)),
+        );
+      }
+      setAppMode(nextMode);
+      setPlayMode(nextMode === 'song' ? 'song' : 'loop');
+      setQueuedSnapshotId(null);
+      songStartBarRef.current = null;
+    },
+    [
+      appMode,
+      project.frames,
+      selectedFrame,
+      setSelectedFrameId,
+      setSelectedLaneId,
+      setSelectedCellId,
+      handleCancelTrial,
+      disarmAndCommitTake,
+    ],
+  );
+
   const handleFocusExplorerSearch = useCallback(() => {
+    if (appMode !== 'make') {
+      handleChangeAppMode('make');
+    }
     if (!panels.browserOpen) {
       toggleBrowser();
     }
     setFocusExplorerSearchNonce((n) => n + 1);
-  }, [panels.browserOpen, toggleBrowser]);
+  }, [appMode, handleChangeAppMode, panels.browserOpen, toggleBrowser]);
 
   const handleEnterPerform = useCallback(() => {
     if (project.frames.length === 0) return;
-    handleCancelTrial();
-    const targetFrame = selectedFrame ?? project.frames[0];
-    if (!selectedFrame || selectedFrame.id !== targetFrame.id) {
-      setSelectedFrameId(targetFrame.id);
-      setSelectedLaneId(targetFrame.lanes?.[0]?.id ?? null);
-      setSelectedCellId(null);
-    }
-    setPerformOctave(
-      Math.max(1, Math.min(6, targetFrame.octave ?? targetFrame.params.noteOctave ?? 3)),
-    );
-    setDockTab('play');
-  }, [project.frames, selectedFrame, setSelectedFrameId, setSelectedLaneId, setSelectedCellId, handleCancelTrial, setDockTab]);
-
-  const handleExpandFocusStage = useCallback(() => {
-    if (project.frames.length === 0) return;
-    handleCancelTrial();
-    const targetFrame = selectedFrame ?? project.frames[0];
-    if (!selectedFrame || selectedFrame.id !== targetFrame.id) {
-      setSelectedFrameId(targetFrame.id);
-      setSelectedLaneId(targetFrame.lanes?.[0]?.id ?? null);
-      setSelectedCellId(null);
-    }
-    setPerformOctave(
-      Math.max(1, Math.min(6, targetFrame.octave ?? targetFrame.params.noteOctave ?? 3)),
-    );
-    setPerformModeOpen(true);
-  }, [project.frames, selectedFrame, setSelectedFrameId, setSelectedLaneId, setSelectedCellId, handleCancelTrial]);
-
-  const handleExitFocusStage = useCallback(() => {
-    setPerformModeOpen(false);
-  }, []);
+    handleChangeAppMode('jam');
+  }, [project.frames.length, handleChangeAppMode]);
 
   const handleExitPerform = useCallback(() => {
-    if (performModeOpenRef.current) {
-      handleExitFocusStage();
-      return;
-    }
-    handleCancelTrial();
-    disarmAndCommitTake();
-    setActivePerformCodes(new Set());
-    setLastPerformHit(null);
-    setPerformModeOpen(false);
-    setDockTab('sound');
-  }, [handleExitFocusStage, disarmAndCommitTake, handleCancelTrial, setDockTab]);
+    handleChangeAppMode('make');
+  }, [handleChangeAppMode]);
 
   const handleTogglePerformMode = useCallback(() => {
-    if (performModeOpen) {
-      handleExitPerform();
-    } else if (dockOpen && activeDockTab === 'play') {
-      handleExitPerform();
-    } else {
-      handleEnterPerform();
-    }
-  }, [performModeOpen, dockOpen, activeDockTab, handleExitPerform, handleEnterPerform]);
+    handleChangeAppMode(appMode === 'jam' ? 'make' : 'jam');
+  }, [appMode, handleChangeAppMode]);
 
   const handleCloseModal = useCallback(() => {
     setHelpOpen(false);
@@ -2260,6 +2260,8 @@ export const App: React.FC = () => {
         factoryProjects={factoryProjects}
         runtimeStatus={runtimeStatus}
         cycleNow={cycleNow}
+        appMode={appMode}
+        onChangeAppMode={handleChangeAppMode}
         browserOpen={panels.browserOpen}
         codeOpen={panels.codeOpen}
         performModeOpen={isPlaySurfaceActive}
@@ -2305,8 +2307,22 @@ export const App: React.FC = () => {
               });
             });
         }}
-        onToggleBrowser={toggleBrowser}
-        onToggleCode={toggleCode}
+        onToggleBrowser={() => {
+          if (appMode !== 'make') {
+            handleChangeAppMode('make');
+            if (!panels.browserOpen) toggleBrowser();
+            return;
+          }
+          toggleBrowser();
+        }}
+        onToggleCode={() => {
+          if (appMode !== 'make') {
+            handleChangeAppMode('make');
+            if (!panels.codeOpen) toggleCode();
+            return;
+          }
+          toggleCode();
+        }}
         onTogglePerformMode={handleTogglePerformMode}
         onToggleMetronome={() => setMetronomeEnabled((v) => !v)}
         onClickMidiPill={handleClickMidiPill}
@@ -2317,13 +2333,13 @@ export const App: React.FC = () => {
 
       <KnobHoverContext.Provider value={setHoveredKnob}>
       <div
-        className={`workspace-main ${isCompactViewport ? 'is-compact' : ''} ${resizingPanel ? 'is-resizing' : ''} ${performModeOpen ? 'is-perform-open' : ''}`}
+        className={`workspace-main ${isCompactViewport ? 'is-compact' : ''} ${resizingPanel ? 'is-resizing' : ''} ${isFullStageMode ? 'is-perform-open' : ''}`}
       >
-        {!performModeOpen && isCompactViewport && (panels.browserOpen || panels.codeOpen) && (
+        {!isFullStageMode && isCompactViewport && (panels.browserOpen || panels.codeOpen) && (
           <div className="drawer-backdrop" onClick={closeOverlayDrawers} aria-hidden="true" />
         )}
 
-        <div className="perform-collapse-pane" aria-hidden={performModeOpen}>
+        <div className="perform-collapse-pane" aria-hidden={isFullStageMode}>
           <SoundBrowser
             open={panels.browserOpen}
             width={panels.browserWidth}
@@ -2350,7 +2366,7 @@ export const App: React.FC = () => {
           />
         </div>
 
-        {!performModeOpen && !isCompactViewport && panels.browserOpen && (
+        {!isFullStageMode && !isCompactViewport && panels.browserOpen && (
           <div
             className={`resize-handle-x ${resizingPanel === 'browser' ? 'is-dragging' : ''}`}
             role="separator"
@@ -2363,32 +2379,19 @@ export const App: React.FC = () => {
           />
         )}
 
-        <main id="scene-main" className="center-stage" tabIndex={-1} aria-hidden={performModeOpen}>
+        <main id="scene-main" className="center-stage" tabIndex={-1} aria-hidden={isFullStageMode}>
           <SongStrip
             snapshots={project.snapshots}
             activeSnapshotId={project.activeSnapshotId}
             queuedSnapshotId={queuedSnapshotId}
-            playMode={playMode}
-            songBlocks={effectiveSongBlocks}
-            activeSongBlockIndex={activeSongBlockIndex}
-            activeSongBlockBar={activeSongBlockBar}
             isPlaying={runtimeStatus.playing}
-            bpm={project.bpm}
             swing={project.swing ?? 0}
-            songBouncing={songBounceActive}
-            onChangePlayMode={(mode) => {
-              setPlayMode(mode);
-              setQueuedSnapshotId(null);
-              songStartBarRef.current = null;
-            }}
             onTriggerSnapshot={handleRequestTriggerSnapshot}
             onCaptureSnapshot={handleCaptureSnapshot}
             onUpdateSnapshot={handleUpdateSnapshot}
             onRenameSnapshot={handleRenameSnapshot}
             onDeleteSnapshot={handleDeleteSnapshot}
             onCreateRecipeSnapshot={handleCreateRecipeSnapshot}
-            onChangeSongBlocks={setSongBlocks}
-            onBounceSong={() => void handleBounceSong()}
             onSwingChange={setSwing}
           />
           <SceneRack
@@ -2437,6 +2440,9 @@ export const App: React.FC = () => {
             onUpdateFrame={updateFrame}
             onAddFrame={handleAddFrameWithAudition}
             onAddFrameWithSound={handleAddFrameWithExplorerSound}
+            onOpenLibrary={() => {
+              if (!panels.browserOpen) toggleBrowser();
+            }}
             onApplyPreset={handleApplyPreset}
             onChangeFrameRole={handleChangeFrameRoleWithFallback}
             onDuplicateFrame={handleDuplicateFrame}
@@ -2463,19 +2469,15 @@ export const App: React.FC = () => {
           <StudioDock
             project={project}
             selectedFrame={selectedFrame}
-            activeTab={activeDockTab}
             open={dockOpen}
+            detailsOpen={soundDetailsOpen}
             height={panels.rackHeight ?? PANEL_LIMITS.rack.default}
             isResizing={resizingPanel === 'rack'}
             midiConnected={midiState.status === 'connected'}
-            onSelectTab={(tab) => {
-              if (tab === 'play') handleEnterPerform();
-              else setDockTab(tab);
-            }}
             onToggleOpen={toggleDock}
+            onToggleDetails={() => setSoundDetailsOpen((prev) => !prev)}
             onStartResize={startResizeRack}
             onSelectFrame={handleSelectFrame}
-            onExpandStage={handleExpandFocusStage}
             stepEditButton={
               selectedFrame && selectedCell && selectedCellIndex >= 0 ? (
                 <button
@@ -2494,6 +2496,7 @@ export const App: React.FC = () => {
                 frame={selectedFrame}
                 open
                 embedded
+                showAdvancedTabs={soundDetailsOpen}
                 height={panels.rackHeight ?? PANEL_LIMITS.rack.default}
                 projectKey={project.key}
                 grid={project.grid}
@@ -2503,156 +2506,10 @@ export const App: React.FC = () => {
                 onChangeFrameRole={handleChangeFrameRoleWithFallback}
               />
             }
-            playContent={
-              selectedFrame ? (
-                <PerformModeView
-                  docked
-                  surfaceOverride={performSurfaceOverride}
-                  onChangeSurfaceOverride={setPerformSurfaceOverride}
-                  project={project}
-                  frame={selectedFrame}
-                  selectedLane={selectedLane}
-                  selectedCellId={selectedCellId}
-                  cycleNow={cycleNow}
-                  isPlaying={runtimeStatus.playing}
-                  octave={performOctave}
-                  activeCodes={activePerformCodes}
-                  lastHit={lastPerformHit}
-                  armed={armed}
-                  countInActive={countInActive}
-                  recordMode={recordMode}
-                  countIn={countIn}
-                  trialActive={Boolean(trialState)}
-                  trialCellId={trialState?.cellId ?? null}
-                  trialState={trialState}
-                  takes={takes}
-                  jamBufferCount={jamBufferCount}
-                  onCaptureJam={handleCaptureLastJam}
-                  midiDeviceName={midiState.status === 'connected' ? midiState.activeDeviceName : null}
-                  sliceBank={performSliceBank}
-                  onSliceBankChange={setPerformSliceBank}
-                  onExit={handleExitPerform}
-                  onExpandStage={handleExpandFocusStage}
-                  onOctaveChange={setPerformOctave}
-                  onSelectFrame={handleSelectFrame}
-                  onSelectLane={(laneId) => {
-                    if (trialStateRef.current && trialStateRef.current.laneId !== laneId) {
-                      handleCancelTrial();
-                    }
-                    setSelectedLaneId(laneId);
-                  }}
-                  onSelectCell={handleSelectCell}
-                  onUpdateFrame={updateFrame}
-                  onAssignPadSound={handleAssignPadSound}
-                  onToggleArm={() => {
-                    handleCancelTrial();
-                    handleToggleArm();
-                  }}
-                  onChangeRecordMode={handleChangeRecordMode}
-                  onToggleCountIn={handleToggleCountIn}
-                  onUndoTake={handleUndoTake}
-                  onToggleTrial={handleToggleTrial}
-                  onStepTrial={handleStepTrial}
-                  onCommitTrial={handleCommitTrial}
-                  onCancelTrial={handleCancelTrial}
-                  onReleasePointerVoice={(hitKey) => releaseAudibleVoices(`ptr:${hitKey}`)}
-                  onTriggerPad={(padIndex, velocity, lane, sound) => {
-                    if (selectedFrame.role === 'sampler') {
-                      const sliceCount = Math.max(1, Math.round(selectedFrame.sampler?.sliceCount ?? 16));
-                      const bankOffset = sliceCount > 16 ? performSliceBank * 16 : 0;
-                      const sliceIdx = bankOffset + padIndex;
-                      if (sliceIdx >= sliceCount) return;
-                      void auditionFrame(selectedFrame, { sliceIndex: sliceIdx, sliceCount, velocity });
-                      recordPerformHit({ notes: [String(sliceIdx)], velocity });
-                      return;
-                    }
-                    const slot = sound ? { sound, lane } : resolvePerformDrumPad(selectedFrame, padIndex);
-                    if (!slot.sound) return;
-                    void auditionFrame(selectedFrame, { sound: slot.sound, lane: slot.lane, velocity });
-                    recordPerformHit({
-                      notes: [slot.sound],
-                      velocity,
-                      laneId: slot.lane?.id,
-                      laneSound: slot.sound,
-                    });
-                  }}
-                  onTriggerNote={(midi, velocity, hitKey) => {
-                    const note = midiNoteToStrudelName(midi);
-                    const key = `ptr:${hitKey ?? `note:${midi}`}`;
-                    startAudibleVoice(key, selectedFrame, note, velocity);
-                    const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
-                    const recToken =
-                      selectedFrame.pitchInput === 'degrees'
-                        ? String(
-                            midiToNearestScaleDegree(
-                              midi,
-                              effKey.root,
-                              effKey.scale,
-                              selectedFrame.octave ?? selectedFrame.params.noteOctave ?? 3,
-                            ),
-                          )
-                        : note;
-                    recordPerformHit({ notes: [recToken], velocity }, key);
-                  }}
-                  onTriggerDegree={(degree, velocity, hitKey) => {
-                    const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
-                    const note = resolveScaleDegreeStrudelNote(
-                      degree,
-                      effKey.root,
-                      effKey.scale,
-                      performOctave,
-                    );
-                    const key = `ptr:${hitKey ?? `degree:${degree}`}`;
-                    startAudibleVoice(key, selectedFrame, note, velocity);
-                    const recToken = selectedFrame.pitchInput === 'degrees' ? String(degree) : note;
-                    recordPerformHit({ notes: [recToken], velocity }, key);
-                  }}
-                  onTriggerChord={(chordIndex, add7th, inversion, velocity, hitKey) => {
-                    const effKey =
-                      selectedFrame.key.mode === 'free'
-                        ? { root: project.key.root, scale: 'major' }
-                        : (resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key);
-                    const notes = resolvePerformChordNotes(
-                      chordIndex,
-                      effKey,
-                      performOctave,
-                      add7th,
-                      inversion,
-                    );
-                    const key = `ptr:${hitKey ?? `chord:${chordIndex}`}`;
-                    startAudibleChord(key, selectedFrame, notes, velocity);
-                    recordPerformHit({ notes, velocity }, key);
-                  }}
-                  onTriggerTexture={(velocity, cutoffOverride) => {
-                    const effKey = resolveEffectiveKey(selectedFrame.key, project.key) ?? project.key;
-                    const note =
-                      selectedFrame.pitchInput === 'notes'
-                        ? `${effKey.root.toLowerCase()}${performOctave}`
-                        : undefined;
-                    void auditionFrame(
-                      {
-                        ...selectedFrame,
-                        params:
-                          cutoffOverride !== undefined
-                            ? { ...selectedFrame.params, lpf: cutoffOverride }
-                            : selectedFrame.params,
-                      },
-                      { note, velocity },
-                    );
-                    recordPerformHit({
-                      notes: [note ?? (selectedFrame.source.sound || selectedFrame.params.sound || 'sine')],
-                      velocity,
-                    });
-                  }}
-                />
-              ) : (
-                <div className="sound-designer-empty">Select a track to play live</div>
-              )
-            }
           />
         </main>
 
-        {!performModeOpen && !isCompactViewport && panels.codeOpen && (
+        {!isFullStageMode && !isCompactViewport && panels.codeOpen && (
           <div
             className={`resize-handle-x ${resizingPanel === 'code' ? 'is-dragging' : ''}`}
             role="separator"
@@ -2665,7 +2522,7 @@ export const App: React.FC = () => {
           />
         )}
 
-        <div className="perform-collapse-pane" aria-hidden={performModeOpen}>
+        <div className="perform-collapse-pane" aria-hidden={isFullStageMode}>
           <CodeInspectorDrawer
             open={panels.codeOpen}
             width={panels.codeWidth}
@@ -2708,7 +2565,7 @@ export const App: React.FC = () => {
             midiDeviceName={midiState.status === 'connected' ? midiState.activeDeviceName : null}
             sliceBank={performSliceBank}
             onSliceBankChange={setPerformSliceBank}
-            onExit={handleExitFocusStage}
+            onExit={handleExitPerform}
             surfaceOverride={performSurfaceOverride}
             onChangeSurfaceOverride={setPerformSurfaceOverride}
             onOctaveChange={setPerformOctave}
@@ -2825,6 +2682,33 @@ export const App: React.FC = () => {
                 notes: [note ?? (selectedFrame.source.sound || selectedFrame.params.sound || 'sine')],
                 velocity,
               });
+            }}
+          />
+        )}
+        {songModeOpen && (
+          <SongModeView
+            snapshots={project.snapshots}
+            activeSnapshotId={project.activeSnapshotId}
+            songBlocks={effectiveSongBlocks}
+            activeSongBlockIndex={activeSongBlockIndex}
+            activeSongBlockBar={activeSongBlockBar}
+            isPlaying={runtimeStatus.playing}
+            bpm={project.bpm}
+            songBouncing={songBounceActive}
+            onTogglePlaySong={() => {
+              if (playMode !== 'song') {
+                setPlayMode('song');
+                songStartBarRef.current = null;
+              }
+              void handleTogglePlay();
+            }}
+            onBounceSong={() => void handleBounceSong()}
+            onChangeSongBlocks={setSongBlocks}
+            onCaptureSnapshot={handleCaptureSnapshot}
+            onCreateRecipeSnapshot={handleCreateRecipeSnapshot}
+            onEditSectionInMake={(snapshotId) => {
+              handleTriggerSnapshot(snapshotId);
+              handleChangeAppMode('make');
             }}
           />
         )}

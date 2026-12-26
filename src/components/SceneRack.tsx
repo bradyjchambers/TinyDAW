@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { FolderOpen } from 'lucide-react';
 import { computeFramePlayhead } from '../engine/playhead';
 import { isFrameSourceOffRole, type SoundIndex } from '../engine/soundIndex';
 import type { SampleLoadStatus } from '../engine/strudelRuntime';
@@ -57,6 +58,7 @@ interface SceneRackProps {
   onUpdateFrame: (frameId: string, updater: (f: Frame) => Frame) => void;
   onAddFrame: (role: Role) => void;
   onAddFrameWithSound: (payload: ExplorerSoundDragPayload) => void;
+  onOpenLibrary?: () => void;
   onApplyPreset: (frameId: string, presetId: string, useFallback?: boolean) => void;
   onChangeFrameRole: (frameId: string, role: Role, mode: 'apply-defaults' | 'keep-sound') => void;
   onDuplicateFrame: (frameId: string) => void;
@@ -97,6 +99,7 @@ export const SceneRack: React.FC<SceneRackProps> = ({
   onUpdateFrame,
   onAddFrame,
   onAddFrameWithSound,
+  onOpenLibrary,
   onApplyPreset,
   onChangeFrameRole,
   onDuplicateFrame,
@@ -222,6 +225,17 @@ export const SceneRack: React.FC<SceneRackProps> = ({
         onDrop={handleDropOnFooter}
       >
         <AddFramePopover onAddFrame={onAddFrame} />
+        {onOpenLibrary && (
+          <button
+            type="button"
+            className="mini-btn browse-library-btn"
+            onClick={onOpenLibrary}
+            title="Open the sound Library to browse kits, synths, and samples"
+          >
+            <FolderOpen size={12} aria-hidden="true" />
+            <span>Browse Library</span>
+          </button>
+        )}
         {dropOverFooter && (
           <span className="add-frame-drop-hint">Drop to create a new track with this sound</span>
         )}

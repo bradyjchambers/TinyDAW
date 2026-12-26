@@ -63,6 +63,7 @@ interface DeviceChainRackProps {
   open: boolean;
   height: number;
   embedded?: boolean;
+  showAdvancedTabs?: boolean;
   projectKey: ProjectKey;
   grid: GridResolution;
   loopBars: LoopBars;
@@ -268,6 +269,7 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
   open,
   height,
   embedded = false,
+  showAdvancedTabs = true,
   projectKey,
   grid,
   loopBars,
@@ -737,7 +739,9 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
               </div>
             )}
 
-            {/* Row 2 — 8 Tabs */}
+            {/* Row 2 — 8 Tabs (tucked behind "More sound controls" in Make mode) */}
+            {showAdvancedTabs && (
+            <>
             <div className="sd-tabs" role="tablist" aria-label="Sound Sections">
               {SD_TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
@@ -2165,6 +2169,8 @@ export const DeviceChainRack: React.FC<DeviceChainRackProps> = React.memo(({
                 );
               })()}
             </div>
+            </>
+            )}
           </div>
         ))}
     </section>

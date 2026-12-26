@@ -30,11 +30,15 @@ import type { GridResolution, LoopBars, StudioProject } from '../types/studio';
 import { lerpCssColor } from '../utils/colorInterp';
 import { BrandLogo } from './ui/BrandLogo';
 
+export type AppMode = 'make' | 'jam' | 'song';
+
 interface TopTransportBarProps {
   project: StudioProject;
   factoryProjects: StudioProject[];
   runtimeStatus: RuntimeStatus;
   cycleNow: number;
+  appMode: AppMode;
+  onChangeAppMode: (mode: AppMode) => void;
   browserOpen: boolean;
   codeOpen: boolean;
   performModeOpen?: boolean;
@@ -73,11 +77,18 @@ interface TopTransportBarProps {
 
 const STARTER_IDS = new Set(['proj_start_here', 'proj_init']);
 
+const APP_MODES: ReadonlyArray<{ id: AppMode; label: string; title: string }> = [
+  { id: 'make', label: 'Make', title: 'Build beats and patterns track by track' },
+  { id: 'jam', label: 'Jam', title: 'Play live with pads, keys, or MIDI (P)' },
+  { id: 'song', label: 'Song', title: 'Arrange saved sections into a full song' },
+];
+
 export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   project,
   factoryProjects,
   runtimeStatus,
-  cycleNow,
+  appMode,
+  onChangeAppMode,
   browserOpen,
   codeOpen,
   metronomeEnabled,
@@ -148,9 +159,6 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   }, [exportMenuOpen, toolsMenuOpen]);
 
   const cpm = (project.bpm / 4).toFixed(2).replace(/\.00$/, '');
-  const safeCycle = Math.max(0, cycleNow);
-  const bar = Math.floor(safeCycle) + 1;
-  const beat = Math.floor((safeCycle % 1) * 4) + 1;
 
   // Real-time AnalyserNode Spectrum / Oscilloscope Canvas (only shown while playing)
   useEffect(() => {
@@ -313,11 +321,11 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   return (
     <header className="transport-bar transport-bar-slim">
       <div className="transport-row transport-row-single">
-        {/* Left: Library toggle, Brand, Project picker, Status alert */}
+        {/* Left: Library toggle, Brand, Mode Switcher (Make · Jam · Song), Project picker */}
         <div className="transport-group brand-group">
           <button
             type="button"
-            className={`icon-btn ${browserOpen ? 'active' : ''}`}
+            className={`icon-btn ${appMode === 'make' && browserOpen ? 'active' : ''}`}
             onClick={onToggleBrowser}
             title="Toggle Library"
             aria-label="Toggle Library"
@@ -329,6 +337,26 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             <span className="brand-name">Beatsketch</span>
             <span className={`brand-dot ${statusBadge.cls}`} aria-hidden="true" />
           </div>
+
+          <div className="mode-switcher" role="tablist" aria-label="Workspace Mode">
+            {APP_MODES.map((m) => {
+              const isActive = appMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`mode-switch-btn ${isActive ? 'is-active' : ''}`}
+                  onClick={() => onChangeAppMode(m.id)}
+                  title={m.title}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+
           <select
             id="transport-project-select"
             name="transport-project-select"
@@ -365,7 +393,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
           )}
         </div>
 
-        {/* Center: Play, Stop All, Clock, Tempo, Key, Loop, Grid, Undo/Redo */}
+        {/* Center: Play, Stop All, Tempo, Key, Loop, Grid, Undo/Redo */}
         <div className="transport-group play-group">
           <button
             type="button"
@@ -387,13 +415,6 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             <VolumeX size={13} />
           </button>
 
-          <div className="lcd-clock" title="Current Bar : Beat">
-            <span className="lcd-digits">
-              {String(bar).padStart(2, '0')}:{beat}
-            </span>
-            <span className={`beat-led ${runtimeStatus.playing && beat === 1 ? 'pulse' : runtimeStatus.playing ? 'tick' : ''}`} />
-          </div>
-
           <div className="lcd-control" title={`Tempo (${cpm} CPM cycles/min)`}>
             <input
               id="transport-bpm-input"
@@ -408,10 +429,6 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             />
             <span className="lcd-label">BPM</span>
           </div>
-
-          <button type="button" className="mini-btn" onClick={handleTapTempo} title="Tap Tempo">
-            TAP
-          </button>
 
           <div className="scale-lock-group" title="Project key for tracks set to Follow">
             <select
@@ -495,23 +512,8 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
           </button>
         </div>
 
-        {/* Right: Master Vol, optional playing meter, Export, Code, ⋯ tools, Settings, Help */}
+        {/* Right: optional playing meter, Export, Code, ⋯ tools (incl. Volume & Tap), Settings, Help */}
         <div className="transport-group right-group">
-          <div className="master-vol" title="Master Output Gain">
-            <Activity size={12} />
-            <input
-              id="transport-master-gain"
-              name="transport-master-gain"
-              type="range"
-              min={0}
-              max={1.2}
-              step={0.05}
-              value={project.masterGain}
-              onChange={(e) => onMasterGainChange(Number(e.target.value))}
-              aria-label="Master Volume"
-            />
-          </div>
-
           {runtimeStatus.playing && showVisualizer && (
             <canvas
               ref={canvasRef}
@@ -655,7 +657,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
 
           <button
             type="button"
-            className={`mini-btn code-toggle ${codeOpen ? 'accent' : ''}`}
+            className={`mini-btn code-toggle ${appMode === 'make' && codeOpen ? 'accent' : ''}`}
             onClick={onToggleCode}
             title="Toggle Code Panel"
           >
@@ -670,7 +672,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
               aria-haspopup="menu"
               aria-expanded={toolsMenuOpen}
               aria-label="Audio tools and meter"
-              title="Click metronome, MIDI & audio meter"
+              title="Volume, tap tempo, click metronome, MIDI & audio meter"
               onClick={() => {
                 setExportMenuOpen(false);
                 setToolsMenuOpen((prev) => !prev);
@@ -686,15 +688,40 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             </button>
 
             {toolsMenuOpen && (
-              <div className="export-popover" role="menu" aria-label="Audio tools and meter">
+              <div className="export-popover tools-popover" role="menu" aria-label="Audio tools and meter">
+                <div className="tools-popover-vol" title="Master Output Volume">
+                  <label htmlFor="tools-master-gain" className="tools-popover-vol-label">
+                    <Activity size={12} aria-hidden="true" />
+                    <span>Volume</span>
+                    <span className="tools-popover-vol-val">{Math.round(project.masterGain * 100)}%</span>
+                  </label>
+                  <input
+                    id="tools-master-gain"
+                    name="tools-master-gain"
+                    type="range"
+                    min={0}
+                    max={1.2}
+                    step={0.05}
+                    value={project.masterGain}
+                    onChange={(e) => onMasterGainChange(Number(e.target.value))}
+                    aria-label="Master Volume"
+                  />
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="export-popover-item"
+                  onClick={handleTapTempo}
+                >
+                  <Clock size={12} aria-hidden="true" />
+                  <span>Tap Tempo ({project.bpm} BPM)</span>
+                </button>
                 <button
                   type="button"
                   role="menuitemcheckbox"
                   aria-checked={metronomeEnabled}
                   className={`export-popover-item ${metronomeEnabled ? 'is-checked' : ''}`}
-                  onClick={() => {
-                    onToggleMetronome();
-                  }}
+                  onClick={onToggleMetronome}
                 >
                   <Clock size={12} aria-hidden="true" />
                   <span>Click Metronome: {metronomeEnabled ? 'On' : 'Off'}</span>
@@ -716,9 +743,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
                   role="menuitemcheckbox"
                   aria-checked={showVisualizer}
                   className={`export-popover-item ${showVisualizer ? 'is-checked' : ''}`}
-                  onClick={() => {
-                    setShowVisualizer((prev) => !prev);
-                  }}
+                  onClick={() => setShowVisualizer((prev) => !prev)}
                 >
                   <Activity size={12} aria-hidden="true" />
                   <span>Audio Meter: {showVisualizer ? 'On' : 'Off'}</span>
@@ -727,9 +752,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
                   type="button"
                   role="menuitem"
                   className="export-popover-item"
-                  onClick={() => {
-                    setVizMode((m) => (m === 'spectrum' ? 'wave' : 'spectrum'));
-                  }}
+                  onClick={() => setVizMode((m) => (m === 'spectrum' ? 'wave' : 'spectrum'))}
                 >
                   <Activity size={12} aria-hidden="true" />
                   <span>Meter Mode: {vizMode === 'spectrum' ? 'Spectrum' : 'Waveform'}</span>
@@ -752,7 +775,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             type="button"
             className="icon-btn"
             onClick={onOpenHelp}
-            title="Help & Shortcuts"
+            title="Help & Quick Start"
             aria-label="Help"
           >
             <HelpCircle size={14} />

@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
-import { Palette, X } from 'lucide-react';
+import { Keyboard, ListMusic, Palette, Sliders, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
 interface HelpModalProps {
@@ -36,7 +36,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, onOpenStyle
         <div className="dialog-head">
           <div className="dialog-brand-title">
             <BrandLogo size={28} />
-            <h2 id={headingId}>Beatsketch — Quick Start &amp; Shortcuts</h2>
+            <h2 id={headingId}>Beatsketch — Quick Start</h2>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close help">
             <X size={16} aria-hidden="true" />
@@ -44,98 +44,63 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, onOpenStyle
         </div>
 
         <div className="dialog-content">
-          <section>
-            <h3>Pick Up &amp; Play Workflow</h3>
-            <ul>
-              <li>
-                <strong>Tracks &amp; 10 Musical Roles:</strong> The center <strong>Tracks</strong> view holds your
-                live looping instruments. Click <strong>+ Add Track</strong> to add <strong>Drums</strong>,{' '}
-                <strong>Percussion</strong>, <strong>Bass</strong>, <strong>Lead Synth</strong>,{' '}
-                <strong>Chords</strong>, <strong>Pad</strong>, <strong>Arp</strong>,{' '}
-                <strong>Sampler / Breaks</strong>, <strong>Texture / FX</strong>, or <strong>Custom</strong>{' '}
-                code tracks.
-              </li>
-              <li>
-                <strong>MIDI Live Play:</strong> Open the <strong>⋯</strong> menu in the top bar
-                to connect your MIDI controller (Chrome/Edge). Select any track and play immediately — keys sustain
-                naturally with sustain pedal support, and drum kits wrap across any keyboard octave.
-              </li>
-              <li>
-                <strong>Sound &amp; Jam Panel:</strong> Keep the 6 musical <strong>Macros</strong> and deeper
-                controls handy in the <strong>Sound</strong> panel, or switch to <strong>Jam</strong> for the live
-                keyboard, scale, chord, and drum pads (with optional <strong>Full Screen</strong> view). Click any
-                melodic step (or double-click a drum step) to open the inline <strong>Step Inspector</strong>.
-              </li>
-              <li>
-                <strong>Library &amp; Song Sections:</strong> Browse kits, synths, and samples ranked{' '}
-                <strong>★ Best fit</strong> or <strong>○ Compatible</strong> for the selected track, pin{' '}
-                <strong>♥ Favorites</strong>, save <strong>Sections</strong> (Intro, Verse, Chorus…), and arrange
-                them into a full <strong>Song</strong>.
-              </li>
-              <li>
-                <strong>Expression &amp; Sharing:</strong> Drag vertically on the bottom strip of any active step
-                to adjust loudness. Use <strong>Step Inspector</strong> for 2/3/4-way alternating hits, use{' '}
-                <strong>Follow Chords</strong> on Bass or Arp tracks, hover any knob with <strong>Code</strong>{' '}
-                open to see what it writes, and import or copy strudel.cc links from <strong>Export</strong>.
-              </li>
-            </ul>
-          </section>
+          <div className="help-steps-grid">
+            <section className="help-step-card">
+              <div className="help-step-badge">1</div>
+              <h3>
+                <Sliders size={14} aria-hidden="true" /> Make a beat
+              </h3>
+              <p>
+                Click dots on any track to add drum hits or notes, then shape the sound with the 6
+                knobs underneath. Click <strong>+ Add Track</strong> to bring in bass, chords, or
+                leads. Open <strong>Library</strong> or <strong>More sound controls</strong> whenever
+                you want to dig deeper.
+              </p>
+            </section>
 
-          <section>
-            <h3>Recording &amp; Try-It</h3>
-            <ul>
-              <li>
-                <strong>Record Loop (<kbd>Enter</kbd> in Jam):</strong> Captures live keyboard, MIDI, or pad
-                playing into the active track using <strong>Fill Rests</strong> (keeps existing hits),{' '}
-                <strong>Overdub</strong>, or <strong>Replace</strong>. Each take undoes cleanly with{' '}
-                <kbd>Backspace</kbd> or <kbd>Ctrl/Cmd+Z</kbd>. Use <strong>Export</strong> to bounce a{' '}
-                <code>.webm</code> audio file.
-              </li>
-              <li>
-                <strong>Trial (&ldquo;Try-it&rdquo;):</strong> Click or drag across drum steps to paint hits.
-                To audition candidates in an empty step, <kbd>Alt+Click</kbd> it, click the sparkle{' '}
-                <strong>Try</strong> button on a track, or press <kbd>Tab</kbd> in Jam. Use arrows (
-                <kbd>←/→</kbd>, <kbd>↑/↓</kbd>) to audition, <kbd>Enter</kbd> to keep, or <kbd>Esc</kbd> to cancel.
-              </li>
-            </ul>
-          </section>
+            <section className="help-step-card">
+              <div className="help-step-badge">2</div>
+              <h3>
+                <Keyboard size={14} aria-hidden="true" /> Jam live
+              </h3>
+              <p>
+                Switch to <strong>Jam</strong> in the top bar (or press <kbd>P</kbd>) to play drum
+                pads or keys with your computer keyboard or MIDI controller. Hit{' '}
+                <strong>Arm</strong> to record straight into empty steps — existing hits stay safe.
+              </p>
+            </section>
 
-          <section>
-            <h3>Controls &amp; Shortcuts</h3>
+            <section className="help-step-card">
+              <div className="help-step-badge">3</div>
+              <h3>
+                <ListMusic size={14} aria-hidden="true" /> Build a song
+              </h3>
+              <p>
+                Save variations as <strong>Sections</strong> (Verse, Chorus, Drop…) in{' '}
+                <strong>Make</strong> mode. Switch to <strong>Song</strong> to line them up into a
+                full timeline, click any bar length to resize, then hit <strong>Play Song</strong> or{' '}
+                <strong>Export Song</strong>.
+              </p>
+            </section>
+          </div>
+
+          <details className="help-shortcuts-details">
+            <summary>Keyboard shortcuts</summary>
             <div className="shortcut-grid">
               <div><kbd>Space</kbd> Play / Stop</div>
-              <div><kbd>Esc</kbd> Stop All / Exit Jam Full Screen</div>
-              <div><kbd>P</kbd> Toggle Jam Panel</div>
-              <div><kbd>Ctrl/Cmd + Z</kbd> Undo (100 steps)</div>
+              <div><kbd>P</kbd> Switch to / from Jam</div>
+              <div><kbd>Esc</kbd> Stop All / Exit Jam</div>
+              <div><kbd>Ctrl/Cmd + Z</kbd> Undo</div>
               <div><kbd>Ctrl/Cmd + Shift + Z</kbd> Redo</div>
-              <div><kbd>/</kbd> Focus Library Search</div>
-              <div><kbd>1 – 6</kbd> Trigger Sections 1–6</div>
-              <div><kbd>Enter</kbd> Arm/Disarm (Jam) · Select Step</div>
-              <div><kbd>M</kbd> Mute / Activate Focused Step</div>
-              <div><kbd>Tab</kbd> Toggle Trial on Empty Step</div>
-              <div><kbd>[</kbd> / <kbd>]</kbd> Loop Bars − / + (Jam)</div>
-              <div><kbd>Z</kbd> / <kbd>X</kbd> Octave − / + (Jam)</div>
-              <div><kbd>Shift + Drag Knob</kbd> Fine Tune</div>
-              <div><kbd>Double-Click / 0</kbd> Reset Knob to Default</div>
-              <div><kbd>Arrows / Home / End</kbd> Adjust Focused Knob</div>
-              <div><kbd>Ctrl + Enter</kbd> Evaluate Code Override</div>
+              <div><kbd>/</kbd> Search Library</div>
+              <div><kbd>1 – 6</kbd> Switch Sections 1–6</div>
+              <div><kbd>Enter</kbd> Arm / Disarm in Jam</div>
+              <div><kbd>M</kbd> Mute / Activate Step</div>
+              <div><kbd>Tab</kbd> Try-it on Empty Step</div>
+              <div><kbd>Z</kbd> / <kbd>X</kbd> Octave Down / Up (Jam)</div>
+              <div><kbd>Double-Click Knob</kbd> Reset Knob</div>
             </div>
-          </section>
-
-          <section>
-            <h3>Pattern Code Cheat Sheet</h3>
-            <div className="cheat-grid">
-              <code>bd sd hh sd</code> <span>Evenly spaced steps per loop</span>
-              <code>~</code> <span>Rest / silence</span>
-              <code>c3@4</code> <span>Hold step across 4 grid slots</span>
-              <code>hh*4</code> <span>Repeat 4× inside step</span>
-              <code>bd:2</code> <span>Sample variation #2</span>
-              <code>sd?0.5</code> <span>50% chance to play</span>
-              <code>&lt;0 3 5&gt;</code> <span>Alternates each loop</span>
-              <code>bd(5,16,2)</code> <span>Euclidean rhythm (5 hits in 16, rot 2)</span>
-              <code>[c3,eb3,g3]</code> <span>Chord stack</span>
-            </div>
-          </section>
+          </details>
 
           <footer className="dialog-footer">
             <span>
