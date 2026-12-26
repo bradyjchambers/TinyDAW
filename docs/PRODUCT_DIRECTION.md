@@ -1,0 +1,152 @@
+# Product Direction & UX Plan (v1)
+
+> **Owner:** Brady (non-coder, product driver, here to have fun and learn agentic coding).
+> **Status:** Direction agreed 2026-12-25. Supersedes the "market positioning" framing of the earlier cloud review.
+> **Where to start:** In a new agent session, paste the prompt in §7.
+
+---
+
+## 1. What this app is
+
+> **A fun, browser-based beat and song sketchbook. Make cool drum beats and synth leads, arrange them into a full song (intro → verse → chorus → bridge → outro), and go as deep as you like. You never need to understand sound engineering.**
+
+- **Who it's for:** people like the owner. They played with Ableton once and liked it, they aren't DAW users and they aren't engineers.
+- **Not trying to be:** a market leader, a pro DAW, an EDM sample-pack competitor or a live-coding IDE.
+- **Position:** between *"pocket groovebox"* and *"groovebox that writes code"*. Strudel is the engine that makes it work in a browser. Its code is an **optional peek**, not the main feature.
+
+### Design principles (use these to break ties)
+1. **Fun first.** Making noise should be quick: sound within 10 seconds of opening the app.
+2. **Simple by default, deep on demand.** You never *have* to touch advanced controls. They're one click away when you want them.
+3. **Musical words, not engineering words.** "Brightness" rather than "LPF cutoff", "Space" rather than "orbit/room". Engine words appear only in Deep mode or the Code peek.
+4. **Song sections are the main feature.** Building a full song from sections is what the app does best, so make it the star.
+5. **One name per thing,** everywhere (UI, Help, README, code comments).
+
+---
+
+## 2. What the review found (summary)
+
+1. **Four products stacked together:** a Strudel GUI, a beginner groovebox, a mini-DAW and an EDM toolkit. None is the main one, so every screen asks you to be all four.
+2. **Inconsistent naming:** the same thing has 2–3 names (see §4).
+3. **Too much at once:** about 20 top-bar controls, an 8-tab sound panel, and engine jargon (`stack()`, `ORB`, `CYC`) on the main screen.
+4. **Brand mismatch:** the coffeehouse crêpe-and-cigarette logo doesn't relate to music.
+5. **Content risk:** the "Sandstorm 2000 — Darude Sandstorm Remake" factory project recreates a copyrighted melody.
+6. **Keep these strengths:** song sections and Song mode, Trial (try sounds in context), Fill Rests recording, undo/redo, accessibility, and the compiler.
+
+---
+
+## 3. Name
+
+The owner is open to renaming; "TinyDAW" was a placeholder. It isn't a DAW, so a name that says *beats + songs + fun* fits better. Candidates (owner picks, or keeps TinyDAW):
+
+| Name | Feel |
+|---|---|
+| **Beatsketch** | Sketchbook for beats; matches the warm "notebook" brand |
+| **Loopyard** | Playful; loops growing into songs |
+| **Grooveboard** | Says what it is |
+| **Pocket Studio** | Friendly, small, complete |
+
+Renaming is cheap and can be done at any phase. Don't let it block anything.
+
+---
+
+## 4. One vocabulary (Phase 1 target)
+
+| Use this | Retire | Meaning |
+|---|---|---|
+| **Track** | Frame | One instrument row (Drums, Bass, Lead…) |
+| **Pattern** | — | The notes/hits in a track's loop |
+| **Section** | Snapshot, Block, "Mix" | A saved arrangement of all tracks (Intro, Chorus…) |
+| **Song** | Song Strip | Sections in order, played start to finish |
+| **Sound** panel | Sound Designer, Shape, Studio Dock | Knobs for the selected track |
+| **Jam** | Perform Mode, Play Dock, Focus Stage | Play live with keys/pads/MIDI (one surface, with a full-screen toggle) |
+| **Library** | Explorer, Sound Library | Browse sounds |
+| **Code** | Live Code Drawer | Optional peek at the Strudel code |
+| **Help** | Producer Guide | Help |
+
+---
+
+## 5. Phased plan
+
+Each phase ends the way the Overhaul did: `npm run build` and `npm test` pass, goldens are updated only on purpose, and a **plain-English click-through checklist** with **browser screenshots** goes to the owner for approval.
+
+### Phase 0 — Visual pass on the real UI (local, with browser)
+- Run the dev server, open it in the browser, and screenshot at 1366 and 1920 px: main screen, Jam, Sound panel, Song mode, Help, Settings.
+- Compare the screenshots against §2 and add any new findings to this doc (§8 log).
+
+### Phase 1 — Clarity
+- Apply the §4 vocabulary everywhere: UI labels, aria-labels, Help, README, `OVERHAUL.md` §3.
+- Merge the two `PerformModeView` placements into **one Jam surface** with a full-screen toggle.
+- Remove the Sandstorm remake; replace it with an original trance starter.
+- Brand: remove the cigarette and food motif. Keep the warm palette and recast it as a **sketchbook/notebook** look. Rename palette tokens to neutral names.
+
+### Phase 2 — Simple by default
+- Add an **Easy / Deep** switch, defaulting to Easy.
+  - **Easy:**
+    - top bar is Play, BPM, Key, Undo/Redo, Jam, Song, Help, Share;
+    - tracks show the step grid plus 4–6 musically named macros;
+    - engine words are hidden.
+  - **Deep:** everything that exists today.
+- Turn engine jargon on the main surface into plain words (or hide it in Easy).
+- **First run** opens a near-empty starter with a 3-step coach: *tap a kick pattern → add a lead → save it as "Verse"*.
+
+### Phase 3 — Song sections as the main feature
+- Sections get **friendly preset names and colors**: Intro, Verse, Chorus, Bridge, Drop, Outro.
+- Make "Build a song" a clear, visible flow: save section → drag into the Song row → press Play Song.
+- One-click **"Make a variation"** of a section (e.g. Chorus → Chorus 2 with drums thinned or a fill).
+- Keep the existing EDM recipes (Breakdown / Build / Drop), renamed in plain words.
+
+### Phase 4 — Intro sandboxes
+- Replace the dense factory songs with **6–8 short starter sandboxes**, each teaching one idea in under 2 minutes:
+  1. Your first beat
+  2. Add a bassline
+  3. A catchy lead
+  4. Chords that sound good
+  5. Make an intro and a chorus
+  6. Play it as a song
+  7. *(optional)* Peek at the code
+- The current genre projects can stay available as **"Examples"**.
+
+### Phase 5 — Code as an optional peek
+- Keep the Code panel closed by default. When it's open, highlight the line for the selected track.
+- Keep strudel.cc import/export under Share.
+
+---
+
+## 6. Out of scope (for now)
+- Market and growth work, community launch, monetization.
+- Audio tracks, a mixer, plugins (real DAW features).
+- Tidal Cycles integration (parked; revisit after Phase 5).
+
+---
+
+## 7. Prompt to start a local agent session
+
+Copy everything inside the box into a new Antigravity conversation on your local machine, opened on this repo:
+
+```text
+Read docs/PRODUCT_DIRECTION.md in this repo. It is the agreed product direction and
+phased UX plan for this app (written in an earlier cloud session).
+
+I'm a non-coder and I'm doing this for fun and to learn agentic coding, so explain
+what you're doing in plain language as you go.
+
+Start with Phase 0:
+1. Install dependencies and start the dev server.
+2. Open the app in the browser and take screenshots of the main screen, Jam, the
+   Sound panel, Song mode, Help, and Settings at 1366px and 1920px wide.
+3. Compare what you see with §2 of the doc, add new findings to the §8 log, and
+   show me the screenshots with a short summary.
+
+Then propose a concrete task list for Phase 1 and wait for my approval before
+changing code. Work on a branch per phase, keep `npm run build` and `npm test`
+green, and give me a plain-English click-through checklist at the end of each phase.
+```
+
+---
+
+## 8. Evolution log
+
+| Date | Change |
+|---|---|
+| 2026-12-23 | Cloud UI/UX review: four-identity diagnosis, vocabulary drift, density, brand and content risks. |
+| 2026-12-25 | Owner direction: fun, easy, browser-based; between "pocket groovebox" and "groovebox that writes code"; song sections are the main feature; open to rename; drop the cigarette; short intro sandboxes. Plan rewritten as Phases 0–5. Moving to a local session for browser-based work. |
