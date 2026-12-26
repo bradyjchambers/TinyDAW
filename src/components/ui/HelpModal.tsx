@@ -1,14 +1,20 @@
 import React, { useEffect, useId, useRef } from 'react';
-import { Keyboard, ListMusic, Palette, Sliders, X } from 'lucide-react';
+import { BookOpen, Keyboard, ListMusic, Palette, Sliders, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
 interface HelpModalProps {
   open: boolean;
   onClose: () => void;
   onOpenStyleLab?: () => void;
+  onOpenStarterPicker?: () => void;
 }
 
-export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, onOpenStyleLab }) => {
+export const HelpModal: React.FC<HelpModalProps> = ({
+  open,
+  onClose,
+  onOpenStyleLab,
+  onOpenStarterPicker,
+}) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingId = useId();
 
@@ -110,6 +116,19 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, onOpenStyle
               </a>
             </span>
             <div className="dialog-footer-actions">
+              {onOpenStarterPicker && (
+                <button
+                  type="button"
+                  className="mini-btn"
+                  onClick={() => {
+                    onClose();
+                    onOpenStarterPicker();
+                  }}
+                >
+                  <BookOpen size={13} aria-hidden="true" />
+                  <span>2-Min Starters</span>
+                </button>
+              )}
               {onOpenStyleLab && (
                 <button
                   type="button"

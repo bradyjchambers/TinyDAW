@@ -44,6 +44,7 @@ export interface SongModeViewProps {
   onCreateRecipeSnapshot: (recipe: EdmSectionRecipe, opts?: { name?: string; color?: string }) => void;
   onCreateVariationSnapshot: (sourceSnapshotId: string) => void;
   onEditSectionInMake: (snapshotId: string) => void;
+  coachBanner?: React.ReactNode;
 }
 
 const BAR_CYCLE = [2, 4, 8, 16] as const;
@@ -90,6 +91,7 @@ export const SongModeView: React.FC<SongModeViewProps> = ({
   onCreateRecipeSnapshot,
   onCreateVariationSnapshot,
   onEditSectionInMake,
+  coachBanner,
 }) => {
   const [activeDrag, setActiveDrag] = useState<SongTimelineDrag | null>(null);
   const [dropIndicator, setDropIndicator] = useState<{ index: number } | null>(null);
@@ -203,6 +205,8 @@ export const SongModeView: React.FC<SongModeViewProps> = ({
           </button>
         </div>
       </div>
+
+      {coachBanner}
 
       <div className="song-mode-workspace">
         {/* Left Section Palette */}

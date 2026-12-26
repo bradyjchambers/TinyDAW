@@ -10,12 +10,15 @@ import { StepInspectorPopover } from './components/StepInspectorPopover';
 import { StrudelUrlModal } from './components/StrudelUrlModal';
 import { StudioDock } from './components/StudioDock';
 import { TopTransportBar, type AppMode } from './components/TopTransportBar';
+import { SandboxCoachBanner } from './components/SandboxCoachBanner';
 import { SceneRack } from './components/SceneRack';
 import { StyleLab } from './components/StyleLab';
 import { HelpModal } from './components/ui/HelpModal';
 import { KnobHoverContext, type KnobHoverInfo } from './components/ui/RotaryKnob';
+import { StarterPickerModal } from './components/ui/StarterPickerModal';
 import { ToastRegion } from './components/ui/ToastRegion';
 import { createFactoryProjects } from './data/factoryProjects';
+import { createIntroSandboxes, getSandboxMeta } from './data/introSandboxes';
 import { getDefaultPresetForRole } from './data/roleCatalog';
 import {
   auditionFrame,
@@ -104,9 +107,17 @@ import type { Cell, Frame, Lane, PadInteractionMode, Role } from './types/studio
 import type { StudioDragPayload } from './utils/dragPayload';
 
 export const App: React.FC = () => {
+  const introSandboxes = useMemo(() => createIntroSandboxes(), []);
   const factoryProjects = useMemo(() => createFactoryProjects(), []);
+  const allProjects = useMemo(
+    () => [...introSandboxes, ...factoryProjects],
+    [introSandboxes, factoryProjects],
+  );
   const [padMode] = useState<PadInteractionMode>('stamp');
   const [stepInspectorOpen, setStepInspectorOpen] = useState(false);
+  const [coachDismissed, setCoachDismissed] = useState(false);
+  const [starterPickerOpen, setStarterPickerOpen] = useState(false);
+  const codeOpenedBySandboxRef = useRef(false);
   const [playMode, setPlayMode] = useState<'loop' | 'song'>('loop');
   const [queuedSnapshotId, setQueuedSnapshotId] = useState<string | null>(null);
   const [songBounceActive, setSongBounceActive] = useState(false);
@@ -402,7 +413,7 @@ export const App: React.FC = () => {
     handleExportProject,
     handleImportProject,
   } = useProject({
-    factoryProjects,
+    factoryProjects: allProjects,
     padMode,
     onError: handleProjectError,
   });
@@ -2237,6 +2248,63 @@ export const App: React.FC = () => {
     [handleAddFrameWithSound, shouldUseFallbackForRole, auditionCreatedFrame],
   );
 
+  const activeSandboxMeta = useMemo(
+    () => getSandboxMeta(project.id),
+    [project.id],
+  );
+
+  const handleSelectProject = useCallback(
+    (projId: string) => {
+      handleLoadFactoryProject(projId);
+      setCoachDismissed(false);
+      setStarterPickerOpen(false);
+      const meta = getSandboxMeta(projId);
+      if (meta) {
+        handleChangeAppMode(meta.suggestedMode);
+        if (meta.openCodeOnLoad) {
+          if (!panels.codeOpen) toggleCode();
+          codeOpenedBySandboxRef.current = true;
+        } else if (codeOpenedBySandboxRef.current) {
+          if (panels.codeOpen) toggleCode();
+          codeOpenedBySandboxRef.current = false;
+        }
+      } else if (codeOpenedBySandboxRef.current) {
+        if (panels.codeOpen) toggleCode();
+        codeOpenedBySandboxRef.current = false;
+      }
+    },
+    [handleLoadFactoryProject, handleChangeAppMode, panels.codeOpen, toggleCode],
+  );
+
+  const handleCoachAction = useCallback(
+    (action: 'jam' | 'song' | 'code') => {
+      if (action === 'jam') {
+        handleChangeAppMode('jam');
+      } else if (action === 'song') {
+        handleChangeAppMode('song');
+      } else if (action === 'code') {
+        if (appMode !== 'make') {
+          handleChangeAppMode('make');
+          if (!panels.codeOpen) toggleCode();
+        } else {
+          toggleCode();
+        }
+      }
+    },
+    [appMode, handleChangeAppMode, panels.codeOpen, toggleCode],
+  );
+
+  const coachBannerNode =
+    activeSandboxMeta && !coachDismissed ? (
+      <SandboxCoachBanner
+        meta={activeSandboxMeta}
+        onSelectProject={handleSelectProject}
+        onOpenStarterPicker={() => setStarterPickerOpen(true)}
+        onAction={handleCoachAction}
+        onDismiss={() => setCoachDismissed(true)}
+      />
+    ) : null;
+
   if (styleLabOpen) {
     return (
       <StyleLab
@@ -2258,7 +2326,7 @@ export const App: React.FC = () => {
       </h1>
       <TopTransportBar
         project={project}
-        factoryProjects={factoryProjects}
+        factoryProjects={allProjects}
         runtimeStatus={runtimeStatus}
         cycleNow={cycleNow}
         appMode={appMode}
@@ -2280,7 +2348,7 @@ export const App: React.FC = () => {
         onLoopBarsChange={setLoopBars}
         onGridChange={setGrid}
         onMasterGainChange={setMasterGain}
-        onLoadProject={handleLoadFactoryProject}
+        onLoadProject={handleSelectProject}
         onTriggerSnapshot={handleRequestTriggerSnapshot}
         onCaptureSnapshot={() => handleCaptureSnapshot()}
         onBounceSong={() => void handleBounceSong()}
@@ -2381,6 +2449,7 @@ export const App: React.FC = () => {
         )}
 
         <main id="scene-main" className="center-stage" tabIndex={-1} aria-hidden={isFullStageMode}>
+          {coachBannerNode}
           <SongStrip
             snapshots={project.snapshots}
             activeSnapshotId={project.activeSnapshotId}
@@ -2735,6 +2804,7 @@ export const App: React.FC = () => {
               handleTriggerSnapshot(snapshotId);
               handleChangeAppMode('make');
             }}
+            coachBanner={coachBannerNode}
           />
         )}
       </div>
@@ -2744,6 +2814,15 @@ export const App: React.FC = () => {
         open={helpOpen}
         onClose={() => setHelpOpen(false)}
         onOpenStyleLab={handleOpenStyleLab}
+        onOpenStarterPicker={() => setStarterPickerOpen(true)}
+      />
+
+      <StarterPickerModal
+        open={starterPickerOpen}
+        projects={allProjects}
+        activeProjectId={project.id}
+        onSelectProject={handleSelectProject}
+        onClose={() => setStarterPickerOpen(false)}
       />
 
       <SettingsDialog

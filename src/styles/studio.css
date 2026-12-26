@@ -7146,3 +7146,215 @@ dialog.studio-dialog.settings-dialog {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Phase 4: Intro Sandboxes Coach Banner & Starter Picker
+   (Token-only styling — zero raw color literals)
+   ========================================================================== */
+
+.sandbox-coach-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid var(--select);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.sandbox-coach-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.sandbox-coach-step {
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--tint-amber-22);
+  border: 1px solid var(--border-gold-55);
+  color: var(--select);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sandbox-coach-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sandbox-coach-tip {
+  font-size: 12px;
+  color: var(--text-dim);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sandbox-coach-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+dialog.studio-dialog.starter-picker-dialog {
+  max-width: min(760px, 94vw);
+}
+
+.starter-picker-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.starter-picker-head-text h2 {
+  margin: 0;
+}
+
+.starter-picker-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.starter-picker-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.starter-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.starter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-out), background var(--motion-fast) var(--ease-out);
+}
+
+.starter-card:hover {
+  border-color: var(--select);
+  background: var(--hover);
+}
+
+.starter-card.is-active {
+  border-color: var(--select);
+  background: var(--tint-amber-22);
+}
+
+.starter-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.starter-card-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--tint-amber-22);
+  border: 1px solid var(--border-gold-55);
+  color: var(--select);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.starter-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  flex: 1;
+  min-width: 0;
+}
+
+.starter-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.starter-opt-tag,
+.starter-time-pill {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--bg-chip);
+  color: var(--text-dim);
+}
+
+.starter-opt-tag {
+  color: var(--select);
+  border-color: var(--border-gold-55);
+}
+
+.starter-card-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.starter-examples-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.starter-examples-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.starter-examples-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 680px) {
+  .starter-cards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sandbox-coach-tip {
+    white-space: normal;
+  }
+}

@@ -22,6 +22,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { GRID_RESOLUTIONS, LOOP_BAR_OPTIONS } from '../engine/frameHelpers';
+import { INTRO_SANDBOX_IDS } from '../data/introSandboxes';
 import { SCALE_ROOTS, SCALE_TYPES } from '../engine/musicTheory';
 import { strudelRuntime, type RuntimeStatus } from '../engine/strudelRuntime';
 import type { ToastInput } from '../hooks/useToasts';
@@ -74,8 +75,6 @@ interface TopTransportBarProps {
   onOpenHelp: () => void;
   onNotify?: (toast: ToastInput) => void;
 }
-
-const STARTER_IDS = new Set(['proj_start_here', 'proj_init']);
 
 const APP_MODES: ReadonlyArray<{ id: AppMode; label: string; title: string }> = [
   { id: 'make', label: 'Make', title: 'Build beats and patterns track by track' },
@@ -314,8 +313,18 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
     runtimeStatus.sampleStatus === 'loading' ||
     runtimeStatus.sampleStatus === 'offline-synths-only';
 
-  const starterProjects = factoryProjects.filter((fp) => STARTER_IDS.has(fp.id));
-  const exampleProjects = factoryProjects.filter((fp) => !STARTER_IDS.has(fp.id));
+  const starterProjects = factoryProjects.filter(
+    (fp) =>
+      INTRO_SANDBOX_IDS.has(fp.id) ||
+      fp.id === 'proj_init' ||
+      (fp.id === 'proj_start_here' && project.id === 'proj_start_here'),
+  );
+  const exampleProjects = factoryProjects.filter(
+    (fp) =>
+      !INTRO_SANDBOX_IDS.has(fp.id) &&
+      fp.id !== 'proj_init' &&
+      fp.id !== 'proj_start_here',
+  );
   const toolsActive = metronomeEnabled || midiConnected || midiPulse;
 
   return (
@@ -367,7 +376,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             title="Switch starter or example project"
           >
             {starterProjects.length > 0 && (
-              <optgroup label="Starter">
+              <optgroup label="Starters (2-min)">
                 {starterProjects.map((fp) => (
                   <option key={fp.id} value={fp.id}>
                     {fp.name}
