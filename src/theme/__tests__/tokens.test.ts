@@ -54,11 +54,11 @@ describe('theme palette math & serialization', () => {
     expect(PALETTE_KEYS).toEqual(['primary', 'secondary', 'tertiary', 'quaternary', 'quinary']);
     expect(PALETTE_META.map((m) => m.key)).toEqual(PALETTE_KEYS);
     expect(DEFAULT_PALETTE).toEqual({
-      primary: '#e86854',
-      secondary: '#f5dc93',
-      tertiary: '#a2bab4',
-      quaternary: '#cc975c',
-      quinary: '#f2eadc',
+      primary: '#ff5964',
+      secondary: '#ffe74c',
+      tertiary: '#35a7ff',
+      quaternary: '#38618c',
+      quinary: '#ffffff',
     });
   });
 
@@ -154,7 +154,7 @@ describe('derived theme tokens & contrast checks', () => {
     }
   });
 
-  it('recalculates neutrals and roles for a custom palette while keeping text-muted >= 4.5:1', () => {
+  it('recalculates neutrals and roles for a custom palette while keeping text and role-ink >= 4.5:1', () => {
     const custom: StudioPalette = {
       primary: '#f97316',
       secondary: '#fef08a',
@@ -166,15 +166,24 @@ describe('derived theme tokens & contrast checks', () => {
     const customTokens = deriveThemeTokens(custom);
 
     expect(customTokens['--bg']).not.toBe(defaultTokens['--bg']);
-    expect(customTokens['--surface']).not.toBe(defaultTokens['--surface']);
-    expect(customTokens['--role-drums']).toBe(mixHex(custom.secondary, custom.quaternary, 0.35));
-    expect(customTokens['--role-lead']).toBe('#6d597a');
-    expect(customTokens['--role-chords']).toBe('#b8a9c9');
+    expect(customTokens['--surface']).toBe(custom.quinary);
+    expect(customTokens['--role-drums']).toBe(
+      ensureMinContrast(custom.secondary, customTokens['--ink'], 4.6, 'lighter')
+    );
+    expect(customTokens['--role-lead']).toBe(
+      ensureMinContrast(custom.tertiary, customTokens['--ink'], 4.6, 'lighter')
+    );
+    expect(customTokens['--role-chords']).toBe(
+      ensureMinContrast(mixHex(custom.tertiary, custom.quinary, 0.54), customTokens['--ink'], 4.6, 'lighter')
+    );
     expect(customTokens['--role-percussion']).not.toBe(defaultTokens['--role-percussion']);
 
     expect(contrastRatio(customTokens['--text-muted'], customTokens['--surface'])).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(customTokens['--text-muted'], customTokens['--bg'])).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(customTokens['--text-muted'], customTokens['--raised'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(customTokens['--ink'], customTokens['--role-drums'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(customTokens['--ink'], customTokens['--role-lead'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(customTokens['--ink'], customTokens['--role-bass'])).toBeGreaterThanOrEqual(4.5);
   });
 
   it('declares every key from deriveThemeTokens(DEFAULT_PALETTE) in src/styles/tokens.css with identical values', () => {

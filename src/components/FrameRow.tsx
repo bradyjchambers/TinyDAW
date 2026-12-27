@@ -1533,7 +1533,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                   });
                 }}
               >
-                <span className="role-badge-icon" style={{ color: roleMeta.colorToken }}>
+                <span className="role-badge-icon" style={{ background: roleMeta.colorToken }}>
                   <RoleIcon role={frame.role} size={12} />
                 </span>
                 <span className="role-badge-label">{roleMeta.name}</span>
@@ -1577,7 +1577,7 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                             style={{ background: meta.colorToken }}
                             aria-hidden="true"
                           />
-                          <span className="role-picker-icon" style={{ color: meta.colorToken }}>
+                          <span className="role-picker-icon" style={{ background: meta.colorToken }}>
                             <RoleIcon role={meta.id} size={13} />
                           </span>
                           <span className="role-picker-name">{meta.name}</span>

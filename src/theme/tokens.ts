@@ -42,25 +42,24 @@ const TOKEN_SCALE_AND_TYPE: Readonly<Record<string, string>> = Object.freeze({
   '--font-mono': "ui-monospace, 'Cascadia Code', 'Fira Code', Consolas, monospace",
 });
 
-function deriveNeutralScale(quaternaryHex: string) {
+function deriveNeutralScale(quaternaryHex: string, quinaryHex: string) {
   const rgb = hexToRgb(quaternaryHex);
   const { h, s } = rgbToHsl(rgb.r, rgb.g, rgb.b);
-  const baseSat = s < 1 ? 0 : Math.min(34, Math.max(12, s * 1.05));
-  const borderSat = s < 1 ? 0 : Math.min(28, baseSat);
-
-  const deepestBg = hslToHex(h, baseSat, 5.5);
-  const darkerBg = hslToHex(h, baseSat, 7.0);
-  const bg = hslToHex(h, Math.min(35, baseSat * 1.08), 9.0);
-  const surface = hslToHex(h, baseSat, 12.75);
-  const raised = hslToHex(h, baseSat, 18.0);
-  const hover = hslToHex(h, baseSat, 21.5);
-  const border = hslToHex(h, borderSat, 24.0);
+  const surface = quinaryHex;
+  const bg = mixHex(quinaryHex, hslToHex(h, Math.min(55, Math.max(18, s * 1.15)), 88), 0.42);
+  const raised = mixHex(quinaryHex, hslToHex(h, Math.min(50, Math.max(16, s * 1.05)), 90), 0.30);
+  const hover = mixHex(quinaryHex, hslToHex(h, Math.min(62, Math.max(20, s * 1.3)), 82), 0.45);
+  const border = mixHex(quinaryHex, hslToHex(h, Math.min(44, Math.max(14, s * 0.95)), 72), 0.56);
   const borderStrong = ensureMinContrast(
-    hslToHex(h, borderSat, 34.5),
+    hslToHex(h, Math.min(38, Math.max(12, s * 0.85)), 56),
     surface,
     3.05,
-    'lighter'
+    'darker'
   );
+  const darkerBg = mixHex(quinaryHex, hslToHex(h, Math.min(54, Math.max(18, s * 1.15)), 86), 0.50);
+  const deepestBg = mixHex(quinaryHex, hslToHex(h, Math.min(48, Math.max(14, s)), 92), 0.45);
+  const shadowBase = hslToHex(h, Math.min(48, s), 18);
+  const padSharp = hslToHex(h, Math.min(45, s), 26);
 
   return {
     deepestBg,
@@ -71,44 +70,64 @@ function deriveNeutralScale(quaternaryHex: string) {
     hover,
     border,
     borderStrong,
+    shadowBase,
+    padSharp,
   };
 }
 
-function deriveRoleShades(palette: StudioPalette, surface: string) {
-  const pRgb = hexToRgb(palette.primary);
-  void pRgb;
-  const qRgb = hexToRgb(palette.quaternary);
-  const qHsl = rgbToHsl(qRgb.r, qRgb.g, qRgb.b);
+function deriveRoleShades(palette: StudioPalette, ink: string) {
   const tRgb = hexToRgb(palette.tertiary);
   const tHsl = rgbToHsl(tRgb.r, tRgb.g, tRgb.b);
+  const qRgb = hexToRgb(palette.quaternary);
+  const qHsl = rgbToHsl(qRgb.r, qRgb.g, qRgb.b);
 
-  const drums = mixHex(palette.secondary, palette.quaternary, 0.35);
-  const percussion = mixHex(palette.secondary, palette.quinary, 0.35);
+  const drums = ensureMinContrast(palette.secondary, ink, 4.6, 'lighter');
+  const percussion = ensureMinContrast(
+    mixHex(palette.secondary, palette.quinary, 0.35),
+    ink,
+    4.6,
+    'lighter'
+  );
   const sampler = ensureMinContrast(
-    hslToHex(qHsl.h - 14, Math.min(100, qHsl.s * 0.9), Math.max(24, qHsl.l - 4)),
-    surface,
-    3.1,
+    mixHex(palette.primary, palette.quinary, 0.22),
+    ink,
+    4.6,
     'lighter'
   );
 
   const bass = ensureMinContrast(
-    hslToHex(qHsl.h, Math.min(100, qHsl.s * 1.15), Math.max(24, qHsl.l - 12)),
-    surface,
-    3.1,
+    mixHex(palette.quaternary, palette.quinary, 0.28),
+    ink,
+    4.6,
     'lighter'
   );
-  const lead = palette.quaternary;
-  const arp = hslToHex(qHsl.h, Math.min(100, qHsl.s * 1.2), Math.min(84, qHsl.l + 14));
+  const lead = ensureMinContrast(palette.tertiary, ink, 4.6, 'lighter');
+  const arp = ensureMinContrast(
+    mixHex(palette.tertiary, palette.quinary, 0.36),
+    ink,
+    4.6,
+    'lighter'
+  );
 
-  const chords = palette.tertiary;
-  const pad = hslToHex(tHsl.h, Math.min(100, tHsl.s * 1.12), Math.min(88, tHsl.l + 11));
-  const texture = ensureMinContrast(
-    hslToHex(tHsl.h, tHsl.s * 0.75, Math.max(24, tHsl.l - 16)),
-    surface,
-    3.1,
+  const chords = ensureMinContrast(
+    mixHex(palette.tertiary, palette.quinary, 0.54),
+    ink,
+    4.6,
     'lighter'
   );
-  const custom = hexWithAlpha(palette.quinary, 0.6);
+  const pad = ensureMinContrast(
+    hslToHex((tHsl.h - 18 + 360) % 360, Math.min(82, tHsl.s * 0.72), 72),
+    ink,
+    4.6,
+    'lighter'
+  );
+  const texture = ensureMinContrast(
+    mixHex(palette.quaternary, palette.quinary, 0.62),
+    ink,
+    4.6,
+    'lighter'
+  );
+  const custom = hexWithAlpha(palette.quaternary, 0.16);
 
   return {
     drums,
@@ -129,7 +148,7 @@ function deriveRoleShades(palette: StudioPalette, surface: string) {
 /**
  * Derives the complete CSS custom property dictionary from a 5-colour `StudioPalette`.
  * Includes all new semantic/role/scale tokens as well as every legacy token used by
- * existing CSS and components, mapped strictly to the palette + derived neutrals.
+ * existing CSS and components, mapped strictly to the palette + derived airy neutrals.
  */
 export function deriveThemeTokens(
   palette: StudioPalette = DEFAULT_PALETTE
@@ -144,40 +163,127 @@ export function deriveThemeTokens(
     hover,
     border,
     borderStrong,
-  } = deriveNeutralScale(p.quaternary);
+    shadowBase,
+    padSharp,
+  } = deriveNeutralScale(p.quaternary, p.quinary);
 
-  const roles = deriveRoleShades(p, surface);
-  const { qHsl, tHsl } = roles;
+  const qRgb = hexToRgb(p.quaternary);
+  const qHsl = rgbToHsl(qRgb.r, qRgb.g, qRgb.b);
 
-  const text = p.quinary;
-  const textDim = p.tertiary;
-  const mutedSeed = hslToHex(tHsl.h, Math.min(tHsl.s, 40), Math.max(20, tHsl.l - 22));
-  const textMuted = ensureMinContrast(
+  const accentUi = ensureMinContrast(p.primary, surface, 3.05, 'darker');
+  const accentText = ensureMinContrast(
     ensureMinContrast(
-      ensureMinContrast(mutedSeed, raised, 4.6, 'lighter'),
-      surface,
+      ensureMinContrast(p.primary, raised, 4.6, 'darker'),
+      bg,
       4.6,
-      'lighter'
+      'darker'
     ),
-    bg,
+    surface,
+    4.6,
+    'darker'
+  );
+
+  const accentSecondary = ensureMinContrast(
+    ensureMinContrast(p.tertiary, bg, 3.05, 'darker'),
+    surface,
+    3.05,
+    'darker'
+  );
+  const accentSecondaryText = ensureMinContrast(
+    ensureMinContrast(
+      ensureMinContrast(p.tertiary, raised, 4.6, 'darker'),
+      bg,
+      4.6,
+      'darker'
+    ),
+    surface,
+    4.6,
+    'darker'
+  );
+
+  const selectFill = p.secondary;
+  const selectText = ensureMinContrast(
+    ensureMinContrast(
+      ensureMinContrast(p.secondary, raised, 4.6, 'darker'),
+      bg,
+      4.6,
+      'darker'
+    ),
+    surface,
+    4.6,
+    'darker'
+  );
+
+  const ink = ensureMinContrast(
+    ensureMinContrast(
+      ensureMinContrast(
+        hslToHex(qHsl.h, Math.min(56, qHsl.s * 1.2), 14),
+        p.primary,
+        4.6,
+        'darker'
+      ),
+      p.tertiary,
+      4.6,
+      'darker'
+    ),
+    accentSecondary,
+    4.6,
+    'darker'
+  );
+  const inkInverse = ensureMinContrast(
+    ensureMinContrast(p.quinary, p.quaternary, 4.6, 'lighter'),
+    padSharp,
     4.6,
     'lighter'
   );
-  const ink = bg;
 
-  const primaryTint = p.primary;
-  const secondaryTint = p.secondary;
-  const quaternaryTint = p.quaternary;
-  const tertiaryTint = p.tertiary;
-  const quinaryTint = p.quinary;
+  const roles = deriveRoleShades(p, ink);
+  const { tHsl } = roles;
 
+  const text = ensureMinContrast(
+    ensureMinContrast(
+      hslToHex(qHsl.h, Math.min(52, qHsl.s * 1.15), 18),
+      bg,
+      10.0,
+      'darker'
+    ),
+    surface,
+    10.0,
+    'darker'
+  );
+  const textDim = ensureMinContrast(
+    ensureMinContrast(
+      ensureMinContrast(p.quaternary, raised, 4.6, 'darker'),
+      bg,
+      4.6,
+      'darker'
+    ),
+    surface,
+    4.6,
+    'darker'
+  );
+  const mutedSeed = hslToHex(qHsl.h, Math.min(34, qHsl.s * 0.8), 46);
+  const textMuted = ensureMinContrast(
+    ensureMinContrast(
+      ensureMinContrast(mutedSeed, raised, 4.6, 'darker'),
+      surface,
+      4.6,
+      'darker'
+    ),
+    bg,
+    4.6,
+    'darker'
+  );
+
+  const pRgb = hexToRgb(p.primary);
+  const pHsl = rgbToHsl(pRgb.r, pRgb.g, pRgb.b);
   const vizHueStart = Math.round(tHsl.h);
-  const vizHueSpan = Math.round(((qHsl.h - tHsl.h + 540) % 360) - 180);
-  const vizSat = `${Math.round(qHsl.s)}%`;
-  const vizLight = `${Math.round((tHsl.l + qHsl.l) / 2)}%`;
+  const vizHueSpan = Math.round(((pHsl.h - tHsl.h + 540) % 360) - 180);
+  const vizSat = `${Math.round((tHsl.s + pHsl.s) / 2)}%`;
+  const vizLight = `${Math.round((tHsl.l + pHsl.l) / 2)}%`;
 
   return {
-    // New semantic neutrals & text (§7B.1, D18)
+    // New semantic neutrals & text
     '--bg': bg,
     '--surface': surface,
     '--raised': raised,
@@ -188,22 +294,27 @@ export function deriveThemeTokens(
     '--text-dim': textDim,
     '--text-muted': textMuted,
     '--ink': ink,
+    '--ink-inverse': inkInverse,
 
-    // Palette identity & semantic actions (§7B.2)
+    // Palette identity & semantic actions
     '--primary': p.primary,
     '--secondary': p.secondary,
     '--tertiary': p.tertiary,
     '--quaternary': p.quaternary,
     '--quinary': p.quinary,
-    '--accent': p.primary,
-    '--accent-secondary': p.quaternary,
-    '--select': p.secondary,
-    '--soft': hexWithAlpha(tertiaryTint, 0.14),
-    '--status-ok': p.quaternary,
-    '--status-warn': p.secondary,
-    '--status-err': p.primary,
+    '--accent': accentUi,
+    '--accent-text': accentText,
+    '--accent-secondary': accentSecondary,
+    '--accent-secondary-text': accentSecondaryText,
+    '--select': accentSecondary,
+    '--select-fill': selectFill,
+    '--select-text': selectText,
+    '--soft': hexWithAlpha(p.tertiary, 0.14),
+    '--status-ok': textDim,
+    '--status-warn': selectText,
+    '--status-err': accentText,
 
-    // Role colours (§7B.3)
+    // Role colours
     '--role-drums': roles.drums,
     '--role-percussion': roles.percussion,
     '--role-sampler': roles.sampler,
@@ -215,46 +326,46 @@ export function deriveThemeTokens(
     '--role-texture': roles.texture,
     '--role-custom': roles.custom,
 
-    // Code syntax highlighting (§7B.2)
-    '--syntax-keyword': p.primary,
-    '--syntax-string': p.secondary,
-    '--syntax-fn': p.quaternary,
-    '--syntax-number': p.tertiary,
+    // Code syntax highlighting
+    '--syntax-keyword': accentText,
+    '--syntax-string': selectText,
+    '--syntax-fn': accentSecondaryText,
+    '--syntax-number': textDim,
     '--syntax-comment': textMuted,
-    '--syntax-punct': hexWithAlpha(quinaryTint, 0.65),
+    '--syntax-punct': hexWithAlpha(text, 0.62),
 
-    // Analyser tokens (§7B.2)
+    // Analyser tokens
     '--viz-bar-low': p.tertiary,
-    '--viz-bar-high': p.quaternary,
-    '--viz-peak': p.secondary,
-    '--viz-wave': p.quaternary,
-    '--viz-idle-line': hexWithAlpha(quinaryTint, 0.12),
+    '--viz-bar-high': p.primary,
+    '--viz-peak': selectText,
+    '--viz-wave': accentSecondary,
+    '--viz-idle-line': hexWithAlpha(p.quaternary, 0.25),
     '--viz-bar-hue-start': String(vizHueStart),
     '--viz-bar-hue-span': String(vizHueSpan),
     '--viz-bar-sat': vizSat,
     '--viz-bar-light': vizLight,
 
-    // Scale, motion & typography (§7B.4)
+    // Scale, motion & typography
     ...TOKEN_SCALE_AND_TYPE,
 
-    // Legacy surface & border tokens remapped to derived neutrals
+    // Legacy surface & border tokens remapped to airy light neutrals
     '--bg-deep': bg,
     '--bg-panel': surface,
     '--bg-surface': raised,
     '--bg-elevated': hover,
-    '--bg-hover': mixHex(raised, border, 0.6),
-    '--bg-transport': `linear-gradient(180deg, ${surface} 0%, ${bg} 100%)`,
+    '--bg-hover': hover,
+    '--bg-transport': `linear-gradient(180deg, ${surface} 0%, ${raised} 100%)`,
     '--bg-lcd': darkerBg,
     '--bg-led-off': border,
     '--bg-viz': deepestBg,
-    '--bg-input-dark': bg,
+    '--bg-input-dark': darkerBg,
     '--bg-chip': mixHex(bg, surface, 0.35),
-    '--bg-step-led-off': mixHex(bg, surface, 0.5),
-    '--bg-notation': mixHex(bg, surface, 0.4),
+    '--bg-step-led-off': border,
+    '--bg-notation': raised,
     '--bg-code-input': darkerBg,
-    '--bg-euclid': mixHex(bg, surface, 0.45),
-    '--bg-pad-sharp': mixHex(bg, surface, 0.55),
-    '--bg-rack': mixHex(bg, surface, 0.35),
+    '--bg-euclid': raised,
+    '--bg-pad-sharp': padSharp,
+    '--bg-rack': bg,
     '--bg-adsr': darkerBg,
     '--bg-popover': surface,
     '--bg-code-editor': deepestBg,
@@ -269,85 +380,86 @@ export function deriveThemeTokens(
     '--color-white': p.quinary,
 
     // Legacy accent & status tokens remapped strictly to the 5-colour palette
-    '--accent-cyan': p.quaternary,
-    '--accent-amber': p.secondary,
-    '--accent-green': p.quaternary,
-    '--accent-red': p.primary,
-    '--accent-gold': p.secondary,
-    '--accent-magenta': roles.percussion,
-    '--accent-lime': p.tertiary,
-    '--accent-violet': roles.arp,
-    '--accent-coral': p.primary,
-    '--accent-teal': p.quaternary,
-    '--accent-pink': roles.percussion,
-    '--accent-green-bright': roles.arp,
-    '--accent-yellow': p.secondary,
-    '--accent-amber-mute': mixHex(p.secondary, surface, 0.2),
-    '--accent-red-soft': roles.percussion,
-    '--accent-red-light': mixHex(p.primary, p.quinary, 0.45),
+    '--accent-cyan': accentSecondary,
+    '--accent-amber': selectText,
+    '--accent-green': textDim,
+    '--accent-red': accentText,
+    '--accent-gold': selectText,
+    '--accent-magenta': roles.sampler,
+    '--accent-lime': roles.pad,
+    '--accent-violet': roles.bass,
+    '--accent-coral': accentUi,
+    '--accent-teal': accentSecondaryText,
+    '--accent-pink': p.primary,
+    '--accent-green-bright': accentSecondary,
+    '--accent-yellow': selectText,
+    '--accent-amber-mute': mixHex(selectText, surface, 0.2),
+    '--accent-red-soft': roles.sampler,
+    '--accent-red-light': mixHex(p.primary, p.quinary, 0.35),
 
     // Legacy alpha tints, borders & shadows derived from palette colours
-    '--tint-cyan-04': hexWithAlpha(quaternaryTint, 0.04),
-    '--tint-cyan-06': hexWithAlpha(quaternaryTint, 0.06),
-    '--tint-cyan-08': hexWithAlpha(quaternaryTint, 0.08),
-    '--tint-cyan-12': hexWithAlpha(quaternaryTint, 0.12),
-    '--tint-cyan-14': hexWithAlpha(quaternaryTint, 0.14),
-    '--tint-cyan-15': hexWithAlpha(quaternaryTint, 0.15),
-    '--tint-cyan-16': hexWithAlpha(quaternaryTint, 0.16),
-    '--tint-cyan-18': hexWithAlpha(quaternaryTint, 0.18),
-    '--tint-cyan-25': hexWithAlpha(quaternaryTint, 0.25),
-    '--border-cyan-35': hexWithAlpha(quaternaryTint, 0.35),
-    '--border-cyan-45': hexWithAlpha(quaternaryTint, 0.45),
+    '--tint-cyan-04': hexWithAlpha(p.tertiary, 0.05),
+    '--tint-cyan-06': hexWithAlpha(p.tertiary, 0.08),
+    '--tint-cyan-08': hexWithAlpha(p.tertiary, 0.10),
+    '--tint-cyan-12': hexWithAlpha(p.tertiary, 0.13),
+    '--tint-cyan-14': hexWithAlpha(p.tertiary, 0.15),
+    '--tint-cyan-15': hexWithAlpha(p.tertiary, 0.16),
+    '--tint-cyan-16': hexWithAlpha(p.tertiary, 0.18),
+    '--tint-cyan-18': hexWithAlpha(p.tertiary, 0.20),
+    '--tint-cyan-25': hexWithAlpha(p.tertiary, 0.28),
+    '--border-cyan-35': hexWithAlpha(accentSecondary, 0.38),
+    '--border-cyan-45': hexWithAlpha(accentSecondary, 0.50),
 
-    '--tint-red-12': hexWithAlpha(primaryTint, 0.12),
-    '--tint-red-16': hexWithAlpha(primaryTint, 0.16),
-    '--tint-red-20': hexWithAlpha(primaryTint, 0.2),
-    '--tint-red-24': hexWithAlpha(primaryTint, 0.24),
-    '--tint-red-25': hexWithAlpha(primaryTint, 0.25),
-    '--border-red-45': hexWithAlpha(primaryTint, 0.45),
-    '--border-red-50': hexWithAlpha(primaryTint, 0.5),
-    '--rec-pulse-shadow-start': `0 0 0 0 ${hexWithAlpha(primaryTint, 0.5)}`,
-    '--rec-pulse-shadow-end': `0 0 0 5px ${hexWithAlpha(primaryTint, 0)}`,
+    '--tint-red-12': hexWithAlpha(p.primary, 0.12),
+    '--tint-red-16': hexWithAlpha(p.primary, 0.15),
+    '--tint-red-20': hexWithAlpha(p.primary, 0.18),
+    '--tint-red-24': hexWithAlpha(p.primary, 0.22),
+    '--tint-red-25': hexWithAlpha(p.primary, 0.25),
+    '--border-red-45': hexWithAlpha(accentUi, 0.48),
+    '--border-red-50': hexWithAlpha(accentUi, 0.55),
+    '--rec-pulse-shadow-start': `0 0 0 0 ${hexWithAlpha(p.primary, 0.45)}`,
+    '--rec-pulse-shadow-end': `0 0 0 5px ${hexWithAlpha(p.primary, 0)}`,
 
-    '--tint-green-12': hexWithAlpha(quaternaryTint, 0.12),
-    '--tint-green-18': hexWithAlpha(quaternaryTint, 0.18),
-    '--tint-green-28': hexWithAlpha(quaternaryTint, 0.28),
-    '--border-green-35': hexWithAlpha(quaternaryTint, 0.35),
-    '--border-green-55': hexWithAlpha(quaternaryTint, 0.55),
+    '--tint-green-12': hexWithAlpha(p.quaternary, 0.10),
+    '--tint-green-18': hexWithAlpha(p.quaternary, 0.15),
+    '--tint-green-28': hexWithAlpha(p.quaternary, 0.22),
+    '--border-green-35': hexWithAlpha(p.quaternary, 0.35),
+    '--border-green-55': hexWithAlpha(p.quaternary, 0.55),
 
-    '--tint-yellow-12': hexWithAlpha(secondaryTint, 0.12),
-    '--border-yellow-35': hexWithAlpha(secondaryTint, 0.35),
+    '--tint-yellow-12': hexWithAlpha(selectFill, 0.28),
+    '--border-yellow-35': hexWithAlpha(selectText, 0.35),
 
-    '--tint-amber-22': hexWithAlpha(secondaryTint, 0.22),
-    '--tint-amber-24': hexWithAlpha(secondaryTint, 0.24),
-    '--border-amber-70': hexWithAlpha(secondaryTint, 0.7),
-    '--shadow-drop-target': `0 0 14px ${hexWithAlpha(secondaryTint, 0.65)}`,
+    '--tint-amber-22': hexWithAlpha(selectFill, 0.38),
+    '--tint-amber-24': hexWithAlpha(selectFill, 0.45),
+    '--border-amber-70': hexWithAlpha(selectText, 0.65),
+    '--shadow-drop-target': `0 0 0 2px ${hexWithAlpha(accentSecondary, 0.55)}, 0 6px 16px ${hexWithAlpha(shadowBase, 0.14)}`,
 
-    '--border-gold-55': hexWithAlpha(secondaryTint, 0.55),
+    '--border-gold-55': hexWithAlpha(selectText, 0.45),
 
-    '--tint-white-02': hexWithAlpha(quinaryTint, 0.02),
-    '--tint-black-40': hexWithAlpha(deepestBg, 0.4),
-    '--shadow-popover': `0 12px 32px ${hexWithAlpha(deepestBg, 0.7)}`,
-    '--shadow-dialog': `0 24px 64px ${hexWithAlpha(deepestBg, 0.75)}`,
-    '--backdrop-dialog': hexWithAlpha(deepestBg, 0.78),
+    '--tint-white-02': hexWithAlpha(p.quinary, 0.4),
+    '--tint-black-10': hexWithAlpha(shadowBase, 0.08),
+    '--tint-black-40': hexWithAlpha(shadowBase, 0.16),
+    '--shadow-popover': `0 10px 28px ${hexWithAlpha(shadowBase, 0.16)}`,
+    '--shadow-dialog': `0 20px 52px ${hexWithAlpha(shadowBase, 0.24)}`,
+    '--backdrop-dialog': hexWithAlpha(shadowBase, 0.34),
 
     // Rotary knob
-    '--knob-body-fill': raised,
+    '--knob-body-fill': surface,
     '--knob-body-stroke': borderStrong,
     '--knob-track-stroke': border,
-    '--knob-pointer': p.quinary,
-    '--knob-pointer-mod': p.secondary,
+    '--knob-pointer': text,
+    '--knob-pointer-mod': selectText,
 
     // Sketchbook logo mark tokens
     '--brand-paper': p.quinary,
-    '--brand-paper-edge': mixHex(p.quinary, p.quaternary, 0.35),
-    '--brand-rule': mixHex(p.quinary, p.quaternary, 0.22),
+    '--brand-paper-edge': mixHex(p.tertiary, p.quinary, 0.45),
+    '--brand-rule': mixHex(p.quaternary, p.quinary, 0.78),
     '--brand-step-fill': p.primary,
-    '--brand-step-empty': mixHex(p.quinary, p.quaternary, 0.45),
+    '--brand-step-empty': mixHex(p.secondary, p.quinary, 0.45),
     '--brand-step-stroke': p.quaternary,
     '--brand-wave': p.tertiary,
 
-    // Track role colour palette (terracotta reserved for transport/record/errors)
+    // Track role colour palette
     '--frame-color-0': roles.drums,
     '--frame-color-1': roles.lead,
     '--frame-color-2': roles.chords,
@@ -368,8 +480,8 @@ export function deriveThemeTokens(
     '--hit-mt': roles.bass,
     '--hit-ht': roles.pad,
     '--hit-cb': roles.texture,
-    '--hit-rd': p.quinary,
-    '--hit-cr': mixHex(p.primary, p.secondary, 0.5),
+    '--hit-rd': raised,
+    '--hit-cr': ensureMinContrast(mixHex(p.primary, p.secondary, 0.5), ink, 4.6, 'lighter'),
   };
 }
 
@@ -440,28 +552,41 @@ export function evaluateThemeContrast(
     { id: 'ink-on-primary', label: 'Ink text on Primary', category: 'text', fgToken: '--ink', bgToken: '--primary', minRatio: 4.5 },
     { id: 'ink-on-secondary', label: 'Ink text on Secondary', category: 'text', fgToken: '--ink', bgToken: '--secondary', minRatio: 4.5 },
     { id: 'ink-on-tertiary', label: 'Ink text on Tertiary', category: 'text', fgToken: '--ink', bgToken: '--tertiary', minRatio: 4.5 },
-    { id: 'ink-on-quaternary', label: 'Ink text on Quaternary', category: 'text', fgToken: '--ink', bgToken: '--quaternary', minRatio: 4.5 },
-    { id: 'primary-on-bg', label: 'Primary accent on bg', category: 'text', fgToken: '--primary', bgToken: '--bg', minRatio: 4.5 },
-    { id: 'primary-on-surface', label: 'Primary accent on surface', category: 'text', fgToken: '--primary', bgToken: '--surface', minRatio: 4.5 },
-    { id: 'secondary-on-surface', label: 'Secondary accent on surface', category: 'text', fgToken: '--secondary', bgToken: '--surface', minRatio: 4.5 },
-    { id: 'tertiary-on-surface', label: 'Tertiary accent on surface', category: 'text', fgToken: '--tertiary', bgToken: '--surface', minRatio: 4.5 },
-    { id: 'quaternary-on-surface', label: 'Quaternary accent on surface', category: 'text', fgToken: '--quaternary', bgToken: '--surface', minRatio: 4.5 },
+    { id: 'ink-on-accent-secondary', label: 'Ink text on Sky UI', category: 'text', fgToken: '--ink', bgToken: '--accent-secondary', minRatio: 4.5 },
+    { id: 'ink-inverse-on-quaternary', label: 'Inverse ink on Quaternary', category: 'text', fgToken: '--ink-inverse', bgToken: '--quaternary', minRatio: 4.5 },
+    { id: 'ink-inverse-on-pad-sharp', label: 'Inverse ink on black keys', category: 'text', fgToken: '--ink-inverse', bgToken: '--bg-pad-sharp', minRatio: 4.5 },
+    { id: 'accent-text-on-surface', label: 'Accent text on surface', category: 'text', fgToken: '--accent-text', bgToken: '--surface', minRatio: 4.5 },
+    { id: 'accent-text-on-bg', label: 'Accent text on bg', category: 'text', fgToken: '--accent-text', bgToken: '--bg', minRatio: 4.5 },
+    { id: 'accent-secondary-text-on-surface', label: 'Sky text on surface', category: 'text', fgToken: '--accent-secondary-text', bgToken: '--surface', minRatio: 4.5 },
+    { id: 'accent-secondary-text-on-bg', label: 'Sky text on bg', category: 'text', fgToken: '--accent-secondary-text', bgToken: '--bg', minRatio: 4.5 },
+    { id: 'select-text-on-surface', label: 'Highlight text on surface', category: 'text', fgToken: '--select-text', bgToken: '--surface', minRatio: 4.5 },
+    { id: 'select-text-on-bg', label: 'Highlight text on bg', category: 'text', fgToken: '--select-text', bgToken: '--bg', minRatio: 4.5 },
+    { id: 'status-ok-on-surface', label: 'OK status on surface', category: 'text', fgToken: '--status-ok', bgToken: '--surface', minRatio: 4.5 },
+    { id: 'status-ok-on-bg', label: 'OK status on bg', category: 'text', fgToken: '--status-ok', bgToken: '--bg', minRatio: 4.5 },
+    { id: 'status-warn-on-surface', label: 'Warn status on surface', category: 'text', fgToken: '--status-warn', bgToken: '--surface', minRatio: 4.5 },
+    { id: 'status-warn-on-bg', label: 'Warn status on bg', category: 'text', fgToken: '--status-warn', bgToken: '--bg', minRatio: 4.5 },
+    { id: 'status-err-on-surface', label: 'Error status on surface', category: 'text', fgToken: '--status-err', bgToken: '--surface', minRatio: 4.5 },
+    { id: 'status-err-on-bg', label: 'Error status on bg', category: 'text', fgToken: '--status-err', bgToken: '--bg', minRatio: 4.5 },
+    { id: 'quaternary-on-surface', label: 'Quaternary on surface', category: 'text', fgToken: '--quaternary', bgToken: '--surface', minRatio: 4.5 },
+    { id: 'quaternary-on-bg', label: 'Quaternary on bg', category: 'text', fgToken: '--quaternary', bgToken: '--bg', minRatio: 4.5 },
+    { id: 'ink-on-role-drums', label: 'Ink on Drums role fill', category: 'text', fgToken: '--ink', bgToken: '--role-drums', minRatio: 4.5 },
+    { id: 'ink-on-role-percussion', label: 'Ink on Percussion role fill', category: 'text', fgToken: '--ink', bgToken: '--role-percussion', minRatio: 4.5 },
+    { id: 'ink-on-role-sampler', label: 'Ink on Sampler role fill', category: 'text', fgToken: '--ink', bgToken: '--role-sampler', minRatio: 4.5 },
+    { id: 'ink-on-role-bass', label: 'Ink on Bass role fill', category: 'text', fgToken: '--ink', bgToken: '--role-bass', minRatio: 4.5 },
+    { id: 'ink-on-role-lead', label: 'Ink on Lead role fill', category: 'text', fgToken: '--ink', bgToken: '--role-lead', minRatio: 4.5 },
+    { id: 'ink-on-role-arp', label: 'Ink on Arp role fill', category: 'text', fgToken: '--ink', bgToken: '--role-arp', minRatio: 4.5 },
+    { id: 'ink-on-role-chords', label: 'Ink on Chords role fill', category: 'text', fgToken: '--ink', bgToken: '--role-chords', minRatio: 4.5 },
+    { id: 'ink-on-role-pad', label: 'Ink on Pad role fill', category: 'text', fgToken: '--ink', bgToken: '--role-pad', minRatio: 4.5 },
+    { id: 'ink-on-role-texture', label: 'Ink on Texture role fill', category: 'text', fgToken: '--ink', bgToken: '--role-texture', minRatio: 4.5 },
 
     { id: 'border-strong-on-surface', label: 'Strong border on surface', category: 'ui', fgToken: '--border-strong', bgToken: '--surface', minRatio: 3.0 },
-    { id: 'primary-on-raised', label: 'Primary accent on raised', category: 'ui', fgToken: '--primary', bgToken: '--raised', minRatio: 3.0 },
-    { id: 'quaternary-on-raised', label: 'Quaternary accent on raised', category: 'ui', fgToken: '--quaternary', bgToken: '--raised', minRatio: 3.0 },
-    { id: 'role-drums-on-surface', label: 'Drums role on surface', category: 'ui', fgToken: '--role-drums', bgToken: '--surface', minRatio: 3.0 },
-    { id: 'role-percussion-on-surface', label: 'Percussion role on surface', category: 'ui', fgToken: '--role-percussion', bgToken: '--surface', minRatio: 3.0 },
-    { id: 'role-sampler-on-surface', label: 'Sampler role on surface', category: 'ui', fgToken: '--role-sampler', bgToken: '--surface', minRatio: 3.0 },
-    { id: 'role-bass-on-surface', label: 'Bass role on surface', category: 'ui', fgToken: '--role-bass', bgToken: '--surface', minRatio: 3.0 },
-    { id: 'role-lead-on-surface', label: 'Lead role on surface', category: 'ui', fgToken: '--role-lead', bgToken: '--surface', minRatio: 3.0 },
-    { id: 'role-arp-on-surface', label: 'Arp role on surface', category: 'ui', fgToken: '--role-arp', bgToken: '--surface', minRatio: 3.0 },
-    { id: 'role-chords-on-surface', label: 'Chords role on surface', category: 'ui', fgToken: '--role-chords', bgToken: '--surface', minRatio: 3.0 },
-    { id: 'role-pad-on-surface', label: 'Pad role on surface', category: 'ui', fgToken: '--role-pad', bgToken: '--surface', minRatio: 3.0 },
-    { id: 'role-texture-on-surface', label: 'Texture role on surface', category: 'ui', fgToken: '--role-texture', bgToken: '--surface', minRatio: 3.0 },
-    { id: 'ink-on-role-bass', label: 'Ink on Bass role fill', category: 'ui', fgToken: '--ink', bgToken: '--role-bass', minRatio: 3.0 },
-    { id: 'ink-on-role-sampler', label: 'Ink on Sampler role fill', category: 'ui', fgToken: '--ink', bgToken: '--role-sampler', minRatio: 3.0 },
-    { id: 'ink-on-role-texture', label: 'Ink on Texture role fill', category: 'ui', fgToken: '--ink', bgToken: '--role-texture', minRatio: 3.0 },
+    { id: 'primary-on-surface', label: 'Primary fill on surface', category: 'ui', fgToken: '--primary', bgToken: '--surface', minRatio: 3.0 },
+    { id: 'accent-secondary-on-surface', label: 'Sky UI on surface', category: 'ui', fgToken: '--accent-secondary', bgToken: '--surface', minRatio: 3.0 },
+    { id: 'accent-secondary-on-bg', label: 'Sky UI on bg', category: 'ui', fgToken: '--accent-secondary', bgToken: '--bg', minRatio: 3.0 },
+    { id: 'accent-secondary-on-raised', label: 'Sky UI on raised', category: 'ui', fgToken: '--accent-secondary', bgToken: '--raised', minRatio: 3.0 },
+    { id: 'select-on-surface', label: 'Selection ring on surface', category: 'ui', fgToken: '--select', bgToken: '--surface', minRatio: 3.0 },
+    { id: 'select-on-bg', label: 'Selection ring on bg', category: 'ui', fgToken: '--select', bgToken: '--bg', minRatio: 3.0 },
+    { id: 'select-on-raised', label: 'Selection ring on raised', category: 'ui', fgToken: '--select', bgToken: '--raised', minRatio: 3.0 },
   ];
 
   return pairs.map((pair) => {

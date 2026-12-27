@@ -88,14 +88,14 @@ export const SYNTH_VOICES: SoundEntry[] = [
 ];
 
 export const FRAME_COLORS = [
-  'var(--frame-color-0)', // Coral (Drums)
-  'var(--frame-color-1)', // Teal (Lead)
-  'var(--frame-color-2)', // Sage (Chords)
-  'var(--frame-color-3)', // Coral Light (Percussion)
-  'var(--frame-color-4)', // Teal Light (Arp)
-  'var(--frame-color-5)', // Sage Light (Pad)
-  'var(--frame-color-6)', // Coral Deep (Sampler)
-  'var(--frame-color-7)', // Teal Deep (Bass)
+  'var(--frame-color-0)', // Banana Cream (Drums)
+  'var(--frame-color-1)', // Cool Sky (Lead)
+  'var(--frame-color-2)', // Powder Sky (Chords)
+  'var(--frame-color-3)', // Buttercream (Percussion)
+  'var(--frame-color-4)', // Breezy Sky (Arp)
+  'var(--frame-color-5)', // Aqua Sky (Pad)
+  'var(--frame-color-6)', // Bubblegum Coral (Sampler)
+  'var(--frame-color-7)', // Periwinkle Baltic (Bass)
 ] as const;
 
 export const COMMON_CHORDS = [

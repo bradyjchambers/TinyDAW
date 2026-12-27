@@ -8,8 +8,8 @@ interface BrandLogoProps {
 }
 
 /**
- * Beatsketch emblem: a warm sketchbook page with a row of 4 step squares
- * (2 filled in terracotta) and a subtle waveform underline — driven 100% by CSS theme tokens.
+ * Beatsketch emblem: an airy sketchbook page with a row of 4 step squares
+ * (2 filled in Bubblegum Pink) and a Cool Sky waveform underline — driven 100% by CSS theme tokens.
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   size = 26,
@@ -33,7 +33,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       <rect x="11" y="6" width="46" height="40" rx="5" fill="var(--brand-paper-edge)" opacity="0.72" />
 
       {/* Main notebook page */}
-      <rect x="8" y="3" width="46" height="40" rx="5" fill="var(--brand-paper)" />
+      <rect x="8" y="3" width="46" height="40" rx="5" fill="var(--brand-paper)" stroke="var(--brand-step-stroke)" strokeWidth="1.4" />
 
       {/* Spiral / binding ticks on left edge */}
       <rect x="5" y="10" width="6" height="3.2" rx="1.6" fill="var(--brand-step-stroke)" />

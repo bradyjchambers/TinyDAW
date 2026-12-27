@@ -201,7 +201,7 @@ button {
 
 .icon-btn.active {
   background: var(--tint-cyan-14);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
   border-color: var(--accent-secondary);
 }
 
@@ -235,7 +235,7 @@ button {
 .mini-btn.accent {
   background: var(--tint-cyan-12);
   border-color: var(--accent-secondary);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .mini-btn.accent:hover {
@@ -277,11 +277,11 @@ button {
 .mini-icon-btn.active {
   background: var(--tint-cyan-18);
   border-color: var(--accent-secondary);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .mini-icon-btn.accent {
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
   border-color: var(--border-cyan-45);
 }
 
@@ -348,6 +348,7 @@ button {
   max-width: 100%;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 3px var(--tint-black-10);
   flex-shrink: 0;
 }
 
@@ -456,11 +457,11 @@ button {
 }
 
 .transport-play-btn:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.04);
 }
 
 .transport-play-btn.playing {
-  box-shadow: 0 0 0 2px var(--select);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--select);
 }
 
 .transport-hush-btn {
@@ -470,9 +471,9 @@ button {
   padding: 4px 9px;
   height: 26px;
   border-radius: var(--radius-control);
-  border: 1px solid var(--tertiary);
+  border: 1px solid var(--quaternary);
   background: transparent;
-  color: var(--tertiary);
+  color: var(--quaternary);
   font-weight: 700;
   font-size: 11px;
   transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
@@ -687,7 +688,7 @@ button {
 }
 
 .browser-drag-hint strong {
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .draggable-item,
@@ -769,7 +770,7 @@ button {
 
 .variant-picker select {
   background: var(--raised);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   font-family: var(--font-mono);
@@ -1061,6 +1062,11 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   flex-shrink: 0;
 }
 
@@ -1096,6 +1102,7 @@ button {
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   padding: var(--space-2) 10px;
+  box-shadow: 0 1px 3px var(--tint-black-10);
   transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
   cursor: pointer;
 }
@@ -1240,9 +1247,9 @@ button {
   font-weight: 700;
   padding: 1px 6px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--frame-color, var(--accent-secondary));
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--frame-color, var(--border)));
+  background: color-mix(in srgb, var(--frame-color, var(--accent-secondary)) 28%, var(--surface));
+  color: var(--text);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -1282,6 +1289,13 @@ button {
 .role-badge-icon {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  flex-shrink: 0;
 }
 
 .role-badge-label {
@@ -1345,6 +1359,12 @@ button {
 .role-picker-icon {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   flex-shrink: 0;
 }
 
@@ -1486,7 +1506,8 @@ button {
 
 .step-chip.active {
   background: var(--frame-color, var(--accent-secondary));
-  border-color: var(--frame-color, var(--accent-secondary));
+  border-color: color-mix(in srgb, var(--ink) 20%, var(--frame-color, var(--accent-secondary)));
+  box-shadow: 0 1px 2px var(--tint-black-10);
   color: var(--ink);
 }
 
@@ -1525,7 +1546,7 @@ button {
 }
 
 .step-chip.is-trial .step-val {
-  color: var(--select);
+  color: var(--select-text);
 }
 
 .step-chip.is-trial .step-sub {
@@ -1541,8 +1562,8 @@ button {
   padding: 0 4px;
   border-radius: var(--radius-pill);
   background: var(--tint-amber-22);
-  border: 1px dashed var(--select);
-  color: var(--select);
+  border: 1px dashed var(--select-text);
+  color: var(--select-text);
   line-height: 1.3;
 }
 
@@ -1557,15 +1578,15 @@ button {
 }
 
 .step-chip.playhead {
-  background: color-mix(in srgb, var(--select) 25%, var(--raised));
+  background: color-mix(in srgb, var(--select-fill) 58%, var(--surface));
   border-color: var(--select);
   box-shadow: inset 0 2px 0 0 var(--select), 0 0 0 1px var(--select);
 }
 
 .step-chip.active.playhead {
-  background: color-mix(in srgb, var(--select) 25%, var(--frame-color, var(--accent-secondary)));
-  border-color: var(--select);
-  box-shadow: inset 0 2px 0 0 var(--select), 0 0 0 1px var(--select);
+  background: color-mix(in srgb, var(--select-fill) 38%, var(--frame-color, var(--accent-secondary)));
+  border-color: var(--ink);
+  box-shadow: inset 0 2px 0 0 var(--ink), 0 0 0 2px var(--select);
   color: var(--ink);
 }
 
@@ -1661,10 +1682,10 @@ button {
   color: var(--text);
 }
 
-.badge-var  { color: var(--accent-secondary); }
-.badge-rat  { color: var(--select); }
-.badge-prob { color: var(--tertiary); }
-.badge-alt  { color: var(--tertiary); }
+.badge-var  { color: var(--accent-secondary-text); }
+.badge-rat  { color: var(--select-text); }
+.badge-prob { color: var(--quaternary); }
+.badge-alt  { color: var(--quaternary); }
 
 .track-step-tools {
   display: flex;
@@ -1709,7 +1730,7 @@ button {
   min-width: 0;
   background: transparent;
   border: none;
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
   font-family: var(--font-mono);
   font-size: 11px;
 }
@@ -1776,7 +1797,7 @@ button {
 .euclid-dot.hit {
   background: var(--frame-color, var(--accent-secondary));
   color: var(--ink);
-  border: 1px solid var(--frame-color, var(--accent-secondary));
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, var(--frame-color, var(--accent-secondary)));
 }
 
 .euclid-dot.now {
@@ -2179,7 +2200,7 @@ button {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .sd-tab-panel {
@@ -2331,7 +2352,7 @@ button {
 }
 
 .sd-mod-row.is-enabled .sd-mod-target {
-  color: var(--select);
+  color: var(--select-text);
 }
 
 .sd-mod-field {
@@ -2606,7 +2627,7 @@ button {
 }
 
 .knob-wrap.has-mod .knob-readout {
-  color: var(--select);
+  color: var(--select-text);
 }
 
 .mod-popover {
@@ -2630,7 +2651,7 @@ button {
   justify-content: space-between;
   font-size: 11px;
   font-weight: 700;
-  color: var(--select);
+  color: var(--select-text);
 }
 
 .mod-waves {
@@ -2877,7 +2898,7 @@ dialog.studio-dialog::backdrop {
 .dialog-content h3 {
   margin: 0 0 6px;
   font-size: 11px;
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -2891,8 +2912,8 @@ dialog.studio-dialog::backdrop {
 kbd {
   font-family: var(--font-mono);
   font-size: 11px;
-  background: var(--raised);
-  color: var(--select);
+  background: var(--bg-lcd);
+  color: var(--text);
   padding: 1px 5px;
   border-radius: 4px;
   border: 1px solid var(--border);
@@ -2928,7 +2949,7 @@ kbd {
 }
 
 .dialog-footer a {
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
   text-decoration: none;
 }
 
@@ -2989,7 +3010,7 @@ kbd {
 }
 
 .step-len-badge {
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
   font-style: normal;
   padding: 0 3px;
   border-radius: 3px;
@@ -3088,7 +3109,7 @@ kbd {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .style-lab-meta-note {
@@ -3515,8 +3536,8 @@ kbd {
 
 .explorer-show-all-btn.active {
   background: var(--tint-yellow-12);
-  border-color: var(--select);
-  color: var(--select);
+  border-color: var(--select-text);
+  color: var(--select-text);
 }
 
 .explorer-status-banner {
@@ -3530,7 +3551,7 @@ kbd {
 .explorer-status-banner.is-loading {
   background: var(--tint-cyan-08);
   border: 1px solid var(--border-cyan-35);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .explorer-status-banner.is-offline {
@@ -3665,11 +3686,11 @@ kbd {
 }
 
 .explorer-tier-header.is-best {
-  color: var(--select);
+  color: var(--select-text);
 }
 
 .explorer-tier-header.is-compatible {
-  color: var(--tertiary);
+  color: var(--accent-secondary-text);
 }
 
 .explorer-tier-header.is-other {
@@ -3709,11 +3730,11 @@ kbd {
 }
 
 .tier-badge.is-best {
-  color: var(--select);
+  color: var(--select-text);
 }
 
 .tier-badge.is-compatible {
-  color: var(--tertiary);
+  color: var(--accent-secondary-text);
 }
 
 .variant-count-badge {
@@ -3727,7 +3748,7 @@ kbd {
 }
 
 .explorer-fav-btn.is-favorite {
-  color: var(--select);
+  color: var(--select-text);
   border-color: var(--border-gold-55);
   background: var(--tint-yellow-12);
 }
@@ -3737,7 +3758,7 @@ kbd {
 }
 
 .explorer-play-btn:hover {
-  color: var(--select);
+  color: var(--accent-secondary-text);
   border-color: var(--select);
 }
 
@@ -3773,7 +3794,7 @@ kbd {
 .add-frame-drop-hint {
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--select);
+  color: var(--accent-secondary-text);
 }
 
 /* ---------- P5b Top Bar Perform / Metronome & Perform Mode Takeover ---------- */
@@ -3792,7 +3813,7 @@ kbd {
 .metronome-btn.active {
   background: var(--tint-cyan-14);
   border-color: var(--accent-secondary);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .perform-collapse-pane {
@@ -4015,14 +4036,14 @@ kbd {
 }
 
 .perform-loop-cell.is-trial {
-  border: 1.5px dashed var(--select);
+  border: 1.5px dashed var(--select-text);
   background: var(--tint-yellow-12);
   box-shadow: 0 0 0 1px var(--border-amber-70);
-  color: var(--select);
+  color: var(--select-text);
 }
 
 .perform-loop-cell.is-trial .perform-loop-idx {
-  color: var(--select);
+  color: var(--select-text);
   opacity: 1;
   font-weight: 800;
   letter-spacing: 0.03em;
@@ -4057,8 +4078,8 @@ kbd {
   padding: 1px 6px;
   border-radius: var(--radius-pill);
   background: var(--tint-amber-22);
-  border: 1px dashed var(--select);
-  color: var(--select);
+  border: 1px dashed var(--select-text);
+  color: var(--select-text);
 }
 
 .trial-candidate-label {
@@ -4096,8 +4117,8 @@ kbd {
 }
 
 .trial-keep-btn {
-  border-color: var(--select);
-  color: var(--select);
+  border-color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .perform-loop-cell.is-selected {
@@ -4287,7 +4308,7 @@ kbd {
 }
 
 .perform-piano-key.is-white {
-  background: var(--raised);
+  background: var(--surface);
   border: 1px solid var(--border-strong);
   color: var(--text);
 }
@@ -4305,16 +4326,22 @@ kbd {
   transform: translateX(-50%);
   pointer-events: auto;
   z-index: 2;
-  background: var(--bg-lcd);
-  border: 1px solid var(--border-strong);
-  color: var(--text-dim);
+  background: var(--bg-pad-sharp);
+  border: 1px solid var(--ink);
+  color: var(--ink-inverse);
   justify-content: space-between;
   padding: 6px 2px;
 }
 
 .perform-piano-key.is-black.is-in-key {
-  background: var(--bg-pad-sharp);
+  background: var(--quaternary);
   border-color: var(--frame-color, var(--accent));
+}
+
+.perform-piano-key.is-black .perform-piano-keycap {
+  background: color-mix(in srgb, var(--ink-inverse) 16%, transparent);
+  border-color: color-mix(in srgb, var(--ink-inverse) 30%, transparent);
+  color: var(--ink-inverse);
 }
 
 .perform-piano-note {
@@ -4389,7 +4416,7 @@ kbd {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
-  color: var(--frame-color, var(--accent));
+  color: var(--accent-secondary-text);
 }
 
 .perform-chord-symbol {
@@ -4491,7 +4518,7 @@ kbd {
   border-radius: var(--radius-control);
   border: 1px solid var(--border-red-45);
   background: var(--raised);
-  color: var(--primary);
+  color: var(--accent-text);
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -4672,7 +4699,7 @@ dialog.studio-dialog.settings-dialog {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
   background: var(--bg-input-dark);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
@@ -4749,7 +4776,7 @@ dialog.studio-dialog.settings-dialog {
 .settings-status-note {
   font-family: var(--font-mono);
   font-size: 11.5px;
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .settings-status-badge {
@@ -5032,7 +5059,7 @@ dialog.studio-dialog.settings-dialog {
   border-radius: var(--radius-pill);
   border: 1px solid var(--accent-secondary);
   background: var(--tint-cyan-12);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -5102,7 +5129,7 @@ dialog.studio-dialog.settings-dialog {
 
 .studio-dock-tab.active {
   background: var(--tint-cyan-14);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .studio-dock-track-wrap {
@@ -5115,6 +5142,12 @@ dialog.studio-dialog.settings-dialog {
 .studio-dock-role-dot {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   flex-shrink: 0;
 }
 
@@ -5478,7 +5511,7 @@ dialog.studio-dialog.settings-dialog {
 
 .track-more-item.is-active {
   background: var(--tint-cyan-12);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .track-more-item.is-danger {
@@ -5703,7 +5736,7 @@ dialog.studio-dialog.settings-dialog {
   padding: 0 4px;
   border-radius: var(--radius-pill);
   background: var(--tint-cyan-14);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .song-section-more-btn {
@@ -5759,7 +5792,7 @@ dialog.studio-dialog.settings-dialog {
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-strong);
   background: var(--raised);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .song-block-controls {
@@ -6037,9 +6070,21 @@ dialog.studio-dialog.settings-dialog {
   flex-shrink: 0;
 }
 
+.step-chip.active .step-vel-handle {
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.step-chip.active .step-vel-fill {
+  background: var(--ink);
+}
+
+.step-chip.active .step-alt-slots {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
 .code-learn-banner code {
   font-family: var(--font-mono);
-  color: var(--accent-amber);
+  color: var(--select-text);
 }
 
 .code-line {
@@ -6049,8 +6094,8 @@ dialog.studio-dialog.settings-dialog {
 }
 
 .code-line.is-highlighted {
-  background: var(--tint-yellow-12);
-  border-left-color: var(--accent-amber);
+  background: color-mix(in srgb, var(--select-fill) 38%, transparent);
+  border-left-color: var(--select-text);
 }
 
 /* ---------- Phase 4: Custom Sample Packs in Settings ---------- */
@@ -6257,7 +6302,7 @@ dialog.studio-dialog.settings-dialog {
 .guides-popover-item.is-checked .guides-step-badge {
   background: var(--tint-cyan-18);
   border-color: var(--accent-secondary);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .guides-item-title {
@@ -6292,7 +6337,7 @@ dialog.studio-dialog.settings-dialog {
 }
 
 .export-popover-item.is-checked {
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .transport-row-single .viz-canvas {
@@ -6539,7 +6584,7 @@ dialog.studio-dialog.settings-dialog {
   gap: 2px;
   padding: 2px;
   border-radius: var(--radius-control);
-  background: var(--bg);
+  background: var(--bg-lcd);
   border: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -6565,8 +6610,8 @@ dialog.studio-dialog.settings-dialog {
 }
 
 .mode-switch-btn.is-active {
-  background: var(--tint-amber-22);
-  color: var(--select);
+  background: var(--select-fill);
+  color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--border-gold-55);
 }
 
@@ -6642,7 +6687,7 @@ dialog.studio-dialog.settings-dialog {
 .sound-more-btn.is-active {
   background: var(--tint-cyan-14);
   border-color: var(--accent-secondary);
-  color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
 }
 
 .browse-library-btn {
@@ -6891,7 +6936,7 @@ dialog.studio-dialog.settings-dialog {
   top: 0;
   left: 0;
   bottom: 0;
-  background: var(--tint-amber-22);
+  background: color-mix(in srgb, var(--select-fill) 45%, transparent);
   pointer-events: none;
   z-index: 0;
 }
@@ -6933,7 +6978,7 @@ dialog.studio-dialog.settings-dialog {
 }
 
 .song-timeline-block-name:hover {
-  color: var(--select);
+  color: var(--accent-secondary-text);
 }
 
 .song-timeline-block-actions {
@@ -6972,9 +7017,9 @@ dialog.studio-dialog.settings-dialog {
   width: 24px;
   height: 24px;
   border-radius: var(--radius-pill);
-  background: var(--tint-amber-22);
+  background: var(--select-fill);
   border: 1px solid var(--border-gold-55);
-  color: var(--select);
+  color: var(--ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7116,7 +7161,7 @@ dialog.studio-dialog.settings-dialog {
   border-color: var(--select);
   border-left-color: var(--snapshot-color, var(--accent-secondary));
   background: var(--hover);
-  color: var(--select);
+  color: var(--accent-secondary-text);
 }
 
 .song-palette-relabel-hint {
@@ -7136,7 +7181,7 @@ dialog.studio-dialog.settings-dialog {
 }
 
 .song-flow-steps strong {
-  color: var(--select);
+  color: var(--select-text);
   font-family: var(--font-mono);
 }
 
@@ -7187,9 +7232,9 @@ dialog.studio-dialog.settings-dialog {
 }
 
 .song-timeline-drop-zone.is-drag-over {
-  border-color: var(--border-amber-70);
+  border-color: var(--select);
   background: var(--tint-amber-22);
-  color: var(--select);
+  color: var(--accent-secondary-text);
   box-shadow: var(--shadow-drop-target);
 }
 
@@ -7235,7 +7280,7 @@ dialog.studio-dialog.settings-dialog {
   padding: 6px 12px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  border-left: 3px solid var(--select);
+  border-left: 4px solid var(--select-fill);
   flex-shrink: 0;
   flex-wrap: wrap;
 }
@@ -7251,9 +7296,9 @@ dialog.studio-dialog.settings-dialog {
 .sandbox-coach-step {
   padding: 2px 7px;
   border-radius: var(--radius-pill);
-  background: var(--tint-amber-22);
+  background: var(--select-fill);
   border: 1px solid var(--border-gold-55);
-  color: var(--select);
+  color: var(--ink);
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 800;
@@ -7351,9 +7396,9 @@ dialog.studio-dialog.starter-picker-dialog {
   width: 22px;
   height: 22px;
   border-radius: var(--radius-pill);
-  background: var(--tint-amber-22);
+  background: var(--select-fill);
   border: 1px solid var(--border-gold-55);
-  color: var(--select);
+  color: var(--ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7391,7 +7436,7 @@ dialog.studio-dialog.starter-picker-dialog {
 }
 
 .starter-opt-tag {
-  color: var(--select);
+  color: var(--select-text);
   border-color: var(--border-gold-55);
 }
 
@@ -7481,8 +7526,8 @@ dialog.studio-dialog.starter-picker-dialog {
 }
 
 .code-line.is-highlighted {
-  background: var(--tint-amber-22);
-  border-left-color: var(--select);
+  background: color-mix(in srgb, var(--select-fill) 38%, transparent);
+  border-left-color: var(--select-text);
 }
 
 .code-cheatsheet-details {

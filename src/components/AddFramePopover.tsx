@@ -163,7 +163,7 @@ export const AddFramePopover: React.FC<AddFramePopoverProps> = ({
                 onKeyDown={(e) => handleCardKeyDown(e, idx)}
               >
                 <span className="role-card-top">
-                  <span className="role-card-icon" style={{ color: meta.colorToken }}>
+                  <span className="role-card-icon" style={{ background: meta.colorToken }}>
                     <RoleIcon role={meta.id} size={15} />
                   </span>
                   <span className="role-card-name">{meta.name}</span>

@@ -63,7 +63,7 @@ export const StudioDock: React.FC<StudioDockProps> = ({
           {selectedFrame && (
             <span
               className="studio-dock-role-dot"
-              style={{ color: roleColor }}
+              style={{ background: roleColor }}
               aria-hidden="true"
             >
               <RoleIcon role={selectedFrame.role} size={13} />

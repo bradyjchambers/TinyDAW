@@ -43,43 +43,43 @@ export const PALETTE_KEYS: readonly PaletteKey[] = Object.freeze([
 ]);
 
 export const DEFAULT_PALETTE: Readonly<StudioPalette> = Object.freeze({
-  primary: '#e86854',
-  secondary: '#f5dc93',
-  tertiary: '#a2bab4',
-  quaternary: '#cc975c',
-  quinary: '#f2eadc',
+  primary: '#ff5964',
+  secondary: '#ffe74c',
+  tertiary: '#35a7ff',
+  quaternary: '#38618c',
+  quinary: '#ffffff',
 });
 
 export const PALETTE_META: readonly PaletteKeyMeta[] = Object.freeze([
   {
     key: 'primary',
     label: 'Primary',
-    name: 'Terracotta',
+    name: 'Bubblegum Pink',
     description: 'Play button, record/arm states, errors, sketchbook accent',
   },
   {
     key: 'secondary',
     label: 'Secondary',
-    name: 'Warm Gold',
-    description: 'Selection ring, playhead, LFO-active dot, drag target, peak hold',
+    name: 'Banana Cream',
+    description: 'Playhead glow, active drum steps, joyful highlights, LFO accents',
   },
   {
     key: 'tertiary',
     label: 'Tertiary',
-    name: 'Sage',
-    description: 'Secondary text, hush outline, soft hover tints, harmony & space roles',
+    name: 'Cool Sky',
+    description: 'Interactive accents, selection rings, knob arcs, melodic roles',
   },
   {
     key: 'quaternary',
     label: 'Quaternary',
-    name: 'Warm Ochre',
-    description: 'Dark surface hue seed, secondary actions, knob arcs, ready status, bass/lead roles',
+    name: 'Baltic Blue',
+    description: 'Airy surface tint seed, crisp text & borders, ready status, grounded anchors',
   },
   {
     key: 'quinary',
     label: 'Quinary',
-    name: 'Warm Cream',
-    description: 'Primary text on dark surfaces, custom role tint, high-contrast foregrounds',
+    name: 'Crisp White',
+    description: 'Airy sketchbook card surfaces, paper canvas base, bright contrast',
   },
 ]);
 
