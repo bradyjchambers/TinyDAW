@@ -14,11 +14,19 @@ declare module '@strudel/web' {
     setPattern: (pattern: unknown, autostart?: boolean) => Promise<void> | void;
   }
 
+  export interface StrudelHap {
+    value: Record<string, unknown>;
+    duration: number;
+    whole?: { begin?: { valueOf: () => number } };
+    ensureObjectValue?: () => void;
+  }
+
   export interface InitStrudelOptions {
     prebake?: () => Promise<unknown> | void;
     miniAllStrings?: boolean;
     audioContext?: AudioContext;
     latency?: number;
+    onSchedule?: (hap: StrudelHap, time: number, cps: number) => Promise<void> | void;
   }
 
   export function initStrudel(options?: InitStrudelOptions): Promise<StrudelRepl>;
@@ -29,6 +37,17 @@ declare module '@strudel/web' {
     baseUrl?: string
   ): Promise<unknown>;
   export function registerSynthSounds(): Promise<unknown> | void;
+  export function registerSound(
+    key: string,
+    onTrigger: (
+      begin: number,
+      value: Record<string, unknown>,
+      onended: () => void,
+      cps?: number,
+    ) => { node: AudioNode; nodes?: Record<string, AudioNode[]>; stop?: (time?: number) => void } | null,
+    data?: Record<string, unknown>,
+  ): void;
+  export function setMaxPolyphony(polyphony: number): void;
   export function initAudio(options?: {
     disableWorklets?: boolean;
     maxPolyphony?: number;

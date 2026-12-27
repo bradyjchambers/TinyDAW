@@ -582,27 +582,87 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
     onSelectCell(firstNewId, laneMode ? (selectedLaneId ?? frame.lanes?.[0]?.id ?? null) : null);
   };
 
-  const handleRemoveLast = () => {
+  const handleRemoveSteps = (count: number) => {
     onUpdateFrame((f) => {
       if (isLaneRole(f.role) && f.lanes) {
         const curCount = f.lanes[0]?.cells.length ?? 0;
         if (curCount <= 1) return f;
-        const nextCount = curCount - 1;
+        const nextCount = Math.max(1, curCount - count);
         return {
           ...f,
           stepsPerBar: Math.max(1, Math.round(nextCount / loopBars)),
           lanes: f.lanes.map((lane) => ({
             ...lane,
-            cells: lane.cells.length > 1 ? lane.cells.slice(0, -1) : lane.cells,
+            cells: resizeCellsToCount(lane.cells, nextCount),
           })),
         };
       }
       const curCells = f.cells ?? [];
       if (curCells.length <= 1) return f;
+      const nextCount = Math.max(1, curCells.length - count);
       return {
         ...f,
-        stepsPerBar: Math.max(1, Math.round((curCells.length - 1) / loopBars)),
-        cells: curCells.slice(0, -1),
+        stepsPerBar: Math.max(1, Math.round(nextCount / loopBars)),
+        cells: resizeCellsToCount(curCells, nextCount),
+      };
+    });
+  };
+
+  const handleHalveLength = () => {
+    onUpdateFrame((f) => {
+      if (isLaneRole(f.role) && f.lanes) {
+        const curCount = f.lanes[0]?.cells.length ?? 0;
+        if (curCount <= 1) return f;
+        const nextCount = Math.max(1, Math.floor(curCount / 2));
+        return {
+          ...f,
+          stepsPerBar: Math.max(1, Math.round(nextCount / loopBars)),
+          lanes: f.lanes.map((lane) => ({
+            ...lane,
+            cells: resizeCellsToCount(lane.cells, nextCount),
+          })),
+        };
+      }
+      const curCells = f.cells ?? [];
+      if (curCells.length <= 1) return f;
+      const nextCount = Math.max(1, Math.floor(curCells.length / 2));
+      return {
+        ...f,
+        stepsPerBar: Math.max(1, Math.round(nextCount / loopBars)),
+        cells: resizeCellsToCount(curCells, nextCount),
+      };
+    });
+  };
+
+  const handleRemoveStepRow = (startIdx: number, count: number) => {
+    onUpdateFrame((f) => {
+      if (isLaneRole(f.role) && f.lanes) {
+        const curCount = f.lanes[0]?.cells.length ?? 0;
+        if (curCount <= count || curCount <= 1) return f;
+        const nextCount = curCount - count;
+        return {
+          ...f,
+          stepsPerBar: Math.max(1, Math.round(nextCount / loopBars)),
+          lanes: f.lanes.map((lane) => {
+            const sliced = [
+              ...lane.cells.slice(0, startIdx),
+              ...lane.cells.slice(startIdx + count),
+            ];
+            return {
+              ...lane,
+              cells: resizeCellsToCount(sliced, nextCount),
+            };
+          }),
+        };
+      }
+      const curCells = f.cells ?? [];
+      if (curCells.length <= count || curCells.length <= 1) return f;
+      const nextCount = curCells.length - count;
+      const sliced = [...curCells.slice(0, startIdx), ...curCells.slice(startIdx + count)];
+      return {
+        ...f,
+        stepsPerBar: Math.max(1, Math.round(nextCount / loopBars)),
+        cells: resizeCellsToCount(sliced, nextCount),
       };
     });
   };
@@ -1019,8 +1079,9 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
 
     return (
       <div className="step-chips">
-        {rows.map((row) => {
+        {rows.map((row, rowIdx) => {
           const isSparse = row.items.length > 0 && row.items.length <= 8;
+          const canRemoveRow = rows.length > 1 && row.items.length > 0;
           return (
             <div
               key={`${laneId ?? 'main'}-row-${row.startIdx}`}
@@ -1332,6 +1393,20 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                   </div>
                 );
               })}
+              {canRemoveRow && (
+                <button
+                  type="button"
+                  className="step-row-remove-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRemoveStepRow(row.startIdx, row.items.length);
+                  }}
+                  title={`Remove steps ${row.startIdx + 1}–${row.startIdx + row.items.length}`}
+                  aria-label={`Remove row ${rowIdx + 1} (steps ${row.startIdx + 1} to ${row.startIdx + row.items.length})`}
+                >
+                  <X size={11} aria-hidden="true" />
+                </button>
+              )}
             </div>
           );
         })}
@@ -1946,9 +2021,9 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                           {(frame.lanes?.length ?? 0) > 1 && (
                             <button
                               type="button"
-                              className="mini-icon-btn danger"
+                              className="mini-icon-btn danger lane-remove-btn"
                               onClick={() => onDeleteLane(lane.id)}
-                              title="Remove Lane"
+                              title={`Remove ${lane.sound} lane`}
                               aria-label={`Remove lane ${lane.sound}`}
                             >
                               <X size={11} />
@@ -1999,8 +2074,20 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                 <button
                   type="button"
                   className="mini-btn"
+                  onClick={handleHalveLength}
+                  disabled={euclidOn || currentStepCount <= 1}
+                  title="Halve step count (÷2)"
+                  aria-label="Halve step count"
+                >
+                  ÷2
+                </button>
+                <button
+                  type="button"
+                  className="mini-btn"
                   onClick={handleDoubleLength}
+                  disabled={euclidOn || currentStepCount >= MAX_STEPS_PER_FRAME}
                   title="Duplicate current steps (×2)"
+                  aria-label="Double step count"
                 >
                   ×2
                 </button>
@@ -2031,13 +2118,40 @@ export const FrameRow: React.FC<FrameRowProps> = React.memo(({
                     <div className="track-more-popover" role="menu" aria-label="Track actions">
                       <div className="track-more-step-row">
                         <span className="track-more-label">Steps</span>
-                        <button type="button" className="mini-btn" onClick={handleRemoveLast} title="Remove last step">
+                        <button
+                          type="button"
+                          className="mini-btn"
+                          disabled={currentStepCount <= 1}
+                          onClick={() => handleRemoveSteps(4)}
+                          title="Remove last 4 steps"
+                        >
+                          −4
+                        </button>
+                        <button
+                          type="button"
+                          className="mini-btn"
+                          disabled={currentStepCount <= 1}
+                          onClick={() => handleRemoveSteps(1)}
+                          title="Remove last step"
+                        >
                           −1
                         </button>
-                        <button type="button" className="mini-btn accent" onClick={() => handleAddEmptySteps(1)} title="Add 1 empty step">
+                        <button
+                          type="button"
+                          className="mini-btn accent"
+                          disabled={currentStepCount >= MAX_STEPS_PER_FRAME}
+                          onClick={() => handleAddEmptySteps(1)}
+                          title="Add 1 empty step"
+                        >
                           +1
                         </button>
-                        <button type="button" className="mini-btn" onClick={() => handleAddEmptySteps(4)} title="Add 4 empty steps">
+                        <button
+                          type="button"
+                          className="mini-btn"
+                          disabled={currentStepCount >= MAX_STEPS_PER_FRAME}
+                          onClick={() => handleAddEmptySteps(4)}
+                          title="Add 4 empty steps"
+                        >
                           +4
                         </button>
                       </div>

@@ -6,10 +6,13 @@ import {
   initAudio,
   initStrudel,
   registerChainEffect,
+  registerSound,
   samples,
+  setMaxPolyphony,
   setSuperdoughAudioController,
   soundMap,
   superdough,
+  type StrudelHap,
   type StrudelRepl,
 } from '@strudel/web';
 import type { EvalResult } from '../types/studio';
@@ -132,6 +135,8 @@ class StrudelRuntimeService {
   private masterTrimNode: GainNode | null = null;
   private masterGain = 0.9;
   private liveGateRegistered = false;
+  private nativeDriveRegistered = false;
+  private nativeDriveCurves = new Map<string, Float32Array<ArrayBuffer>>();
   private liveVoices = new Map<
     string,
     {
@@ -311,11 +316,11 @@ class StrudelRuntimeService {
     this.masterTrimNode = masterTrim;
 
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -2.5;
-    limiter.knee.value = 6;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.001;
-    limiter.release.value = 0.1;
+    limiter.threshold.value = -3;
+    limiter.knee.value = 8;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.12;
 
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 512;
@@ -357,9 +362,266 @@ class StrudelRuntimeService {
     }
   }
 
+  private registerNativeDriveEffect(): void {
+    if (this.nativeDriveRegistered) return;
+    if (typeof registerChainEffect !== 'function') return;
+    this.nativeDriveRegistered = true;
+    try {
+      registerChainEffect('_nativeDrive', ({ audioContext, value }) => {
+        const cfg = value?._nativeDrive as
+          | { shape?: number; distort?: number }
+          | undefined;
+        if (!cfg || typeof audioContext.createWaveShaper !== 'function') return null;
+        const shape =
+          typeof cfg.shape === 'number' && Number.isFinite(cfg.shape) ? cfg.shape : 0;
+        const distort =
+          typeof cfg.distort === 'number' && Number.isFinite(cfg.distort) ? cfg.distort : 0;
+        if (shape <= 0.001 && distort <= 0.001) return null;
+        const shaper = audioContext.createWaveShaper();
+        shaper.curve = this.getNativeDriveCurve(shape, distort);
+        shaper.oversample = 'none';
+        return shaper;
+      });
+    } catch {
+      this.nativeDriveRegistered = false;
+    }
+  }
+
+  /**
+   * Registers a 100% native WebAudio OscillatorNode implementation of `supersaw`,
+   * replacing Superdough's JS AudioWorklet `supersaw-oscillator` (which allocates per-sample
+   * closures in the real-time audio render thread and causes WASAPI underruns on multi-track songs).
+   */
+  private registerNativeSupersaw(): void {
+    if (typeof registerSound !== 'function') return;
+    try {
+      registerSound(
+        'supersaw',
+        (begin, value, onended) => {
+          const ac = this.getAudioContextSafe();
+          if (!ac || typeof ac.createOscillator !== 'function') return null;
+
+          const rawFreq =
+            typeof value.freq === 'number' && Number.isFinite(value.freq) && value.freq > 0
+              ? value.freq
+              : this.midiToFreq(this.parseNoteToMidi(value.note ?? 36) ?? 36);
+          const octShift =
+            typeof value.octave === 'number' && Number.isFinite(value.octave) ? value.octave : 0;
+          const frequency = Math.max(16, Math.min(18000, rawFreq * Math.pow(2, octShift)));
+
+          const rawUnison =
+            typeof value.unison === 'number' && Number.isFinite(value.unison) ? value.unison : 5;
+          const voices = Math.max(1, Math.min(7, Math.round(rawUnison)));
+          const rawDetune =
+            typeof value.detune === 'number' && Number.isFinite(value.detune)
+              ? value.detune
+              : typeof value.n === 'number' && Number.isFinite(value.n)
+                ? value.n
+                : 0.18;
+          const freqSpreadSemitones = Math.max(0, Math.min(2, rawDetune));
+          const rawSpread =
+            typeof value.spread === 'number' && Number.isFinite(value.spread) ? value.spread : 0.6;
+          const panSpread = voices > 1 ? Math.max(0, Math.min(1, rawSpread)) : 0;
+
+          const attack =
+            typeof value.attack === 'number' && Number.isFinite(value.attack)
+              ? Math.max(0.001, value.attack)
+              : 0.001;
+          const decay =
+            typeof value.decay === 'number' && Number.isFinite(value.decay)
+              ? Math.max(0.001, value.decay)
+              : 0.05;
+          const sustain =
+            typeof value.sustain === 'number' && Number.isFinite(value.sustain)
+              ? Math.max(0, Math.min(1, value.sustain))
+              : 0.6;
+          const release =
+            typeof value.release === 'number' && Number.isFinite(value.release)
+              ? Math.max(0.005, value.release)
+              : 0.01;
+          const duration =
+            typeof value.duration === 'number' && Number.isFinite(value.duration)
+              ? Math.max(0.005, value.duration)
+              : 0.25;
+
+          const startAt = Math.max(ac.currentTime, Number.isFinite(begin) ? begin : ac.currentTime);
+          const holdEnd = startAt + duration;
+          const end = holdEnd + release + 0.01;
+          const peak = 0.3 / Math.sqrt(voices);
+          const sustainGain = peak * sustain;
+
+          const envGain = ac.createGain();
+          envGain.gain.setValueAtTime(0, startAt);
+          if (attack >= duration) {
+            const reached = peak * (duration / attack);
+            envGain.gain.linearRampToValueAtTime(reached, holdEnd);
+          } else if (attack + decay >= duration) {
+            envGain.gain.linearRampToValueAtTime(peak, startAt + attack);
+            const tDec = (duration - attack) / decay;
+            const reached = peak + (sustainGain - peak) * tDec;
+            envGain.gain.linearRampToValueAtTime(reached, holdEnd);
+          } else {
+            envGain.gain.linearRampToValueAtTime(peak, startAt + attack);
+            envGain.gain.linearRampToValueAtTime(sustainGain, startAt + attack + decay);
+            envGain.gain.setValueAtTime(sustainGain, holdEnd);
+          }
+          envGain.gain.linearRampToValueAtTime(0, holdEnd + release);
+
+          let panL: StereoPannerNode | null = null;
+          let panR: StereoPannerNode | null = null;
+          if (panSpread > 0.01 && typeof ac.createStereoPanner === 'function') {
+            panL = ac.createStereoPanner();
+            panL.pan.setValueAtTime(-panSpread, startAt);
+            panL.connect(envGain);
+            panR = ac.createStereoPanner();
+            panR.pan.setValueAtTime(panSpread, startAt);
+            panR.connect(envGain);
+          }
+
+          const oscs: OscillatorNode[] = [];
+          const cleanupNodes: AudioNode[] = [envGain];
+          if (panL) cleanupNodes.push(panL);
+          if (panR) cleanupNodes.push(panR);
+
+          let fmOsc: OscillatorNode | null = null;
+          const fmi =
+            typeof value.fmi === 'number' && Number.isFinite(value.fmi) ? value.fmi : 0;
+          let fmGain: GainNode | null = null;
+          if (fmi > 0.005) {
+            const fmh =
+              typeof value.fmh === 'number' && Number.isFinite(value.fmh) && value.fmh > 0
+                ? value.fmh
+                : 2;
+            fmOsc = ac.createOscillator();
+            fmOsc.type = 'sine';
+            fmOsc.frequency.setValueAtTime(frequency * fmh, startAt);
+            fmGain = ac.createGain();
+            fmGain.gain.setValueAtTime(frequency * fmi, startAt);
+            fmOsc.connect(fmGain);
+            cleanupNodes.push(fmOsc, fmGain);
+          }
+
+          const scale = voices > 1 ? freqSpreadSemitones / (voices - 1) : 0;
+          const center = voices > 1 ? freqSpreadSemitones * 0.5 : 0;
+          const midIdx = (voices - 1) / 2;
+
+          for (let i = 0; i < voices; i += 1) {
+            const osc = ac.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(frequency, startAt);
+            const detuneCents = (i * scale - center) * 100;
+            if (osc.detune && Math.abs(detuneCents) > 0.01) {
+              osc.detune.setValueAtTime(detuneCents, startAt);
+            }
+            if (fmGain) {
+              fmGain.connect(osc.frequency);
+            }
+            if (panL && panR && i !== midIdx) {
+              osc.connect(i % 2 === 0 ? panL : panR);
+            } else {
+              osc.connect(envGain);
+            }
+            oscs.push(osc);
+            cleanupNodes.push(osc);
+          }
+
+          let cleaned = false;
+          const cleanup = () => {
+            if (cleaned) return;
+            cleaned = true;
+            for (const n of cleanupNodes) {
+              try {
+                n.disconnect();
+              } catch {
+                // ignore
+              }
+            }
+            onended();
+          };
+          oscs[0].onended = cleanup;
+
+          if (fmOsc) {
+            fmOsc.start(startAt);
+            fmOsc.stop(end);
+          }
+          for (const osc of oscs) {
+            osc.start(startAt);
+            osc.stop(end);
+          }
+
+          return {
+            node: envGain,
+            nodes: { source: oscs },
+            stop: (endTime?: number) => {
+              const stopAt =
+                typeof endTime === 'number' && Number.isFinite(endTime)
+                  ? endTime
+                  : ac.currentTime;
+              for (const osc of oscs) {
+                try {
+                  osc.stop(stopAt);
+                } catch {
+                  // already stopped
+                }
+              }
+              if (fmOsc) {
+                try {
+                  fmOsc.stop(stopAt);
+                } catch {
+                  // already stopped
+                }
+              }
+            },
+          };
+        },
+        { prebake: true, type: 'synth' },
+      );
+    } catch {
+      // Fall back to Strudel's built-in supersaw if registration fails
+    }
+  }
+
+  /**
+   * Custom Strudel `onSchedule` callback that offloads standard `.shape()` / `.distort()`
+   * to a native C++ `WaveShaperNode` instead of spawning unpooled per-hit JS AudioWorkletNodes.
+   */
+  private scheduleHap(hap: StrudelHap, t: number, cps: number): Promise<void> {
+    hap.ensureObjectValue?.();
+    const raw = hap.value;
+    const hapDuration = hap.duration / cps;
+    const cycle = hap.whole?.begin?.valueOf?.() ?? 0;
+
+    if (raw && typeof raw === 'object') {
+      const hasShape =
+        typeof raw.shape === 'number' && Number.isFinite(raw.shape) && raw.shape > 0.001;
+      const hasDistort =
+        typeof raw.distort === 'number' &&
+        Number.isFinite(raw.distort) &&
+        raw.distort > 0.001 &&
+        (raw.distorttype === undefined ||
+          raw.distorttype === 0 ||
+          raw.distorttype === 'scurve');
+
+      if (hasShape || hasDistort) {
+        const nextVal: Record<string, unknown> = { ...raw };
+        if (hasShape) delete nextVal.shape;
+        if (hasDistort) delete nextVal.distort;
+        nextVal._nativeDrive = {
+          shape: hasShape ? raw.shape : 0,
+          distort: hasDistort ? raw.distort : 0,
+        };
+        return superdough(nextVal, t, hapDuration, cps, cycle);
+      }
+    }
+
+    return superdough(raw, t, hapDuration, cps, cycle);
+  }
+
   private createAudioContext(): AudioContext {
     try {
-      return new AudioContext({ latencyHint: 'interactive' });
+      // 'balanced' provides safe WASAPI/CoreAudio buffer headroom for dense multi-track
+      // songs while remaining responsive for live pad and MIDI play.
+      return new AudioContext({ latencyHint: 'balanced' });
     } catch {
       return new AudioContext();
     }
@@ -399,6 +661,7 @@ class StrudelRuntimeService {
     }
 
     this.registerLiveGateEffect();
+    this.registerNativeDriveEffect();
     const ctx = this.createAudioContext();
     this.audioCtx = ctx;
 
@@ -413,25 +676,24 @@ class StrudelRuntimeService {
     // and `this.initPromise` is non-null before returning to any concurrent caller.
     const rawInit = initStrudel({
       audioContext: ctx,
-      latency: 0.2,
+      latency: 0.25,
+      onSchedule: (hap, t, cps) => this.scheduleHap(hap, t, cps),
       prebake: async () => {
         if (ctx.state === 'suspended') {
           void ctx.resume().catch(() => {});
         }
-        try {
-          if (typeof document !== 'undefined') {
-            document.dispatchEvent(new MouseEvent('mousedown'));
-          }
-        } catch {
-          // ignore
+        this.registerNativeSupersaw();
+        await initAudio({ maxPolyphony: 128, multiChannelOrbits: false }).catch(() => {});
+        if (typeof setMaxPolyphony === 'function') {
+          setMaxPolyphony(128);
         }
-        await initAudio({ maxPolyphony: 64, multiChannelOrbits: false }).catch(() => {});
         this.installMasterTap(ctx);
         await this.preloadSampleManifests();
       },
     });
 
-    // Flush initStrudel's mousedown listener and wire master tap synchronously right away
+    // Flush initStrudel's one-shot mousedown listener synchronously so a later user click
+    // never re-invokes `initAudio()` without options (which would reset maxPolyphony).
     try {
       if (typeof document !== 'undefined') {
         document.dispatchEvent(new MouseEvent('mousedown'));
@@ -868,6 +1130,33 @@ class StrudelRuntimeService {
         void this.decodeSample(url, ctx);
       }
     }
+  }
+
+  private getNativeDriveCurve(shape: number, distort: number): Float32Array<ArrayBuffer> {
+    const s = Math.max(0, Math.min(0.99, Math.round(shape * 50) / 50));
+    const d = Math.max(0, Math.min(10, Math.round(distort * 50) / 50));
+    const key = `${s}:${d}`;
+    const cached = this.nativeDriveCurves.get(key);
+    if (cached) return cached;
+
+    const samplesCount = 257;
+    const curve = new Float32Array(new ArrayBuffer(samplesCount * 4));
+    const shapeK = s > 0 ? (2.0 * s) / (1.0 - s) : 0;
+    const distK = d > 0 ? Math.expm1(d) : 0;
+    const distNorm = distK > 0 ? Math.tanh(1 + distK) || 1 : 1;
+
+    for (let i = 0; i < samplesCount; i += 1) {
+      let y = (i * 2) / (samplesCount - 1) - 1;
+      if (shapeK > 0) {
+        y = ((1 + shapeK) * y) / (1 + shapeK * Math.abs(y));
+      }
+      if (distK > 0) {
+        y = Math.tanh(y * (1 + distK)) / distNorm;
+      }
+      curve[i] = Math.max(-1, Math.min(1, y));
+    }
+    this.nativeDriveCurves.set(key, curve);
+    return curve;
   }
 
   private getWaveshaperCurve(amount: number): Float32Array<ArrayBuffer> {

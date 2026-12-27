@@ -172,27 +172,45 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+    const bars = 24;
+    let vizIdleLine = '';
+    let vizPeak = '';
+    let vizWave = '';
+    let barColors: string[] = [];
+
+    const refreshVizPalette = () => {
+      const styles = getComputedStyle(document.documentElement);
+      vizIdleLine = styles.getPropertyValue('--viz-idle-line').trim();
+      const vizBarLow = styles.getPropertyValue('--viz-bar-low').trim();
+      const vizBarHigh = styles.getPropertyValue('--viz-bar-high').trim();
+      vizPeak = styles.getPropertyValue('--viz-peak').trim();
+      vizWave = styles.getPropertyValue('--viz-wave').trim();
+      barColors = Array.from({ length: bars }, (_, i) =>
+        lerpCssColor(vizBarLow, vizBarHigh, bars > 1 ? i / (bars - 1) : 0),
+      );
+    };
+    refreshVizPalette();
+
+    let freqBuf: Uint8Array<ArrayBuffer> | null = null;
+    let timeBuf: Uint8Array<ArrayBuffer> | null = null;
+
     let frame = 0;
     const draw = () => {
-      frame = (frame + 1) % 2;
-      if (frame !== 0 && !reducedMotion) {
+      frame += 1;
+      if (frame % 2 !== 0 && !reducedMotion) {
         raf = requestAnimationFrame(draw);
         return;
+      }
+      if (frame % 120 === 0) {
+        refreshVizPalette();
       }
       const w = canvas.width;
       const h = canvas.height;
       ctx2d.clearRect(0, 0, w, h);
 
-      const styles = getComputedStyle(document.documentElement);
-      const vizIdleLine = styles.getPropertyValue('--viz-idle-line').trim();
-      const vizBarLow = styles.getPropertyValue('--viz-bar-low').trim();
-      const vizBarHigh = styles.getPropertyValue('--viz-bar-high').trim();
-      const vizPeak = styles.getPropertyValue('--viz-peak').trim();
-      const vizWave = styles.getPropertyValue('--viz-wave').trim();
-
       const analyser = strudelRuntime.getAnalyser();
       if (!analyser || reducedMotion) {
-        ctx2d.strokeStyle = reducedMotion ? vizBarHigh : vizIdleLine;
+        ctx2d.strokeStyle = reducedMotion ? (barColors[bars - 1] || vizWave) : vizIdleLine;
         ctx2d.lineWidth = reducedMotion ? 2 : 1;
         ctx2d.beginPath();
         ctx2d.moveTo(0, h / 2);
@@ -205,28 +223,30 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
       }
 
       if (vizMode === 'spectrum') {
-        const buf = new Uint8Array(analyser.frequencyBinCount);
-        analyser.getByteFrequencyData(buf);
-        const bars = 24;
-        const step = Math.floor((buf.length * 0.55) / bars);
+        if (!freqBuf || freqBuf.length !== analyser.frequencyBinCount) {
+          freqBuf = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+        }
+        analyser.getByteFrequencyData(freqBuf);
+        const step = Math.floor((freqBuf.length * 0.55) / bars);
         const barW = w / bars;
 
         for (let i = 0; i < bars; i++) {
-          const val = buf[i * step] / 255;
+          const val = freqBuf[i * step] / 255;
           const bh = Math.max(2, val * (h - 4));
-          const t = bars > 1 ? i / (bars - 1) : 0;
-          ctx2d.fillStyle = val > 0.8 ? vizPeak : lerpCssColor(vizBarLow, vizBarHigh, t);
+          ctx2d.fillStyle = val > 0.8 ? vizPeak : (barColors[i] || vizWave);
           ctx2d.fillRect(i * barW + 1, h - bh, Math.max(2, barW - 2), bh);
         }
       } else {
-        const buf = new Uint8Array(analyser.fftSize);
-        analyser.getByteTimeDomainData(buf);
+        if (!timeBuf || timeBuf.length !== analyser.fftSize) {
+          timeBuf = new Uint8Array(new ArrayBuffer(analyser.fftSize));
+        }
+        analyser.getByteTimeDomainData(timeBuf);
         ctx2d.strokeStyle = vizWave;
         ctx2d.lineWidth = 1.6;
         ctx2d.beginPath();
-        const slice = w / buf.length;
-        for (let i = 0; i < buf.length; i += 2) {
-          const v = buf[i] / 128.0;
+        const slice = w / timeBuf.length;
+        for (let i = 0; i < timeBuf.length; i += 2) {
+          const v = timeBuf[i] / 128.0;
           const y = (v * h) / 2;
           if (i === 0) ctx2d.moveTo(0, y);
           else ctx2d.lineTo(i * slice, y);

@@ -258,6 +258,7 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 24px;
   height: 24px;
   border-radius: var(--radius-control);
@@ -6312,9 +6313,38 @@ dialog.studio-dialog.settings-dialog {
 .step-chips-row {
   display: flex;
   flex-wrap: nowrap;
+  align-items: stretch;
   gap: 3px;
   width: 100%;
   min-width: 0;
+}
+
+.step-row-remove-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  min-height: 24px;
+  margin-left: 2px;
+  padding: 0;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--text-dim);
+  opacity: 0.72;
+  transition: opacity var(--motion-fast) var(--ease-out),
+    background var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.step-row-remove-btn:hover,
+.step-row-remove-btn:focus-visible {
+  opacity: 1;
+  background: var(--tint-red-12);
+  border-color: var(--status-err);
+  color: var(--status-err);
 }
 
 .step-chips-row.is-sparse .step-chip {

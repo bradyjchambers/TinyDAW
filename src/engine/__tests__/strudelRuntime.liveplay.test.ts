@@ -82,6 +82,17 @@ describe('strudelRuntime liveplay & AudioContext lifecycle', () => {
   let mockInitStrudel: ReturnType<typeof vi.fn>;
   let mockInitAudio: ReturnType<typeof vi.fn>;
   let mockSamples: ReturnType<typeof vi.fn>;
+  let mockRegisterSound: ReturnType<typeof vi.fn>;
+  let mockRegisterChainEffect: ReturnType<typeof vi.fn>;
+  let mockSetMaxPolyphony: ReturnType<typeof vi.fn>;
+  let capturedAudioContextOptions: Array<AudioContextOptions | undefined>;
+  let capturedInitStrudelOpts: {
+    prebake?: () => Promise<void>;
+    onSchedule?: (hap: unknown, t: number, cps: number) => Promise<void> | void;
+    latency?: number;
+  } | null;
+  let capturedSounds: Map<string, (...args: unknown[]) => unknown>;
+  let capturedChainEffects: Map<string, (...args: unknown[]) => unknown>;
   let mockController: Record<string, unknown> | null;
   let originalAudioContext: unknown;
   let originalFetch: unknown;
@@ -96,11 +107,29 @@ describe('strudelRuntime liveplay & AudioContext lifecycle', () => {
     mockSuperdough = vi.fn().mockResolvedValue(undefined);
     mockInitAudio = vi.fn().mockResolvedValue(undefined);
     mockSamples = vi.fn().mockResolvedValue(undefined);
-    mockController = null;
-    mockInitStrudel = vi.fn(async (opts?: { prebake?: () => Promise<void> }) => {
-      await opts?.prebake?.();
-      return { scheduler: { now: () => 0, cps: 0.5, latency: 0.1 } };
+    capturedAudioContextOptions = [];
+    capturedInitStrudelOpts = null;
+    capturedSounds = new Map();
+    capturedChainEffects = new Map();
+    mockRegisterSound = vi.fn((key: string, fn: (...args: unknown[]) => unknown) => {
+      capturedSounds.set(key, fn);
     });
+    mockRegisterChainEffect = vi.fn((key: string, fn: (...args: unknown[]) => unknown) => {
+      capturedChainEffects.set(key, fn);
+    });
+    mockSetMaxPolyphony = vi.fn();
+    mockController = null;
+    mockInitStrudel = vi.fn(
+      async (opts?: {
+        prebake?: () => Promise<void>;
+        onSchedule?: (hap: unknown, t: number, cps: number) => Promise<void> | void;
+        latency?: number;
+      }) => {
+        capturedInitStrudelOpts = opts ?? null;
+        await opts?.prebake?.();
+        return { scheduler: { now: () => 0, cps: 0.5, latency: opts?.latency ?? 0.1 } };
+      },
+    );
 
     originalAudioContext = (globalThis as { AudioContext?: unknown }).AudioContext;
     originalFetch = globalThis.fetch;
@@ -108,7 +137,11 @@ describe('strudelRuntime liveplay & AudioContext lifecycle', () => {
       originalUserActivation = Object.getOwnPropertyDescriptor(navigator, 'userActivation');
     }
 
-    const FakeAudioContext = vi.fn(function (this: MockAudioContextInstance) {
+    const FakeAudioContext = vi.fn(function (
+      this: MockAudioContextInstance,
+      opts?: AudioContextOptions,
+    ) {
+      capturedAudioContextOptions.push(opts);
       const ctx: MockAudioContextInstance = {
         state: mockInitialState,
         currentTime: 1.0,
@@ -225,8 +258,10 @@ describe('strudelRuntime liveplay & AudioContext lifecycle', () => {
       hush: vi.fn(),
       initAudio: mockInitAudio,
       initStrudel: mockInitStrudel,
-      registerChainEffect: vi.fn(),
+      registerChainEffect: mockRegisterChainEffect,
+      registerSound: mockRegisterSound,
       samples: mockSamples,
+      setMaxPolyphony: mockSetMaxPolyphony,
       setSuperdoughAudioController: vi.fn((ctrl: Record<string, unknown> | null) => {
         mockController = ctrl;
       }),
@@ -405,5 +440,78 @@ describe('strudelRuntime liveplay & AudioContext lifecycle', () => {
     expect(createdContexts[0].createdOscillators).toHaveLength(0);
     expect(mockSuperdough).not.toHaveBeenCalled();
     unsub();
+  });
+
+  it('uses balanced AudioContext latency, 128 maxPolyphony, native supersaw, and native WaveShaper drive', async () => {
+    const { strudelRuntime } = await import('../strudelRuntime');
+    await strudelRuntime.ensureInitialized();
+
+    // 1. Balanced latencyHint + 128 voice polyphony prevent WASAPI underruns on full songs
+    expect(capturedAudioContextOptions[0]).toEqual({ latencyHint: 'balanced' });
+    expect(mockInitAudio).toHaveBeenCalledWith({ maxPolyphony: 128, multiChannelOrbits: false });
+    expect(mockSetMaxPolyphony).toHaveBeenCalledWith(128);
+
+    // 2. Native WebAudio supersaw replaces JS AudioWorklet supersaw-oscillator
+    const supersawTrigger = capturedSounds.get('supersaw');
+    expect(supersawTrigger).toBeTypeOf('function');
+    const onEnded = vi.fn();
+    const handle = supersawTrigger!(
+      1.0,
+      { note: 'c3', detune: 0.34, duration: 0.5, attack: 0.04, decay: 0.2, sustain: 0.6, release: 0.2 },
+      onEnded,
+    ) as { node: MockGainNode; nodes: { source: MockOscillatorNode[] }; stop: (t?: number) => void };
+
+    expect(handle).toBeTruthy();
+    expect(handle.nodes.source).toHaveLength(5);
+    for (const osc of handle.nodes.source) {
+      expect(osc.type).toBe('sawtooth');
+      expect(osc.start).toHaveBeenCalledTimes(1);
+      expect(osc.stop).toHaveBeenCalledTimes(1);
+    }
+    handle.stop(1.2);
+    expect(handle.nodes.source[0].stop).toHaveBeenCalledTimes(2);
+
+    // 3. onSchedule offloads shape/distort to native WaveShaperNode chain effect
+    const onSchedule = capturedInitStrudelOpts?.onSchedule;
+    expect(onSchedule).toBeTypeOf('function');
+    await onSchedule!(
+      {
+        value: { s: 'bd', bank: 'RolandTR909', shape: 0.16, distort: 0.08, gain: 0.8 },
+        duration: 0.0625,
+        whole: { begin: { valueOf: () => 0 } },
+      },
+      1.25,
+      0.5,
+    );
+
+    expect(mockSuperdough).toHaveBeenCalledTimes(1);
+    const forwarded = mockSuperdough.mock.calls[0][0] as Record<string, unknown>;
+    expect(forwarded.shape).toBeUndefined();
+    expect(forwarded.distort).toBeUndefined();
+    expect(forwarded._nativeDrive).toEqual({ shape: 0.16, distort: 0.08 });
+
+    const driveEffect = capturedChainEffects.get('_nativeDrive');
+    expect(driveEffect).toBeTypeOf('function');
+    const shaperNode = driveEffect!({
+      audioContext: createdContexts[0],
+      value: forwarded,
+    }) as { curve: Float32Array; oversample: string };
+    expect(shaperNode).toBeTruthy();
+    expect(shaperNode.curve).toBeInstanceOf(Float32Array);
+    expect(shaperNode.oversample).toBe('none');
+
+    // 4. Explicit non-default distorttype passes through to Superdough worklet untouched
+    await onSchedule!(
+      {
+        value: { s: 'sawtooth', note: 'c2', distort: 0.5, distorttype: 'fold' },
+        duration: 0.125,
+        whole: { begin: { valueOf: () => 0.25 } },
+      },
+      1.5,
+      0.5,
+    );
+    const forwardedFold = mockSuperdough.mock.calls[1][0] as Record<string, unknown>;
+    expect(forwardedFold.distort).toBe(0.5);
+    expect(forwardedFold.distorttype).toBe('fold');
   });
 });
