@@ -126,7 +126,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({
                   }}
                 >
                   <BookOpen size={13} aria-hidden="true" />
-                  <span>2-Min Starters</span>
+                  <span>Guided Walkthroughs</span>
                 </button>
               )}
               {onOpenStyleLab && (

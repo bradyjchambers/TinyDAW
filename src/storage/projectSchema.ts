@@ -764,7 +764,7 @@ function sanitizeSongBlocks(
   return blocks.length > 0 ? blocks : undefined;
 }
 
-function sanitizeSnapshots(rawSnapshots: unknown): Snapshot[] {
+function sanitizeSnapshots(rawSnapshots: unknown, allowEmptyFrames = false): Snapshot[] {
   if (!Array.isArray(rawSnapshots)) return [];
   const snapshots: Snapshot[] = [];
 
@@ -772,7 +772,8 @@ function sanitizeSnapshots(rawSnapshots: unknown): Snapshot[] {
     if (!isPlainObject(rawSnapshot)) continue;
     if (typeof rawSnapshot.id !== 'string' || rawSnapshot.id.length === 0) continue;
     if (typeof rawSnapshot.name !== 'string') continue;
-    if (!Array.isArray(rawSnapshot.frames) || rawSnapshot.frames.length === 0) continue;
+    if (!Array.isArray(rawSnapshot.frames)) continue;
+    if (!allowEmptyFrames && rawSnapshot.frames.length === 0) continue;
 
     const frames: Frame[] = [];
     let allValid = true;
@@ -1202,7 +1203,8 @@ export function validateProject(input: unknown): ValidationResult {
     return { ok: false, error: 'Invalid project data: expected an object.' };
   }
 
-  if (!Array.isArray(input.frames) || input.frames.length === 0) {
+  const blankSlate = input.blankSlate === true;
+  if (!Array.isArray(input.frames) || (!blankSlate && input.frames.length === 0)) {
     return { ok: false, error: 'Project must contain at least one frame.' };
   }
 
@@ -1213,9 +1215,13 @@ export function validateProject(input: unknown): ValidationResult {
     frames.push(frameRes.frame);
   }
 
-  const snapshots = sanitizeSnapshots(input.snapshots);
+  const snapshots = sanitizeSnapshots(input.snapshots, blankSlate);
   const validSnapshotIds = new Set(snapshots.map((s) => s.id));
   const songBlocks = sanitizeSongBlocks(input.songBlocks, validSnapshotIds);
+  const genreProfileId =
+    typeof input.genreProfileId === 'string' && input.genreProfileId.trim().length > 0
+      ? input.genreProfileId.trim()
+      : undefined;
 
   return {
     ok: true,
@@ -1231,6 +1237,8 @@ export function validateProject(input: unknown): ValidationResult {
       ...(isFiniteNumber(input.swing) && input.swing > 0
         ? { swing: clamp(input.swing, 0, 0.45) }
         : {}),
+      ...(genreProfileId ? { genreProfileId } : {}),
+      ...(blankSlate ? { blankSlate: true } : {}),
       frames,
       snapshots,
       ...(songBlocks ? { songBlocks } : {}),

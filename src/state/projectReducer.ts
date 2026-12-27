@@ -1,4 +1,9 @@
-import { applyPresetToFrame, buildStarterFrame, changeFrameRole } from '../data/roleCatalog';
+import {
+  applyPresetToFrame,
+  buildStarterFrame,
+  changeFrameRole,
+  type BuildStarterFrameOptions,
+} from '../data/roleCatalog';
 import { FRAME_COLORS } from '../data/soundCatalog';
 import { compileProject } from '../engine/compiler';
 import {
@@ -134,7 +139,7 @@ export function createFrameForRole(
   loopBars: LoopBars = 1,
   grid: GridResolution = '1/16',
   projectKey: ProjectKey = { root: 'C', scale: 'minor' },
-  opts?: { useFallback?: boolean },
+  opts?: BuildStarterFrameOptions,
 ): Frame {
   return buildStarterFrame(role, existingFrameCount, loopBars, grid, projectKey, opts);
 }
@@ -334,7 +339,7 @@ export function projectReducer(state: StudioProject, action: ProjectAction): Stu
       return { ...state, frames: [...state.frames, action.copy] };
 
     case 'DELETE_FRAME': {
-      if (state.frames.length <= 1) return state;
+      if (!state.blankSlate && state.frames.length <= 1) return state;
       if (!state.frames.some((f) => f.id === action.frameId)) return state;
       return {
         ...state,

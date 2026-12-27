@@ -6,6 +6,7 @@ import { RoleIcon } from './ui/RoleIcon';
 
 interface AddFramePopoverProps {
   onAddFrame: (role: Role) => void;
+  paletteHint?: string;
 }
 
 interface PopoverPosition {
@@ -17,7 +18,10 @@ interface PopoverPosition {
 /**
  * Pinned bottom-of-Scene "+ Add Frame" button and 2-column role picker popover.
  */
-export const AddFramePopover: React.FC<AddFramePopoverProps> = ({ onAddFrame }) => {
+export const AddFramePopover: React.FC<AddFramePopoverProps> = ({
+  onAddFrame,
+  paletteHint,
+}) => {
   const [open, setOpen] = useState(false);
   const [popoverPos, setPopoverPos] = useState<PopoverPosition | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -136,7 +140,9 @@ export const AddFramePopover: React.FC<AddFramePopoverProps> = ({ onAddFrame }) 
         >
           <div className="add-frame-popover-head">
             <span>Add Track</span>
-            <span className="add-frame-popover-hint">Choose an instrument</span>
+            <span className="add-frame-popover-hint">
+              {paletteHint || 'Choose an instrument'}
+            </span>
           </div>
           <div className="role-card-grid">
             {ROLE_CATALOG.map((meta, idx) => (

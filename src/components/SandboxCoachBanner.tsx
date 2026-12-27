@@ -73,10 +73,10 @@ export const SandboxCoachBanner: React.FC<SandboxCoachBannerProps> = ({
           type="button"
           className="mini-btn"
           onClick={onOpenStarterPicker}
-          title="Open all 7 two-minute starters and Examples"
+          title="Open all 7 walkthrough guides and Full Examples"
         >
           <BookOpen size={11} aria-hidden="true" />
-          <span>All Starters</span>
+          <span>All Guides</span>
         </button>
 
         <button

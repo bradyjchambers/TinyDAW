@@ -252,6 +252,10 @@ export interface StudioProject {
   loopBars: LoopBars;
   grid: GridResolution;
   swing?: number;
+  /** Optional genre sound-profile ID that steers presets & tiny audition seeds on "+ Add Track". */
+  genreProfileId?: string;
+  /** When true (Start from Scratch canvas), project may have 0 tracks and newly added tracks start completely blank. */
+  blankSlate?: boolean;
   frames: Frame[];
   snapshots: Snapshot[];
   songBlocks?: SongBlock[];

@@ -286,7 +286,11 @@ export function useProject({
         project.loopBars,
         project.grid,
         project.key,
-        { useFallback },
+        {
+          useFallback,
+          genreProfileId: project.genreProfileId,
+          blankSlate: project.blankSlate,
+        },
       );
       dispatch({
         type: 'PROJECT_ACTION',
@@ -297,7 +301,14 @@ export function useProject({
       setSelectedCellId(null);
       return newFrame;
     },
-    [project.frames.length, project.loopBars, project.grid, project.key],
+    [
+      project.frames.length,
+      project.loopBars,
+      project.grid,
+      project.key,
+      project.genreProfileId,
+      project.blankSlate,
+    ],
   );
 
   const handleDuplicateFrame = useCallback(
@@ -318,7 +329,7 @@ export function useProject({
 
   const handleDeleteFrame = useCallback(
     (frameId: string) => {
-      if (project.frames.length <= 1) return;
+      if (!project.blankSlate && project.frames.length <= 1) return;
       const remaining = project.frames.filter((f) => f.id !== frameId);
       if (remaining.length === project.frames.length) return;
       dispatch({
@@ -332,7 +343,7 @@ export function useProject({
         setSelectedCellId(null);
       }
     },
-    [project.frames, selectedFrameId],
+    [project.blankSlate, project.frames, selectedFrameId],
   );
 
   const addLane = useCallback((frameId: string, sound?: string) => {

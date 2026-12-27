@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  BookOpen,
   Cable,
   ChevronDown,
   Circle,
@@ -22,7 +23,11 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { GRID_RESOLUTIONS, LOOP_BAR_OPTIONS } from '../engine/frameHelpers';
-import { INTRO_SANDBOX_IDS } from '../data/introSandboxes';
+import {
+  BLANK_PROJECT_ID,
+  GENRE_SANDBOX_PROJECT_IDS,
+} from '../data/genreSandboxes';
+import { INTRO_SANDBOX_IDS, INTRO_SANDBOX_META } from '../data/introSandboxes';
 import { SCALE_ROOTS, SCALE_TYPES } from '../engine/musicTheory';
 import { strudelRuntime, type RuntimeStatus } from '../engine/strudelRuntime';
 import type { ToastInput } from '../hooks/useToasts';
@@ -124,14 +129,16 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
   const [recording, setRecording] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const [guidesMenuOpen, setGuidesMenuOpen] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tapTimesRef = useRef<number[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
   const toolsMenuRef = useRef<HTMLDivElement>(null);
+  const guidesMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!exportMenuOpen && !toolsMenuOpen) return;
+    if (!exportMenuOpen && !toolsMenuOpen && !guidesMenuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
       if (exportMenuOpen && exportMenuRef.current && !exportMenuRef.current.contains(target)) {
@@ -140,6 +147,9 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
       if (toolsMenuOpen && toolsMenuRef.current && !toolsMenuRef.current.contains(target)) {
         setToolsMenuOpen(false);
       }
+      if (guidesMenuOpen && guidesMenuRef.current && !guidesMenuRef.current.contains(target)) {
+        setGuidesMenuOpen(false);
+      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -147,6 +157,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
         e.stopPropagation();
         setExportMenuOpen(false);
         setToolsMenuOpen(false);
+        setGuidesMenuOpen(false);
       }
     };
     document.addEventListener('pointerdown', onPointerDown);
@@ -155,7 +166,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
       document.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [exportMenuOpen, toolsMenuOpen]);
+  }, [exportMenuOpen, toolsMenuOpen, guidesMenuOpen]);
 
   const cpm = (project.bpm / 4).toFixed(2).replace(/\.00$/, '');
 
@@ -333,18 +344,23 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
     runtimeStatus.sampleStatus === 'loading' ||
     runtimeStatus.sampleStatus === 'offline-synths-only';
 
-  const starterProjects = factoryProjects.filter(
-    (fp) =>
-      INTRO_SANDBOX_IDS.has(fp.id) ||
-      fp.id === 'proj_init' ||
-      (fp.id === 'proj_start_here' && project.id === 'proj_start_here'),
+  const genreProjects = factoryProjects.filter((fp) =>
+    GENRE_SANDBOX_PROJECT_IDS.has(fp.id),
   );
+  const blankProject = factoryProjects.find((fp) => fp.id === BLANK_PROJECT_ID);
   const exampleProjects = factoryProjects.filter(
     (fp) =>
+      !GENRE_SANDBOX_PROJECT_IDS.has(fp.id) &&
       !INTRO_SANDBOX_IDS.has(fp.id) &&
+      fp.id !== BLANK_PROJECT_ID &&
       fp.id !== 'proj_init' &&
       fp.id !== 'proj_start_here',
   );
+  const isGuideActive = INTRO_SANDBOX_IDS.has(project.id);
+  const isUnlistedProject =
+    !genreProjects.some((fp) => fp.id === project.id) &&
+    !exampleProjects.some((fp) => fp.id === project.id) &&
+    blankProject?.id !== project.id;
   const toolsActive = metronomeEnabled || midiConnected || midiPulse;
 
   return (
@@ -393,11 +409,16 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
             value={project.id}
             onChange={(e) => onLoadProject(e.target.value)}
             aria-label="Choose project"
-            title="Switch starter or example project"
+            title="Switch genre sandbox, full example, or blank canvas"
           >
-            {starterProjects.length > 0 && (
-              <optgroup label="Starters (2-min)">
-                {starterProjects.map((fp) => (
+            {isUnlistedProject && (
+              <option value={project.id} hidden>
+                {project.name}
+              </option>
+            )}
+            {genreProjects.length > 0 && (
+              <optgroup label="Genre Sandboxes">
+                {genreProjects.map((fp) => (
                   <option key={fp.id} value={fp.id}>
                     {fp.name}
                   </option>
@@ -405,12 +426,17 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
               </optgroup>
             )}
             {exampleProjects.length > 0 && (
-              <optgroup label="Examples">
+              <optgroup label="Full Examples">
                 {exampleProjects.map((fp) => (
                   <option key={fp.id} value={fp.id}>
                     {fp.name}
                   </option>
                 ))}
+              </optgroup>
+            )}
+            {blankProject && (
+              <optgroup label="Scratch">
+                <option value={blankProject.id}>{blankProject.name}</option>
               </optgroup>
             )}
           </select>
@@ -576,6 +602,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
                 aria-label="Share and export"
                 onClick={() => {
                   setToolsMenuOpen(false);
+                  setGuidesMenuOpen(false);
                   setExportMenuOpen((prev) => !prev);
                 }}
                 title="Share strudel.cc link, save project, or export audio"
@@ -712,6 +739,7 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
               title="Volume, tap tempo, click metronome, MIDI & audio meter"
               onClick={() => {
                 setExportMenuOpen(false);
+                setGuidesMenuOpen(false);
                 setToolsMenuOpen((prev) => !prev);
               }}
             >
@@ -794,6 +822,57 @@ export const TopTransportBar: React.FC<TopTransportBarProps> = ({
                   <Activity size={12} aria-hidden="true" />
                   <span>Meter Mode: {vizMode === 'spectrum' ? 'Spectrum' : 'Waveform'}</span>
                 </button>
+              </div>
+            )}
+          </div>
+
+          <div className="guides-menu-wrap" ref={guidesMenuRef}>
+            <button
+              type="button"
+              className={`mini-btn guides-menu-btn ${guidesMenuOpen || isGuideActive ? 'accent' : ''}`}
+              aria-haspopup="menu"
+              aria-expanded={guidesMenuOpen}
+              aria-label="Guided walkthroughs"
+              title="Interactive build-your-own-song walkthroughs"
+              onClick={() => {
+                setExportMenuOpen(false);
+                setToolsMenuOpen(false);
+                setGuidesMenuOpen((prev) => !prev);
+              }}
+            >
+              <BookOpen size={12} aria-hidden="true" />
+              <span>Guides</span>
+              <ChevronDown size={11} aria-hidden="true" />
+            </button>
+
+            {guidesMenuOpen && (
+              <div
+                className="export-popover guides-popover"
+                role="menu"
+                aria-label="Guided Walkthroughs"
+              >
+                <div className="share-popover-heading" role="presentation">
+                  Build Your Own Song
+                </div>
+                {INTRO_SANDBOX_META.map((meta) => {
+                  const isActive = project.id === meta.id;
+                  return (
+                    <button
+                      key={meta.id}
+                      type="button"
+                      role="menuitem"
+                      className={`export-popover-item guides-popover-item ${isActive ? 'is-checked' : ''}`}
+                      onClick={() => {
+                        setGuidesMenuOpen(false);
+                        onLoadProject(meta.id);
+                      }}
+                    >
+                      <span className="guides-step-badge">{meta.stepNumber}</span>
+                      <span className="guides-item-title">{meta.shortTitle}</span>
+                      <span className="guides-time-pill">{meta.minutes}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

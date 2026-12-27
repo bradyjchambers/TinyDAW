@@ -35,6 +35,8 @@ interface SceneRackProps {
   loopBars: LoopBars;
   grid: GridResolution;
   midiConnected?: boolean;
+  blankSlate?: boolean;
+  addTrackPaletteHint?: string;
   trialState?: TrialState | null;
   stepInspectorSlot?: React.ReactNode;
   onSelectFrame: (frameId: string) => void;
@@ -82,6 +84,8 @@ export const SceneRack: React.FC<SceneRackProps> = ({
   loopBars,
   grid,
   midiConnected = false,
+  blankSlate = false,
+  addTrackPaletteHint,
   trialState = null,
   stepInspectorSlot,
   onSelectFrame,
@@ -170,7 +174,7 @@ export const SceneRack: React.FC<SceneRackProps> = ({
                 projectKey={projectKey}
                 loopBars={loopBars}
                 grid={grid}
-                canDelete={frames.length > 1}
+                canDelete={blankSlate || frames.length > 1}
                 isOffRole={isFrameSourceOffRole(frame, soundIndex)}
                 midiConnected={midiConnected}
                 canFollowChords={Boolean(onFollowChords && frames.some((other) => other.id !== frame.id && (other.role === 'chords' || other.role === 'pad')))}
@@ -224,7 +228,7 @@ export const SceneRack: React.FC<SceneRackProps> = ({
         }}
         onDrop={handleDropOnFooter}
       >
-        <AddFramePopover onAddFrame={onAddFrame} />
+        <AddFramePopover onAddFrame={onAddFrame} paletteHint={addTrackPaletteHint} />
         {onOpenLibrary && (
           <button
             type="button"

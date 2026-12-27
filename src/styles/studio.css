@@ -6222,9 +6222,54 @@ dialog.studio-dialog.settings-dialog {
   user-select: none;
 }
 
-.tools-menu-wrap {
+.tools-menu-wrap,
+.guides-menu-wrap {
   position: relative;
   display: inline-flex;
+  align-items: center;
+}
+
+.guides-popover {
+  min-width: 248px;
+}
+
+.guides-popover-item {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.guides-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.guides-popover-item.is-checked .guides-step-badge {
+  background: var(--tint-cyan-18);
+  border-color: var(--accent-secondary);
+  color: var(--accent-secondary);
+}
+
+.guides-item-title {
+  flex: 1;
+  text-align: left;
+}
+
+.guides-time-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  flex-shrink: 0;
 }
 
 .tools-menu-btn {

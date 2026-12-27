@@ -1,5 +1,9 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
+import {
+  BLANK_PROJECT_ID,
+  GENRE_SANDBOX_PROJECT_IDS,
+} from '../../data/genreSandboxes';
 import { INTRO_SANDBOX_IDS, INTRO_SANDBOX_META } from '../../data/introSandboxes';
 import type { StudioProject } from '../../types/studio';
 import { BrandLogo } from './BrandLogo';
@@ -30,7 +34,12 @@ export const StarterPickerModal: React.FC<StarterPickerModalProps> = ({
   }, [open]);
 
   const examples = projects.filter(
-    (p) => !INTRO_SANDBOX_IDS.has(p.id) && p.id !== 'proj_start_here',
+    (p) =>
+      !INTRO_SANDBOX_IDS.has(p.id) &&
+      !GENRE_SANDBOX_PROJECT_IDS.has(p.id) &&
+      p.id !== BLANK_PROJECT_ID &&
+      p.id !== 'proj_init' &&
+      p.id !== 'proj_start_here',
   );
 
   return (
@@ -51,9 +60,9 @@ export const StarterPickerModal: React.FC<StarterPickerModalProps> = ({
           <div className="dialog-brand-title">
             <BrandLogo size={26} />
             <div className="starter-picker-head-text">
-              <h2 id={headingId}>2-Minute Starters</h2>
+              <h2 id={headingId}>Guided Walkthroughs</h2>
               <p className="starter-picker-sub">
-                Pick one idea to try — or jump into a full example.
+                Step-by-step exercises — or jump straight into a full example.
               </p>
             </div>
           </div>

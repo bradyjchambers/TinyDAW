@@ -39,6 +39,7 @@ import {
   createDefaultParams,
   createDefaultTransforms,
 } from './soundCatalog';
+import { getGenreProfileById, type GenreSeedPocket } from './genreSandboxes';
 
 export type RoleFamily = 'rhythm' | 'low-lead' | 'harmony-space' | 'custom';
 
@@ -791,8 +792,62 @@ function makeEmpty16(): Cell[] {
   return Array.from({ length: 16 }, () => makeEmptyCell());
 }
 
+function makeEmptyCount(count: number): Cell[] {
+  return Array.from({ length: count }, () => makeEmptyCell());
+}
+
+function getGenrePercSeedSteps(pocket: GenreSeedPocket): Set<number> {
+  switch (pocket) {
+    case 'four-on-floor':
+      return new Set([2, 10]);
+    case 'breakbeat':
+      return new Set([3, 11]);
+    case 'halftime':
+    case 'laidback':
+      return new Set([6, 14]);
+  }
+}
+
+function getGenreBassSeedSteps(pocket: GenreSeedPocket): Set<number> {
+  switch (pocket) {
+    case 'four-on-floor':
+      return new Set([0, 6]);
+    case 'breakbeat':
+    case 'halftime':
+      return new Set([0, 10]);
+    case 'laidback':
+      return new Set([0, 6]);
+  }
+}
+
+function getGenreLeadSeedSteps(pocket: GenreSeedPocket): Map<number, string> {
+  switch (pocket) {
+    case 'halftime':
+    case 'laidback':
+      return new Map([
+        [0, '0'],
+        [6, '2'],
+      ]);
+    case 'four-on-floor':
+    case 'breakbeat':
+      return new Map([
+        [0, '0'],
+        [8, '4'],
+      ]);
+  }
+}
+
+export interface BuildStarterFrameOptions {
+  useFallback?: boolean;
+  genreProfileId?: string;
+  blankSlate?: boolean;
+}
+
 /**
- * Builds an immediately audible, musically inoffensive starter Frame for any of the 10 roles (§6.2).
+ * Builds a starter Frame for any of the 10 roles (§6.2).
+ * - When `blankSlate` is true, produces a completely empty grid (0 hits/notes).
+ * - When `genreProfileId` matches a genre sound profile, applies that genre's curated preset
+ *   and drops a minimal 1–2 hit audition seed (or the genre's standard 16-step drum pocket).
  */
 export function buildStarterFrame(
   role: Role,
@@ -800,14 +855,20 @@ export function buildStarterFrame(
   loopBars: LoopBars = 1,
   grid: GridResolution = '1/16',
   projectKey: ProjectKey = { root: 'C', scale: 'minor' },
-  opts?: { useFallback?: boolean },
+  opts?: BuildStarterFrameOptions,
 ): Frame {
   const safeCount = Math.max(0, existingFrameCount);
   const orbit = Math.min(6, safeCount + 1);
   const id = `frm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const targetCount = getTargetCellCount({}, loopBars, grid);
   const meta = getRoleMeta(role);
-  const defaultPreset = getDefaultPresetForRole(role);
+  const blankSlate = opts?.blankSlate === true;
+  const genreProfile = !blankSlate ? getGenreProfileById(opts?.genreProfileId) : undefined;
+  const genrePreset =
+    genreProfile && role !== 'custom'
+      ? getPresetById(genreProfile.rolePresets[role])
+      : undefined;
+  const defaultPreset = genrePreset ?? getDefaultPresetForRole(role);
 
   const root = projectKey.root || 'C';
   const scale = projectKey.scale || 'minor';
@@ -829,14 +890,16 @@ export function buildStarterFrame(
       cells: [],
       rawMini: '',
       useRawMini: false,
-      customCode: 's("bd cp bd*2 hh").bank("RolandTR808").room(0.3)',
+      customCode: blankSlate ? '' : 's("bd cp bd*2 hh").bank("RolandTR808").room(0.3)',
     };
   }
 
   const octave = defaultPreset.octave ?? meta.defaultOctave;
+  const effectiveBank =
+    role === 'drums' && genreProfile ? genreProfile.drumBank : defaultPreset.bank;
   const source: FrameSource = {
     sound: defaultPreset.sound,
-    ...(defaultPreset.bank !== undefined ? { bank: defaultPreset.bank } : {}),
+    ...(effectiveBank !== undefined ? { bank: effectiveBank } : {}),
   };
   const params = buildPresetParams(
     defaultPreset,
@@ -844,13 +907,19 @@ export function buildStarterFrame(
     orbit,
     0.5,
     octave,
-    defaultPreset.bank ?? '',
+    effectiveBank ?? '',
     isLaneRole(role),
   );
+  if (role === 'drums' && genreProfile) {
+    params.bank = genreProfile.drumBank;
+    if (genreProfile.drumParams) {
+      Object.assign(params, genreProfile.drumParams);
+    }
+  }
 
   const baseFrame: Frame = {
     id,
-    name: meta.name,
+    name: role === 'drums' && genreProfile ? genreProfile.drumName : meta.name,
     color: meta.colorToken,
     role,
     muted: false,
@@ -870,9 +939,31 @@ export function buildStarterFrame(
   const finalizeStarter = (frame: Frame): Frame =>
     opts?.useFallback ? applyPresetToFrame(frame, defaultPreset.id, { useFallback: true }) : frame;
 
+  const scaleLane = (cells: Cell[]) =>
+    targetCount === 16 ? cells : resizeCellsToCount(cells, targetCount);
+
   if (role === 'drums') {
-    const scaleLane = (cells: Cell[]) =>
-      targetCount === 16 ? cells : resizeCellsToCount(cells, targetCount);
+    if (blankSlate) {
+      baseFrame.lanes = [
+        makeLane('bd', makeEmptyCount(targetCount)),
+        makeLane('cp', makeEmptyCount(targetCount)),
+        makeLane('hh', makeEmptyCount(targetCount)),
+        makeLane('oh', makeEmptyCount(targetCount)),
+      ];
+      return finalizeStarter(baseFrame);
+    }
+    if (genreProfile) {
+      baseFrame.lanes = genreProfile.drumLanes.map((laneSpec) => {
+        const base16 = Array.from({ length: 16 }, (_, idx) => {
+          const hit = laneSpec.hits[idx];
+          if (!hit) return makeEmptyCell();
+          if (hit === true) return makeCell([laneSpec.sound]);
+          return makeCell([laneSpec.sound], hit);
+        });
+        return makeLane(laneSpec.sound, scaleLane(base16), laneSpec.laneOpts);
+      });
+      return finalizeStarter(baseFrame);
+    }
     baseFrame.lanes = [
       makeLane('bd', scaleLane(make16StepPattern(new Set([0, 4, 8, 12]), 'bd'))),
       makeLane('cp', scaleLane(make16StepPattern(new Set([4, 12]), 'cp'))),
@@ -883,10 +974,18 @@ export function buildStarterFrame(
   }
 
   if (role === 'percussion') {
-    const scaleLane = (cells: Cell[]) =>
-      targetCount === 16 ? cells : resizeCellsToCount(cells, targetCount);
-    const euclid = generateEuclidean(3, 16);
-    const rimCells = euclid.map((hit) => (hit ? makeCell(['rim']) : makeEmptyCell()));
+    if (blankSlate) {
+      baseFrame.lanes = [
+        makeLane('rim', makeEmptyCount(targetCount)),
+        makeLane('cb', makeEmptyCount(targetCount)),
+        makeLane('ht', makeEmptyCount(targetCount)),
+        makeLane('lt', makeEmptyCount(targetCount)),
+      ];
+      return finalizeStarter(baseFrame);
+    }
+    const rimCells = genreProfile
+      ? make16StepPattern(getGenrePercSeedSteps(genreProfile.seedPocket), 'rim')
+      : generateEuclidean(3, 16).map((hit) => (hit ? makeCell(['rim']) : makeEmptyCell()));
     baseFrame.lanes = [
       makeLane('rim', scaleLane(rimCells)),
       makeLane('cb', scaleLane(makeEmpty16())),
@@ -897,19 +996,32 @@ export function buildStarterFrame(
   }
 
   if (role === 'bass') {
-    const rootNote = `${root.trim().toLowerCase() || 'c'}1`;
-    const base16 = make16StepPattern(new Set([0, 3, 6, 10]), rootNote);
+    if (blankSlate) {
+      baseFrame.cells = makeEmptyCount(targetCount);
+      return finalizeStarter(baseFrame);
+    }
+    const rootNote = `${root.trim().toLowerCase() || 'c'}${octave}`;
+    const hits = genreProfile
+      ? getGenreBassSeedSteps(genreProfile.seedPocket)
+      : new Set([0, 3, 6, 10]);
+    const base16 = make16StepPattern(hits, rootNote);
     baseFrame.cells = targetCount === 16 ? base16 : resizeCellsToCount(base16, targetCount);
     return finalizeStarter(baseFrame);
   }
 
   if (role === 'lead') {
-    const degreeByStep = new Map<number, string>([
-      [0, '0'],
-      [4, '2'],
-      [8, '4'],
-      [12, '7'],
-    ]);
+    if (blankSlate) {
+      baseFrame.cells = makeEmptyCount(targetCount);
+      return finalizeStarter(baseFrame);
+    }
+    const degreeByStep = genreProfile
+      ? getGenreLeadSeedSteps(genreProfile.seedPocket)
+      : new Map<number, string>([
+          [0, '0'],
+          [4, '2'],
+          [8, '4'],
+          [12, '7'],
+        ]);
     const base16 = Array.from({ length: 16 }, (_, idx) => {
       const deg = degreeByStep.get(idx);
       return deg !== undefined ? makeCell([deg]) : makeEmptyCell();
@@ -919,11 +1031,15 @@ export function buildStarterFrame(
   }
 
   if (role === 'chords') {
+    if (blankSlate) {
+      baseFrame.cells = makeEmptyCount(targetCount);
+      return finalizeStarter(baseFrame);
+    }
     const tonic = buildDiatonicChordSymbol(0, root, scale);
     const subdominant = buildDiatonicChordSymbol(3, root, scale);
     const base16 = Array.from({ length: 16 }, (_, idx) => {
       if (idx === 0) return makeCell([tonic]);
-      if (idx === 8) return makeCell([subdominant]);
+      if (!genreProfile && idx === 8) return makeCell([subdominant]);
       return makeEmptyCell();
     });
     baseFrame.cells = targetCount === 16 ? base16 : resizeCellsToCount(base16, targetCount);
@@ -931,6 +1047,10 @@ export function buildStarterFrame(
   }
 
   if (role === 'pad') {
+    if (blankSlate) {
+      baseFrame.cells = makeEmptyCount(targetCount);
+      return finalizeStarter(baseFrame);
+    }
     const tonic = buildDiatonicChordSymbol(0, root, scale);
     baseFrame.cells = [
       makeCell([tonic], { length: targetCount }),
@@ -940,11 +1060,6 @@ export function buildStarterFrame(
   }
 
   if (role === 'arp') {
-    const tonic = buildDiatonicChordSymbol(0, root, scale);
-    baseFrame.cells = [
-      makeCell([tonic], { length: targetCount }),
-      ...Array.from({ length: Math.max(0, targetCount - 1) }, () => makeEmptyCell()),
-    ];
     baseFrame.arp = {
       enabled: true,
       mode: 'up',
@@ -954,16 +1069,19 @@ export function buildStarterFrame(
       gate: 1,
       ...(defaultPreset.arp ?? {}),
     };
+    if (blankSlate) {
+      baseFrame.cells = makeEmptyCount(targetCount);
+      return finalizeStarter(baseFrame);
+    }
+    const tonic = buildDiatonicChordSymbol(0, root, scale);
+    baseFrame.cells = [
+      makeCell([tonic], { length: targetCount }),
+      ...Array.from({ length: Math.max(0, targetCount - 1) }, () => makeEmptyCell()),
+    ];
     return finalizeStarter(baseFrame);
   }
 
   if (role === 'sampler') {
-    const base16 = Array.from({ length: 16 }, (_, idx) =>
-      idx % 2 === 0
-        ? makeCell([String(idx / 2)], { length: 2 })
-        : makeEmptyCell(),
-    );
-    baseFrame.cells = targetCount === 16 ? base16 : resizeCellsToCount(base16, targetCount);
     baseFrame.sampler = {
       mode: 'slice',
       sliceCount: 8,
@@ -971,19 +1089,37 @@ export function buildStarterFrame(
       fit: false,
       ...(defaultPreset.sampler ?? {}),
     };
+    if (blankSlate) {
+      baseFrame.cells = makeEmptyCount(targetCount);
+      return finalizeStarter(baseFrame);
+    }
+    const base16 = genreProfile
+      ? Array.from({ length: 16 }, (_, idx) => {
+          if (idx === 0) return makeCell(['0'], { length: 2 });
+          if (idx === 8) return makeCell(['4'], { length: 2 });
+          return makeEmptyCell();
+        })
+      : Array.from({ length: 16 }, (_, idx) =>
+          idx % 2 === 0 ? makeCell([String(idx / 2)], { length: 2 }) : makeEmptyCell(),
+        );
+    baseFrame.cells = targetCount === 16 ? base16 : resizeCellsToCount(base16, targetCount);
     return finalizeStarter(baseFrame);
   }
 
   // texture
-  baseFrame.cells = [
-    makeCell([defaultPreset.sound], { length: targetCount }),
-    ...Array.from({ length: Math.max(0, targetCount - 1) }, () => makeEmptyCell()),
-  ];
   baseFrame.texture = {
     filterMode: 'lpf',
     movementCycles: 4,
     ...(defaultPreset.texture ?? {}),
   };
+  if (blankSlate) {
+    baseFrame.cells = makeEmptyCount(targetCount);
+    return finalizeStarter(baseFrame);
+  }
+  baseFrame.cells = [
+    makeCell([defaultPreset.sound], { length: targetCount }),
+    ...Array.from({ length: Math.max(0, targetCount - 1) }, () => makeEmptyCell()),
+  ];
   return finalizeStarter(baseFrame);
 }
 

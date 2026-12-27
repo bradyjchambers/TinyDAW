@@ -18,6 +18,11 @@ import { KnobHoverContext, type KnobHoverInfo } from './components/ui/RotaryKnob
 import { StarterPickerModal } from './components/ui/StarterPickerModal';
 import { ToastRegion } from './components/ui/ToastRegion';
 import { createFactoryProjects } from './data/factoryProjects';
+import {
+  createBlankCanvasProject,
+  createGenreSandboxProjects,
+  getGenreProfileById,
+} from './data/genreSandboxes';
 import { createIntroSandboxes, getSandboxMeta } from './data/introSandboxes';
 import { getDefaultPresetForRole } from './data/roleCatalog';
 import {
@@ -107,11 +112,13 @@ import type { Cell, Frame, Lane, PadInteractionMode, Role } from './types/studio
 import type { StudioDragPayload } from './utils/dragPayload';
 
 export const App: React.FC = () => {
-  const introSandboxes = useMemo(() => createIntroSandboxes(), []);
+  const genreSandboxes = useMemo(() => createGenreSandboxProjects(), []);
   const factoryProjects = useMemo(() => createFactoryProjects(), []);
+  const introSandboxes = useMemo(() => createIntroSandboxes(), []);
+  const blankProject = useMemo(() => createBlankCanvasProject(), []);
   const allProjects = useMemo(
-    () => [...introSandboxes, ...factoryProjects],
-    [introSandboxes, factoryProjects],
+    () => [...genreSandboxes, ...factoryProjects, ...introSandboxes, blankProject],
+    [genreSandboxes, factoryProjects, introSandboxes, blankProject],
   );
   const [padMode] = useState<PadInteractionMode>('stamp');
   const [stepInspectorOpen, setStepInspectorOpen] = useState(false);
@@ -2253,6 +2260,17 @@ export const App: React.FC = () => {
     [project.id],
   );
 
+  const activeGenreProfile = useMemo(
+    () => getGenreProfileById(project.genreProfileId),
+    [project.genreProfileId],
+  );
+
+  const addTrackPaletteHint = project.blankSlate
+    ? 'Blank tracks · empty grid'
+    : activeGenreProfile
+      ? `${activeGenreProfile.name} sound profile`
+      : undefined;
+
   const handleSelectProject = useCallback(
     (projId: string) => {
       handleLoadFactoryProject(projId);
@@ -2488,6 +2506,8 @@ export const App: React.FC = () => {
             loopBars={project.loopBars}
             grid={project.grid}
             midiConnected={midiState.status === 'connected'}
+            blankSlate={Boolean(project.blankSlate)}
+            addTrackPaletteHint={addTrackPaletteHint}
             trialState={trialState}
             stepInspectorSlot={
               stepInspectorOpen && selectedFrame && selectedCell && selectedCellIndex >= 0 ? (
